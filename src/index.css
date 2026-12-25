@@ -1,0 +1,235 @@
+@import "tailwindcss";
+
+:root {
+  --nav-bg: rgba(5, 16, 26, 0.78);
+  --nav-bg-strong: rgba(4, 13, 22, 0.90);
+  --nav-border: rgba(140, 200, 230, 0.25);
+  --nav-border-active: rgba(125, 211, 252, 0.65);
+  --nav-cyan: #7dd3fc;
+  --nav-amber: #fbbf24;
+  --nav-danger: #f87171;
+  --nav-radius: 4px;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    overscroll-behavior: none;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    background-color: #062233;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition:
+      transform 180ms cubic-bezier(0.22, 1.4, 0.36, 1),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 170ms ease,
+      filter 150ms ease,
+      opacity 150ms ease;
+    will-change: transform;
+  }
+
+  button::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background: linear-gradient(
+      112deg,
+      transparent 28%,
+      rgba(255, 255, 255, 0.18) 50%,
+      transparent 72%
+    );
+    transform: translateX(-135%);
+    opacity: 0;
+    transition: transform 420ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+  }
+
+  @media (hover: hover) {
+    button:hover:not(:disabled) {
+      transform: translateY(-1.5px) scale(1.018);
+      filter: brightness(1.07);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.24),
+        0 6px 18px rgba(2, 14, 24, 0.36);
+    }
+
+    button:hover:not(:disabled)::after {
+      transform: translateX(135%);
+      opacity: 1;
+    }
+  }
+
+  button:active:not(:disabled),
+  button.is-pressed:not(:disabled) {
+    transform: translateY(1px) scale(0.952);
+    filter: brightness(0.95);
+    transition-duration: 65ms;
+    box-shadow:
+      inset 0 2px 5px rgba(2, 10, 18, 0.35),
+      0 2px 6px rgba(2, 10, 18, 0.24);
+  }
+
+  button:focus-visible {
+    outline: 2px solid rgba(56, 189, 248, 0.85);
+    outline-offset: 2px;
+  }
+}
+
+.font-display {
+  font-family: "Bahnschrift", "DIN Alternate", "Segoe UI", system-ui, sans-serif;
+}
+
+.font-telemetry {
+  font-family: "Cascadia Mono", "SFMono-Regular", Consolas, ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+@layer components {
+  .hud-panel {
+    background: linear-gradient(180deg, rgba(8, 23, 36, 0.86) 0%, rgba(4, 13, 22, 0.90) 100%);
+    border: 1px solid var(--nav-border);
+    box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.08), 0 8px 24px rgba(2, 10, 18, 0.42);
+  }
+
+  .tac-panel {
+    background: linear-gradient(180deg, rgba(6, 20, 32, 0.80) 0%, rgba(3, 11, 19, 0.88) 100%);
+    border: 1px solid var(--nav-border);
+    border-radius: var(--nav-radius);
+    box-shadow: inset 0 1px 0 rgba(186, 230, 253, 0.09), 0 6px 18px rgba(1, 8, 15, 0.42);
+  }
+
+  .tac-btn {
+    background: linear-gradient(180deg, rgba(10, 28, 44, 0.82) 0%, rgba(5, 16, 27, 0.90) 100%);
+    border: 1px solid var(--nav-border);
+    border-radius: 3px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  .tac-btn:hover:not(:disabled) {
+    border-color: var(--nav-border-active);
+    background: linear-gradient(180deg, rgba(16, 44, 66, 0.90) 0%, rgba(8, 24, 38, 0.94) 100%);
+  }
+
+  .tac-spotlight {
+    border: 2px solid rgba(125, 211, 252, 0.95);
+    border-radius: 5px;
+    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.25), 0 0 18px rgba(56, 189, 248, 0.55);
+    animation: tac-pulse-ring 1.15s ease-in-out infinite;
+  }
+
+  .tac-check-pop {
+    animation: tac-check-in 320ms cubic-bezier(0.22, 1.4, 0.36, 1) both;
+  }
+
+  .hud-safe-inset {
+    padding-top: max(0.4rem, env(safe-area-inset-top));
+    padding-right: max(0.6rem, env(safe-area-inset-right));
+    padding-bottom: max(0.4rem, env(safe-area-inset-bottom));
+    padding-left: max(0.6rem, env(safe-area-inset-left));
+  }
+
+  .touch-control {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .ui-btn-ripple {
+    position: absolute;
+    border-radius: 9999px;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255, 255, 255, 0.34) 0%, rgba(165, 243, 252, 0.12) 48%, transparent 72%);
+    transform: scale(0);
+    opacity: 0.9;
+    animation: ui-ripple-pop 380ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .menu-view-enter {
+    animation: menu-panel-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .menu-view-exit {
+    pointer-events: none;
+    animation: menu-panel-out 300ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .menu-stagger-item {
+    opacity: 0;
+    animation: menu-item-glide 560ms cubic-bezier(0.16, 1, 0.3, 1) both;
+    animation-delay: var(--stagger, 0ms);
+  }
+
+  .settings-backdrop-in { animation: fade-in 260ms ease both; }
+  .settings-backdrop-out { animation: fade-out 210ms ease forwards; }
+  .settings-card-in { animation: settings-pop-enter 380ms cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .settings-card-out { animation: settings-pop-exit 210ms cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+  .settings-pop-in { animation: dropdown-pop 200ms cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: top right; }
+}
+
+@keyframes ui-ripple-pop { to { transform: scale(1); opacity: 0; } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes settings-pop-enter {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(0.92); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes settings-pop-exit {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(0, 10px, 0) scale(0.95); }
+}
+@keyframes dropdown-pop {
+  from { opacity: 0; transform: translate3d(0, -6px, 0) scale(0.96); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes menu-panel-in {
+  from { opacity: 0; transform: translate3d(0, 22px, 0) scale(0.94); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes menu-panel-out {
+  from { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+  to { opacity: 0; transform: translate3d(-18px, 6px, 0) scale(0.97); }
+}
+@keyframes menu-item-glide {
+  from { opacity: 0; transform: translate3d(-14px, 12px, 0) scale(0.97); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes rotate-to-landscape {
+  0%, 15% { transform: rotate(0deg); }
+  55%, 85% { transform: rotate(-90deg); }
+  100% { transform: rotate(0deg); }
+}
+@keyframes tac-pulse-ring {
+  0%, 100% { transform: scale(1); opacity: 0.95; }
+  50% { transform: scale(1.1); opacity: 0.55; }
+}
+@keyframes tac-check-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+.rotate-phone-icon { animation: rotate-to-landscape 2.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .rotate-phone-icon, .ui-btn-ripple, .menu-view-enter, .menu-view-exit, .menu-stagger-item,
+  .settings-backdrop-in, .settings-backdrop-out, .settings-card-in, .settings-card-out,
+  .settings-pop-in, .tac-spotlight, .tac-check-pop { animation: none; opacity: 1; }
+  button, button::after { transition: none; }
+}

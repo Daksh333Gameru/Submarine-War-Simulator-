@@ -1,0 +1,213 @@
+import * as THREE from 'three';
+import type { GuardActor } from './deckProps.ts';
+
+const DECK_Y = 3.48;
+// Flanking left/right aft cover positions — never walk into player center/crosshair lane
+const COVER_SLOTS: readonly { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number }[] = [
+  { role: 'Helm', x: -2.25, z: 15.8 },
+  { role: 'Sonar', x: 2.25, z: 15.2 },
+  { role: 'Torpedo', x: -2.45, z: 9.4 },
+];
+const _orig = new THREE.Vector3();
+const _dest = new THREE.Vector3();
+
+/**
+ * Reuses the 3 equipped crewmate sailor rigs from cutsceneWarmup in realistic
+ * crouched/aiming combat stances holding compact dark carbines across their chest/shoulder
+ * with muzzle flashes, flanking cover (never blocking center aim), light suppression
+ * capped at 24% of guard HP, and brief tactical callouts (PEGI 12 — zero deaths/blood).
+ */
+export function createDeckCrewAI(
+  warmup: { acquire: (q: string) => any } | null,
+  onCallout?: (text: string) => void,
+  onSound?: (k: string, a?: any) => void
+) {
+  const savedParents: Array<{ obj: any; parent: any; pos: THREE.Vector3; rot: THREE.Euler; vis: boolean }> = [];
+  const attached: THREE.Object3D[] = [];
+  const disposables: any[] = [];
+  const actors: Array<{
+    role: 'Helm' | 'Sonar' | 'Torpedo';
+    member: any;
+    baseX: number;
+    baseZ: number;
+    fireTimer: number;
+    duckTimer: number;
+    flashTimer: number;
+    phase: number;
+    gunGroup: THREE.Group;
+    muzzle: THREE.Mesh;
+    muzzleMat: THREE.MeshBasicMaterial;
+  }> = [];
+  let calloutTimer = 2.0, announcedLeft = -1, bridgeMode = false;
+
+  function buildCarbine(darkMat: THREE.MeshStandardMaterial, metalMat: THREE.MeshStandardMaterial, flashGeo: THREE.SphereGeometry) {
+    const g = new THREE.Group();
+    const recGeo = new THREE.BoxGeometry(0.055, 0.08, 0.34);
+    const barGeo = new THREE.CylinderGeometry(0.014, 0.016, 0.34, 6); barGeo.rotateX(Math.PI / 2);
+    const magGeo = new THREE.BoxGeometry(0.036, 0.12, 0.052);
+    const stkGeo = new THREE.BoxGeometry(0.044, 0.095, 0.18);
+    const rec = new THREE.Mesh(recGeo, metalMat);
+    const bar = new THREE.Mesh(barGeo, darkMat); bar.position.set(0, 0.015, 0.32);
+    const mag = new THREE.Mesh(magGeo, darkMat); mag.position.set(0, -0.075, 0.06); mag.rotation.x = 0.22;
+    const stk = new THREE.Mesh(stkGeo, darkMat); stk.position.set(0, -0.01, -0.22);
+    const muzzleMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const muzzle = new THREE.Mesh(flashGeo, muzzleMat); muzzle.position.set(0, 0.015, 0.52);
+    g.add(rec, bar, mag, stk, muzzle);
+    g.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
+    disposables.push(recGeo, barGeo, magGeo, stkGeo, muzzleMat);
+    return { group: g, muzzle, muzzleMat };
+  }
+
+  function spawn(deckGroup: THREE.Group, quality: string) {
+    cleanup();
+    if (!warmup) return;
+    const cached = warmup.acquire(quality || 'high');
+    if (!cached?.crew?.length) return;
+
+    const darkMat = new THREE.MeshStandardMaterial({ color: 0x161f29, roughness: 0.62, metalness: 0.52 });
+    const metalMat = new THREE.MeshStandardMaterial({ color: 0x2f3e4e, roughness: 0.38, metalness: 0.78 });
+    const flashGeo = new THREE.SphereGeometry(0.075, 6, 5);
+    disposables.push(darkMat, metalMat, flashGeo);
+
+    for (let i = 0; i < 3; i++) {
+      const slot = COVER_SLOTS[i];
+      const member = cached.crew[i];
+      if (!member) continue;
+      savedParents.push({
+        obj: member.root, parent: member.root.parent,
+        pos: member.root.position.clone(), rot: member.root.rotation.clone(), vis: member.root.visible,
+      });
+      deckGroup.add(member.root);
+      member.root.visible = true;
+      member.root.position.set(slot.x, DECK_Y, slot.z);
+      member.root.rotation.set(0, Math.PI, 0);
+      member.root.traverse((o: any) => { if (o.isMesh) o.frustumCulled = false; });
+
+      // Mount carbine tightly across right shoulder/chest pointing forward (+Z)
+      const gun = buildCarbine(darkMat, metalMat, flashGeo);
+      gun.group.position.set(0.11, 0.33, 0.21);
+      gun.group.rotation.set(0.04, 0.08, 0);
+      member.joints.spine.add(gun.group);
+      attached.push(gun.group);
+
+      actors.push({
+        role: slot.role, member, baseX: slot.x, baseZ: slot.z,
+        fireTimer: 1.0 + i * 0.75, duckTimer: 0, flashTimer: 0, phase: i * 1.9,
+        gunGroup: gun.group, muzzle: gun.muzzle, muzzleMat: gun.muzzleMat,
+      });
+    }
+    bridgeMode = false; calloutTimer = 1.6; announcedLeft = -1;
+    if (onCallout) onCallout('Helm: Squad flanking — covering your push!');
+  }
+
+  /** Realistic bent-elbow carbine stance (eliminates stiff straight zombie arms). */
+  function poseCrew(m: any, ducking: boolean, t: number) {
+    const j = m.joints;
+    j.hips.position.y = ducking ? 0.56 : 0.74;
+    j.spine.rotation.set(ducking ? 0.32 : 0.14, -0.18, Math.sin(t * 2.0) * 0.02);
+    j.head.rotation.set(ducking ? -0.15 : -0.10, 0.16, 0);
+    j.leftLeg.hip.rotation.x = ducking ? -0.98 : -0.42;
+    j.leftLeg.knee.rotation.x = ducking ? 1.38 : 0.56;
+    j.rightLeg.hip.rotation.x = ducking ? -0.78 : -0.16;
+    j.rightLeg.knee.rotation.x = ducking ? 1.18 : 0.38;
+    j.rightArm.shoulder.rotation.set(ducking ? -0.48 : -0.62, -0.28, 0.22);
+    j.rightArm.elbow.rotation.set(-1.38, 0, -0.18);
+    j.leftArm.shoulder.rotation.set(ducking ? -0.78 : -0.92, 0.52, -0.28);
+    j.leftArm.elbow.rotation.set(-0.98, 0, 0.28);
+  }
+
+  /** Standing console-operating pose inside the walkable warship bridge (rifles holstered). */
+  function poseConsole(m: any, t: number, idx: number) {
+    const j = m.joints;
+    j.hips.position.y = 0.88 + Math.sin(t * 1.9 + idx) * 0.012;
+    j.spine.rotation.set(0.08, Math.sin(t * 0.9 + idx) * 0.05, 0);
+    j.head.rotation.set(0.14, Math.sin(t * 0.7 + idx * 1.4) * 0.14, 0);
+    j.leftLeg.hip.rotation.x = -0.06; j.leftLeg.knee.rotation.x = 0.12;
+    j.rightLeg.hip.rotation.x = 0.04; j.rightLeg.knee.rotation.x = 0.08;
+    j.rightArm.shoulder.rotation.set(-0.82 + Math.sin(t * 3.1 + idx) * 0.06, -0.14, 0.08);
+    j.rightArm.elbow.rotation.set(-0.95, 0, 0);
+    j.leftArm.shoulder.rotation.set(-0.78 + Math.cos(t * 2.7 + idx) * 0.06, 0.14, -0.08);
+    j.leftArm.elbow.rotation.set(-0.92, 0, 0);
+  }
+
+  function assignToBridge(bridgeGroup: THREE.Group, slots: readonly { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number; rotY: number }[]) {
+    if (!actors.length || bridgeMode) return;
+    bridgeMode = true;
+    for (const a of actors) {
+      const slot = slots.find((s) => s.role === a.role) || slots[0];
+      if (!slot) continue;
+      a.gunGroup.visible = false;
+      a.muzzleMat.opacity = 0;
+      bridgeGroup.add(a.member.root);
+      a.member.root.visible = true;
+      a.member.root.position.set(slot.x, DECK_Y, slot.z);
+      a.member.root.rotation.set(0, slot.rotY, 0);
+    }
+  }
+
+  function updateBridge(elapsed: number) {
+    if (!bridgeMode) return;
+    for (let i = 0; i < actors.length; i++) poseConsole(actors[i].member, elapsed, i);
+  }
+
+  function update(dt: number, elapsed: number, guards: GuardActor[], fxPool: { spawnTracer: (a: THREE.Vector3, b: THREE.Vector3) => void } | null) {
+    if (!actors.length) return;
+    if (bridgeMode) { updateBridge(elapsed); return; }
+    const aliveGuards = guards.filter((g) => g.alive);
+    calloutTimer -= dt;
+    if (aliveGuards.length > 0 && aliveGuards.length !== announcedLeft && calloutTimer <= 0) {
+      announcedLeft = aliveGuards.length; calloutTimer = 4.2;
+      if (onCallout) onCallout(aliveGuards.length === 1 ? 'Sonar: One guard left — finish it!' : aliveGuards.length === 2 ? 'Sonar: Two guards left!' : 'Helm: Suppressing from flanks!');
+    } else if (aliveGuards.length === 0 && announcedLeft !== 0) {
+      announcedLeft = 0; if (onCallout) onCallout('Torpedo: Deck clear — enter the bridge!');
+    }
+
+    for (const a of actors) {
+      a.phase += dt * 1.4;
+      if (a.duckTimer > 0) a.duckTimer -= dt;
+      if (a.flashTimer > 0) { a.flashTimer -= dt; a.muzzleMat.opacity = Math.max(0, a.flashTimer / 0.08); }
+      else a.muzzleMat.opacity = 0;
+      const peeking = aliveGuards.length > 0 && a.duckTimer <= 0 && Math.sin(a.phase) > -0.25;
+      poseCrew(a.member, !peeking && aliveGuards.length > 0, elapsed);
+      const sideClamp = a.baseX < 0 ? -Math.abs(Math.sin(a.phase * 0.7) * 0.25) : Math.abs(Math.sin(a.phase * 0.7) * 0.25);
+      a.member.root.position.set(a.baseX + sideClamp, DECK_Y, a.baseZ);
+
+      if (aliveGuards.length > 0) {
+        const tgt = aliveGuards[(Math.abs(Math.round(a.phase)) + (a.role === 'Sonar' ? 1 : 0)) % aliveGuards.length];
+        a.member.root.rotation.y = Math.atan2(tgt.localPos.x - a.member.root.position.x, tgt.localPos.z - a.member.root.position.z);
+        a.fireTimer -= dt;
+        if (peeking && a.fireTimer <= 0) {
+          a.fireTimer = 1.6 + Math.random() * 1.0; a.flashTimer = 0.085;
+          if (fxPool) {
+            _orig.set(a.member.root.position.x + 0.14, DECK_Y + 1.18, a.member.root.position.z - 0.55);
+            _dest.set(tgt.localPos.x + (Math.random() - 0.5) * 0.45, DECK_Y + 1.1 + (Math.random() - 0.5) * 0.25, tgt.localPos.z);
+            fxPool.spawnTracer(_orig, _dest);
+          }
+          if (onSound) onSound('enemySmg', Math.hypot(a.baseX, a.baseZ - 16) + 4);
+          const maxChip = tgt.maxHp * 0.24;
+          if (tgt.crewChipUsed < maxChip && tgt.hp > 18) {
+            const chip = Math.min(6, maxChip - tgt.crewChipUsed, tgt.hp - 14);
+            if (chip > 0) { tgt.hp -= chip; tgt.crewChipUsed += chip; tgt.hitFlash = 0.45; }
+          }
+          if (Math.random() < 0.24) a.duckTimer = 1.3;
+        }
+      } else {
+        a.member.root.rotation.y = Math.PI;
+      }
+    }
+  }
+
+  function cleanup() {
+    for (const r of attached) { if (r.parent) r.parent.remove(r); }
+    attached.length = 0;
+    for (const s of savedParents) {
+      if (s.parent) s.parent.add(s.obj);
+      s.obj.position.copy(s.pos); s.obj.rotation.copy(s.rot); s.obj.visible = s.vis;
+    }
+    savedParents.length = 0; actors.length = 0; bridgeMode = false;
+    for (const d of disposables) d.dispose();
+    disposables.length = 0;
+  }
+
+  return { spawn, assignToBridge, updateBridge, update, cleanup, isInBridge: () => bridgeMode, dispose: cleanup };
+}

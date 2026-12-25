@@ -1,0 +1,173 @@
+/**
+ * Tactical dark-glass submarine periscope optics & HUD overlay (pure HTML/SVG/CSS).
+ * Features thin crisp crosshair lines, optional hollow-diamond aim lead pip on
+ * locked moving ships, sleek bottom-left Zoom/Exit controls, and angled tactical
+ * Fire Torpedo trigger with integrated glowing tube-status bars.
+ */
+export function createPeriscopeHud(parentEl, options = {}) {
+  const { onExit, onToggleZoom, onFireTorpedo, onRequestRise } = options;
+
+  const root = document.createElement('div');
+  root.className = 'pointer-events-none fixed inset-0 z-30 hidden overflow-hidden select-none';
+  root.innerHTML = `
+    <div data-scope-tint class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300" style="background: radial-gradient(circle at 50% 42%, rgba(12,72,88,0.40), rgba(4,28,40,0.68)); backdrop-filter: blur(3px);">
+      <span class="absolute left-[22%] top-[68%] w-2 h-2 rounded-full bg-cyan-200/28"></span>
+      <span class="absolute left-[31%] top-[54%] w-1.5 h-1.5 rounded-full bg-cyan-100/22"></span>
+      <span class="absolute left-[68%] top-[60%] w-2.5 h-2.5 rounded-full bg-cyan-200/22"></span>
+      <span class="absolute left-[74%] top-[44%] w-1.5 h-1.5 rounded-full bg-cyan-100/25"></span>
+    </div>
+    <div class="pointer-events-none absolute inset-0" style="background: radial-gradient(circle at 50% 50%, transparent 0%, transparent 40%, rgba(2,10,16,0.66) 51%, rgba(1,5,9,0.96) 63%, #010509 100%);"></div>
+
+    <svg class="pointer-events-none absolute inset-0 w-full h-full" viewBox="0 0 1000 562" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <circle cx="500" cy="281" r="248" fill="none" stroke="rgba(140,200,230,0.42)" stroke-width="1.2" />
+      <circle cx="500" cy="281" r="242" fill="none" stroke="rgba(140,200,230,0.16)" stroke-width="0.9" stroke-dasharray="3 12" />
+      <line x1="258" y1="281" x2="480" y2="281" stroke="rgba(165,243,252,0.52)" stroke-width="1" />
+      <line x1="520" y1="281" x2="742" y2="281" stroke="rgba(165,243,252,0.52)" stroke-width="1" />
+      <line x1="500" y1="54" x2="500" y2="262" stroke="rgba(165,243,252,0.42)" stroke-width="1" />
+      <line x1="500" y1="300" x2="500" y2="508" stroke="rgba(165,243,252,0.42)" stroke-width="1" />
+      <circle data-reticle-ring cx="500" cy="281" r="11" fill="none" stroke="rgba(165,243,252,0.68)" stroke-width="1.1" />
+      <circle cx="500" cy="281" r="1.8" fill="rgba(165,243,252,0.9)" />
+      ${[-120, -60, 60, 120].map((dx) => `<line x1="${500 + dx}" y1="276" x2="${500 + dx}" y2="286" stroke="rgba(165,243,252,0.48)" stroke-width="1" />`).join('')}
+    </svg>
+
+    <div data-scope-lead class="pointer-events-none hidden fixed -translate-x-1/2 -translate-y-1/2 w-3.5 h-3.5" aria-hidden="true">
+      <div class="w-full h-full rotate-45 border border-amber-300/90 shadow-[0_0_8px_rgba(251,191,36,0.55)]"></div>
+    </div>
+
+    <div class="pointer-events-none fixed top-[max(0.45rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex flex-col items-center gap-1">
+      <div class="flex items-center gap-2 px-2.5 py-0.5 tac-panel font-telemetry text-[11px] text-slate-100 whitespace-nowrap">
+        <span class="font-display font-bold uppercase tracking-wider text-slate-400 text-[9px]">BRG</span>
+        <span data-scope-brg class="text-xs font-semibold text-white">000°</span>
+        <span class="hidden sm:inline text-slate-600/80">|</span>
+        <span class="hidden sm:inline font-display font-bold uppercase tracking-wider text-slate-400 text-[9px]">REL</span>
+        <span data-scope-rel class="hidden sm:inline text-cyan-200 text-xs">000°</span>
+        <span class="text-slate-600/80">|</span>
+        <span class="font-display font-bold uppercase tracking-wider text-slate-400 text-[9px]">DEPTH</span>
+        <span data-scope-dep class="text-amber-300 font-semibold text-xs">0.0m</span>
+      </div>
+      <div data-scope-lock class="hidden px-2 py-0.5 rounded-[3px] bg-amber-950/88 border border-amber-400/80 font-telemetry text-[10px] font-bold uppercase text-amber-300 tracking-wider whitespace-nowrap shadow-[0_0_10px_rgba(245,158,11,0.3)]">
+        LOCK · <span data-scope-dist class="text-red-300">0m</span>
+      </div>
+    </div>
+
+    <div data-scope-deep class="opacity-0 pointer-events-none transition-opacity duration-300 fixed bottom-[max(1.1rem,calc(env(safe-area-inset-bottom)+0.9rem))] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-2.5 py-1 tac-panel whitespace-nowrap">
+      <span data-scope-deep-txt class="font-telemetry text-[11px] text-slate-100">Submerged · 14m</span>
+      <span class="text-slate-500/70">|</span>
+      <button type="button" data-scope-surface class="min-h-[28px] px-2.5 rounded-[3px] bg-cyan-500/22 hover:bg-cyan-400/32 border border-cyan-300/45 text-cyan-50 font-display text-[10px] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap">
+        Rise to 4m
+      </button>
+    </div>
+
+    <div class="pointer-events-auto fixed bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-[max(0.65rem,env(safe-area-inset-left))] flex flex-col gap-1.5">
+      <button type="button" data-scope-zoom class="min-h-[34px] px-3 tac-btn text-[10px] sm:text-[11px] font-telemetry font-semibold text-cyan-100 cursor-pointer whitespace-nowrap">
+        1.5× [Z]
+      </button>
+      <button type="button" data-scope-exit class="min-h-[34px] px-3 tac-btn text-[10px] sm:text-[11px] font-display font-bold text-slate-100 cursor-pointer whitespace-nowrap">
+        Exit [F]
+      </button>
+    </div>
+
+    <div class="pointer-events-auto fixed bottom-[max(0.65rem,env(safe-area-inset-bottom))] right-[max(0.65rem,env(safe-area-inset-right))] flex flex-col items-end gap-1">
+      <div class="flex items-center gap-1 w-full" aria-label="Torpedo Tubes">
+        ${[0, 1, 2, 3].map((i) => `<span data-tube-bar="${i}" class="h-1 flex-1 rounded-[1px] bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]"></span>`).join('')}
+      </div>
+      <button type="button" data-scope-fire class="min-h-[42px] sm:min-h-[46px] px-4 rounded-[3px] border border-red-400/70 text-white font-display text-xs font-bold uppercase tracking-[0.1em] flex items-center gap-2 cursor-pointer shadow-[0_0_14px_rgba(220,38,38,0.28)] whitespace-nowrap" style="background: linear-gradient(180deg, rgba(185,28,28,0.82) 0%, rgba(127,29,29,0.92) 100%);">
+        <span>Launch</span>
+        <span data-scope-ready class="font-telemetry text-[11px] text-amber-200 px-1 py-0.5 rounded-[2px] bg-black/30">4/4</span>
+      </button>
+    </div>
+
+    <div data-scope-hints class="pointer-events-none hidden lg:block fixed bottom-[2.6rem] left-1/2 -translate-x-1/2 text-[9px] text-slate-300/65 font-telemetry uppercase tracking-wider whitespace-nowrap">
+      Drag / A·D Rotate · Z Zoom · Space Launch · Q/E Depth · F Exit
+    </div>
+  `;
+  parentEl.appendChild(root);
+
+  const q = (sel) => root.querySelector(sel);
+  const els = {
+    tint: q('[data-scope-tint]'), brg: q('[data-scope-brg]'), rel: q('[data-scope-rel]'), dep: q('[data-scope-dep]'),
+    lockBox: q('[data-scope-lock]'), dist: q('[data-scope-dist]'), reticleRing: q('[data-reticle-ring]'),
+    leadPip: q('[data-scope-lead]'),
+    deepBox: q('[data-scope-deep]'), deepTxt: q('[data-scope-deep-txt]'), surfaceBtn: q('[data-scope-surface]'),
+    zoomBtn: q('[data-scope-zoom]'), exitBtn: q('[data-scope-exit]'), fireBtn: q('[data-scope-fire]'),
+    ready: q('[data-scope-ready]'), hints: q('[data-scope-hints]'),
+  };
+  const tubeBars = [0, 1, 2, 3].map((i) => q(`[data-tube-bar="${i}"]`));
+
+  let visible = false, isTouch = false, lastZoomed = false, risingTo4 = false;
+
+  function applyButtonLabels() {
+    els.zoomBtn.textContent = isTouch ? `Zoom ${lastZoomed ? '6×' : '1.5×'}` : `Zoom ${lastZoomed ? '6×' : '1.5×'} [Z]`;
+    els.exitBtn.textContent = isTouch ? 'Exit' : 'Exit [F]';
+    els.hints.classList.toggle('lg:block', !isTouch);
+  }
+  const setControlMode = (mode) => { isTouch = mode === 'touch'; applyButtonLabels(); };
+  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; els.leadPip.classList.add('hidden'); } }
+
+  function sync(info, weaponStatus) {
+    if (!visible || !info) return;
+    els.brg.textContent = `${String(info.bearingDeg).padStart(3, '0')}°`;
+    els.rel.textContent = `${String(info.relBearingDeg).padStart(3, '0')}°`;
+    els.dep.textContent = `${info.depth.toFixed(1)}m`;
+    els.dep.classList.toggle('text-rose-300', info.isUnderwater);
+    els.dep.classList.toggle('text-amber-300', !info.isUnderwater);
+    lastZoomed = Boolean(info.zoomed); applyButtonLabels();
+
+    if (!info.isUnderwater) risingTo4 = false;
+    els.tint.style.opacity = info.isUnderwater ? '1' : '0';
+    els.deepBox.style.opacity = info.isUnderwater ? '1' : '0';
+    els.deepBox.classList.toggle('pointer-events-none', !info.isUnderwater);
+    els.deepBox.classList.toggle('pointer-events-auto', info.isUnderwater);
+    if (info.isUnderwater) {
+      const dInt = Math.round(info.depth);
+      els.deepTxt.textContent = risingTo4 ? `Rising · ${dInt}m → 4m` : `Submerged · ${dInt}m`;
+      els.surfaceBtn.classList.toggle('hidden', risingTo4);
+    }
+
+    const locked = info.targetDist !== null && !info.isUnderwater;
+    els.lockBox.classList.toggle('hidden', !locked);
+    if (locked) els.dist.textContent = `${info.targetDist}m`;
+    els.reticleRing.setAttribute('stroke', locked ? 'rgba(251,191,36,0.95)' : 'rgba(165,243,252,0.68)');
+
+    const pip = locked && info.leadPip && info.leadPip.xPct > 6 && info.leadPip.xPct < 94 && info.leadPip.yPct > 12 && info.leadPip.yPct < 88 ? info.leadPip : null;
+    els.leadPip.classList.toggle('hidden', !pip);
+    if (pip) { els.leadPip.style.left = `${pip.xPct.toFixed(1)}%`; els.leadPip.style.top = `${pip.yPct.toFixed(1)}%`; }
+
+    if (weaponStatus) {
+      const ready = weaponStatus.ready;
+      els.ready.textContent = ready > 0 ? `${ready}/${weaponStatus.total}` : `${weaponStatus.nextReload}s`;
+      els.fireBtn.style.opacity = ready > 0 ? '1' : '0.52';
+      for (let i = 0; i < tubeBars.length; i++) {
+        const isReady = weaponStatus.tubeTimers ? weaponStatus.tubeTimers[i] <= 0 : i < ready;
+        tubeBars[i].className = isReady
+          ? 'h-1 flex-1 rounded-[1px] bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]'
+          : 'h-1 flex-1 rounded-[1px] bg-amber-500/45 border border-amber-300/40';
+      }
+    }
+  }
+
+  const onExitClick = (e) => { e.stopPropagation(); if (onExit) onExit(); };
+  const onZoomClick = (e) => { e.stopPropagation(); if (onToggleZoom) onToggleZoom(); };
+  const onSurfaceClick = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    risingTo4 = true;
+    if (onRequestRise) onRequestRise();
+  };
+  const onFireDown = (e) => { e.preventDefault(); e.stopPropagation(); if (onFireTorpedo) onFireTorpedo(); };
+
+  els.exitBtn.addEventListener('click', onExitClick);
+  els.zoomBtn.addEventListener('click', onZoomClick);
+  els.surfaceBtn.addEventListener('click', onSurfaceClick);
+  els.fireBtn.addEventListener('pointerdown', onFireDown);
+
+  return {
+    setVisible, setControlMode, isVisible: () => visible, sync,
+    dispose() {
+      els.exitBtn.removeEventListener('click', onExitClick);
+      els.zoomBtn.removeEventListener('click', onZoomClick);
+      els.surfaceBtn.removeEventListener('click', onSurfaceClick);
+      els.fireBtn.removeEventListener('pointerdown', onFireDown);
+      root.remove();
+    },
+  };
+}

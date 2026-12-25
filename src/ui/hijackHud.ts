@@ -1,0 +1,208 @@
+import type { SdvHudState } from '../game/sdvEscape.ts';
+import type { HijackHudState } from '../game/deckHijack.ts';
+import { createResourceTracker } from '../game/resourceTracker.ts';
+import { bindHoldButton, bindJoystickPad } from './touchInputHelper.ts';
+
+export interface HijackHudCallbacks {
+  onGrabGear: () => void;
+  onSurrender: () => void;
+  onBoardShip: () => void;
+  onSkipBoard: () => void;
+  onSkipSurrender: () => void;
+  onSdvSteer: (x: number, y: number) => void;
+  onSdvBoost: (on: boolean) => void;
+  onDeckMove: (x: number, y: number) => void;
+  onDeckFire: (on: boolean) => void;
+  onDeckReload: () => void;
+  onDeckCaptureHold: (on: boolean) => void;
+}
+
+/**
+ * Unified lightweight tactical dark-glass HUD for Abandon Ship Alert,
+ * Underwater SDV Escape, Open-Deck Hijack FPS, and Surrender Cutscene.
+ */
+export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
+  const rt = createResourceTracker();
+  let calloutTimer = 0;
+  const root = document.createElement('div');
+  root.className = 'pointer-events-none fixed inset-0 z-[38] hidden select-none';
+  root.innerHTML = `
+    <div data-ab-red class="pointer-events-none fixed inset-0 hidden transition-opacity duration-150" style="box-shadow:inset 0 0 90px rgba(239,68,68,0.52);background:rgba(127,29,29,0.14);"></div>
+    <div data-ab-flash class="pointer-events-none fixed inset-0 bg-[#020b14] transition-opacity duration-200" style="opacity:0;"></div>
+    <div data-ab-callout class="pointer-events-none hidden fixed left-1/2 top-[max(3.4rem,calc(env(safe-area-inset-top)+2.7rem))] -translate-x-1/2 max-w-[min(88vw,440px)] px-3.5 py-1 tac-panel border-cyan-300/45 font-telemetry text-xs text-cyan-50 text-center"></div>
+
+    <!-- Stage 1: Hull Failing Alert -->
+    <div data-ab-alert class="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 hidden w-[min(360px,88vw)] tac-panel border-red-400/60 p-4 text-slate-100 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-red-400/30">
+        <span data-ab-alert-hdr class="font-display text-base font-bold tracking-[0.08em] text-red-200 uppercase">HULL FAILING · 8s</span>
+        <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>
+      </div>
+      <div class="flex flex-col gap-2">
+        <button type="button" data-ab-grab class="min-h-[42px] px-3 rounded-[3px] bg-cyan-500/90 hover:bg-cyan-400 text-slate-950 font-display text-xs font-bold uppercase tracking-[0.08em] cursor-pointer">Grab Gear &amp; Exit</button>
+        <button type="button" data-ab-surrender class="min-h-[38px] px-3 tac-btn text-xs font-display font-bold text-slate-200 border-slate-400/40 cursor-pointer">Surrender</button>
+      </div>
+    </div>
+
+    <!-- Stage 2: SDV Underwater Escape -->
+    <div data-ab-sdv class="pointer-events-none fixed inset-0 hidden">
+      <div data-sdv-marker class="fixed -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5">
+        <div class="w-5 h-5 border-2 border-cyan-300 rotate-45 rounded-[2px] shadow-[0_0_12px_rgba(56,189,248,0.6)]"></div>
+        <span data-sdv-dist class="px-1.5 py-0.5 rounded-[2px] bg-[#041320]/85 border border-cyan-300/45 font-telemetry text-[10px] font-bold text-cyan-100">120m</span>
+      </div>
+      <div class="fixed top-[max(0.65rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-3 px-3 py-1.5 tac-panel text-[11px] font-telemetry">
+        <div class="flex items-center gap-1.5"><span class="text-cyan-200 font-bold">O2</span><div class="w-20 h-2 bg-slate-900/90 rounded-[2px] overflow-hidden border border-cyan-300/25"><div data-sdv-o2 class="h-full bg-cyan-300" style="width:100%"></div></div></div>
+        <div class="flex items-center gap-1.5"><span class="text-emerald-200 font-bold">HP</span><div class="w-14 h-2 bg-slate-900/90 rounded-[2px] overflow-hidden border border-emerald-300/25"><div data-sdv-hp class="h-full bg-emerald-400" style="width:100%"></div></div></div>
+        <span data-sdv-depth class="text-slate-200">10m</span>
+      </div>
+      <button type="button" data-sdv-board class="pointer-events-auto hidden fixed left-1/2 bottom-[max(4.6rem,calc(env(safe-area-inset-bottom)+4.2rem))] -translate-x-1/2 min-h-[42px] px-5 rounded-[3px] bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-xs font-bold uppercase tracking-[0.1em] shadow-xl cursor-pointer">Board Ship</button>
+      <div data-sdv-pad class="pointer-events-auto fixed left-[max(0.9rem,env(safe-area-inset-left))] bottom-[max(0.9rem,env(safe-area-inset-bottom))] w-24 h-24 rounded-full bg-[#041320]/62 border border-cyan-300/35 flex items-center justify-center touch-control">
+        <div data-sdv-knob class="w-10 h-10 rounded-full bg-cyan-300/45 border border-cyan-100/75 pointer-events-none"></div>
+      </div>
+      <button type="button" data-sdv-boost class="pointer-events-auto fixed right-[max(1rem,env(safe-area-inset-right))] bottom-[max(1.2rem,env(safe-area-inset-bottom))] w-20 h-20 rounded-full tac-btn border-cyan-300/50 text-cyan-100 font-display text-[11px] font-bold touch-control cursor-pointer">BOOST</button>
+    </div>
+
+    <!-- Stage 3: Open-Deck Hijack FPS -->
+    <div data-ab-deck class="pointer-events-none fixed inset-0 hidden">
+      <div class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center">
+        <div data-dk-cross class="w-3.5 h-3.5 rounded-full border border-cyan-200/80 transition-colors duration-75"></div>
+        <div data-dk-hitmark class="pointer-events-none absolute inset-0 flex items-center justify-center" style="opacity:0;transform:scale(0.95);color:#bbf7d0;">
+          <span class="absolute w-[1.5px] h-2 bg-current rotate-45 -translate-x-1.5 -translate-y-1.5"></span>
+          <span class="absolute w-[1.5px] h-2 bg-current -rotate-45 translate-x-1.5 -translate-y-1.5"></span>
+          <span class="absolute w-[1.5px] h-2 bg-current -rotate-45 -translate-x-1.5 translate-y-1.5"></span>
+          <span class="absolute w-[1.5px] h-2 bg-current rotate-45 translate-x-1.5 translate-y-1.5"></span>
+        </div>
+      </div>
+      <div data-dk-wp class="fixed -translate-x-1/2 -translate-y-1/2 hidden px-1.5 py-0.5 rounded-[2px] bg-[#041320]/85 border border-cyan-300/70 font-display text-[10px] font-bold tracking-wider text-cyan-100">ENTER BRIDGE</div>
+      <div class="fixed top-[max(0.65rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-3 px-3 py-1.5 tac-panel text-[11px] font-telemetry">
+        <span class="text-emerald-200">HP <strong data-dk-hp>100</strong></span>
+        <span class="text-amber-200">GUARDS <strong data-dk-guards>4</strong></span>
+        <span class="text-cyan-100"><strong data-dk-ammo>24/24</strong></span>
+      </div>
+      <button type="button" data-dk-capture class="pointer-events-auto hidden fixed left-1/2 bottom-[max(4.6rem,calc(env(safe-area-inset-bottom)+4.2rem))] -translate-x-1/2 min-h-[42px] px-4 tac-panel border-cyan-300/85 text-cyan-100 font-display text-xs font-bold uppercase tracking-[0.08em] cursor-pointer shadow-[0_0_20px_rgba(34,211,238,0.28)]">
+        <span class="relative">[ SIT · TAKE COMMAND ]</span>
+      </button>
+      <div data-dk-pad class="pointer-events-auto fixed left-[max(0.9rem,env(safe-area-inset-left))] bottom-[max(0.9rem,env(safe-area-inset-bottom))] w-24 h-24 rounded-full bg-[#041320]/62 border border-cyan-300/35 flex items-center justify-center touch-control">
+        <div data-dk-knob class="w-10 h-10 rounded-full bg-cyan-300/45 border border-cyan-100/75 pointer-events-none"></div>
+      </div>
+      <div class="pointer-events-auto fixed right-[max(0.9rem,env(safe-area-inset-right))] bottom-[max(1.0rem,env(safe-area-inset-bottom))] flex items-end gap-2">
+        <button type="button" data-dk-reload class="w-12 h-12 rounded-full tac-btn text-[10px] font-display font-bold text-slate-100 cursor-pointer">R</button>
+        <button type="button" data-dk-fire class="w-20 h-20 rounded-full bg-amber-400/88 hover:bg-amber-300 border border-amber-200/80 text-slate-950 font-display text-xs font-bold uppercase tracking-wider touch-control cursor-pointer">FIRE</button>
+      </div>
+    </div>
+
+    <!-- Warship Boarding Cutscene Skip -->
+    <div data-ab-board class="pointer-events-none fixed inset-0 hidden">
+      <button type="button" data-board-skip class="pointer-events-auto fixed top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] min-h-[36px] px-3.5 tac-btn border-cyan-300/45 text-[11px] font-display font-bold text-cyan-100 cursor-pointer">SKIP</button>
+    </div>
+
+    <!-- Surrender Cutscene Overlay -->
+    <div data-ab-surr class="pointer-events-none fixed inset-0 hidden">
+      <button type="button" data-surr-skip class="pointer-events-auto fixed top-[max(0.75rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] min-h-[36px] px-3.5 tac-btn border-cyan-300/45 text-[11px] font-display font-bold text-cyan-100 cursor-pointer">Skip Scene</button>
+      <div data-surr-sub class="hidden fixed left-1/2 bottom-[max(1.3rem,env(safe-area-inset-bottom))] -translate-x-1/2 max-w-[min(90vw,520px)] px-4 py-2 tac-panel border-cyan-300/35 font-telemetry text-xs text-slate-100 text-center"></div>
+    </div>
+  `;
+  parentEl.appendChild(root);
+
+  const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
+  const redEl = q('[data-ab-red]'), flashEl = q('[data-ab-flash]'), calloutEl = q('[data-ab-callout]');
+  const alertEl = q('[data-ab-alert]'), alertHdr = q('[data-ab-alert-hdr]');
+  const sdvEl = q('[data-ab-sdv]'), sdvMarker = q('[data-sdv-marker]'), sdvDist = q('[data-sdv-dist]');
+  const sdvO2 = q('[data-sdv-o2]'), sdvHp = q('[data-sdv-hp]'), sdvDepth = q('[data-sdv-depth]'), sdvBoard = q('[data-sdv-board]');
+  const deckEl = q('[data-ab-deck]'), dkCross = q('[data-dk-cross]'), dkHit = q('[data-dk-hitmark]'), dkWp = q('[data-dk-wp]');
+  const dkHp = q('[data-dk-hp]'), dkGuards = q('[data-dk-guards]'), dkAmmo = q('[data-dk-ammo]');
+  const dkCap = q('[data-dk-capture]');
+  const surrEl = q('[data-ab-surr]'), surrSub = q('[data-surr-sub]'), boardEl = q('[data-ab-board]');
+
+  const sdvJoy = bindJoystickPad(q('[data-sdv-pad]'), q('[data-sdv-knob]'), (x, y) => cb.onSdvSteer(x, y));
+  const dkJoy = bindJoystickPad(q('[data-dk-pad]'), q('[data-dk-knob]'), (x, y) => cb.onDeckMove(x, y));
+  const sdvBoostHold = bindHoldButton(q('[data-sdv-boost]'), cb.onSdvBoost);
+  const dkFireHold = bindHoldButton(q('[data-dk-fire]'), cb.onDeckFire);
+  rt.listen(dkCap, 'click', (e) => { e.stopPropagation(); cb.onDeckCaptureHold(true); });
+  rt.listen(q('[data-ab-grab]'), 'click', (e) => { e.stopPropagation(); cb.onGrabGear(); });
+  rt.listen(q('[data-ab-surrender]'), 'click', (e) => { e.stopPropagation(); cb.onSurrender(); });
+  rt.listen(sdvBoard, 'click', (e) => { e.stopPropagation(); cb.onBoardShip(); });
+  rt.listen(q('[data-surr-skip]'), 'click', (e) => { e.stopPropagation(); cb.onSkipSurrender(); });
+  rt.listen(q('[data-board-skip]'), 'click', (e) => { e.stopPropagation(); cb.onSkipBoard(); });
+  rt.listen(q('[data-dk-reload]'), 'click', (e) => { e.stopPropagation(); cb.onDeckReload(); });
+
+  function resetInputs() {
+    sdvJoy.reset(); dkJoy.reset(); sdvBoostHold.reset(); dkFireHold.reset();
+  }
+  function clearDynamicState() {
+    resetInputs();
+    dkHp.textContent = '100'; dkGuards.textContent = '0/0'; dkAmmo.textContent = '24/24';
+    dkCross.style.borderColor = 'rgba(186,230,253,0.85)';
+    dkHit.style.opacity = '0'; dkHit.style.transform = 'scale(0.95)';
+    dkCap.classList.add('hidden'); dkWp.classList.add('hidden'); sdvBoard.classList.add('hidden');
+    redEl.classList.add('hidden'); redEl.style.opacity = '0';
+    sdvO2.style.width = '100%'; sdvHp.style.width = '100%';
+  }
+
+  function setMode(mode: 'IDLE' | 'ALERT' | 'SDV_ESCAPE' | 'BOARDING_SHIP' | 'DECK_HIJACK' | 'SURRENDER') {
+    if (mode === 'IDLE' || mode === 'DECK_HIJACK' || mode === 'SDV_ESCAPE') clearDynamicState();
+    else resetInputs();
+    root.classList.toggle('hidden', mode === 'IDLE');
+    alertEl.classList.toggle('hidden', mode !== 'ALERT');
+    sdvEl.classList.toggle('hidden', mode !== 'SDV_ESCAPE');
+    boardEl.classList.toggle('hidden', mode !== 'BOARDING_SHIP');
+    deckEl.classList.toggle('hidden', mode !== 'DECK_HIJACK');
+    surrEl.classList.toggle('hidden', mode !== 'SURRENDER');
+    redEl.classList.toggle('hidden', mode !== 'ALERT');
+    if (mode !== 'SURRENDER') { surrSub.classList.add('hidden'); flashEl.style.opacity = '0'; }
+  }
+
+  let lastSec = -1;
+  return {
+    setMode,
+    setFade: (v: number) => { flashEl.style.opacity = String(Math.max(0, Math.min(1, v))); },
+    updateAlert(secLeft: number, elapsed: number) {
+      const s = Math.max(0, Math.ceil(secLeft));
+      if (s !== lastSec) { lastSec = s; alertHdr.textContent = `HULL FAILING · ${s}s`; }
+      redEl.style.opacity = String(0.55 + Math.sin(elapsed * 8.5) * 0.35);
+    },
+    updateSdv(h: SdvHudState) {
+      sdvO2.style.width = `${Math.round(h.o2Pct)}%`;
+      sdvO2.style.backgroundColor = h.o2Pct < 25 ? '#f87171' : '#67e8f9';
+      sdvHp.style.width = `${Math.round(h.hpPct)}%`;
+      sdvDepth.textContent = `${Math.round(h.depthM)}m`;
+      sdvDist.textContent = `${Math.round(h.distM)}m`;
+      sdvMarker.style.left = `${(h.markerX * 100).toFixed(1)}%`;
+      sdvMarker.style.top = `${(h.markerY * 100).toFixed(1)}%`;
+      sdvBoard.classList.toggle('hidden', !h.canBoard);
+      redEl.classList.toggle('hidden', h.warningPulse < 0.05);
+      if (h.warningPulse >= 0.05) redEl.style.opacity = String(h.warningPulse * 0.75);
+    },
+    updateDeck(h: HijackHudState) {
+      dkHp.textContent = String(Math.round(h.hpPct));
+      dkGuards.textContent = `${h.guardsAlive}/${h.guardsTotal}`;
+      dkAmmo.textContent = h.reloading ? 'RLD' : `${h.ammo}/${h.magSize}`;
+      const hm = h.hitFlash;
+      dkCross.style.borderColor = hm > 0.2 ? (h.hitHeadshot ? '#fbbf24' : '#bbf7d0') : 'rgba(186,230,253,0.85)';
+      dkHit.style.opacity = hm > 0.04 ? String(Math.min(1, hm * 1.15)) : '0';
+      dkHit.style.color = h.hitHeadshot ? '#fbbf24' : '#bbf7d0';
+      dkHit.style.transform = `scale(${(0.92 + hm * 0.42).toFixed(2)})`;
+      dkWp.classList.toggle('hidden', !h.bridgeReady || !h.wpOnScreen);
+      if (h.bridgeReady && h.wpOnScreen) {
+        dkWp.textContent = h.wpLabel || 'ENTER BRIDGE';
+        dkWp.style.left = `${(h.wpX * 100).toFixed(1)}%`;
+        dkWp.style.top = `${(h.wpY * 100).toFixed(1)}%`;
+      }
+      dkCap.classList.toggle('hidden', !h.canCapture);
+      redEl.classList.toggle('hidden', h.hurtFlash < 0.05);
+      if (h.hurtFlash >= 0.05) redEl.style.opacity = String(h.hurtFlash * 0.65);
+    },
+    updateSurrender(radioText: string, fade: number) {
+      surrSub.classList.toggle('hidden', !radioText);
+      if (radioText) surrSub.textContent = radioText;
+      flashEl.style.opacity = String(fade);
+    },
+    showCallout(text: string) {
+      if (!text) return;
+      calloutEl.textContent = text; calloutEl.classList.remove('hidden');
+      if (calloutTimer) window.clearTimeout(calloutTimer);
+      calloutTimer = rt.setTimeout(() => { calloutEl.classList.add('hidden'); calloutTimer = 0; }, 3200);
+    },
+    reset() { lastSec = -1; calloutTimer = 0; calloutEl.classList.add('hidden'); rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
+    dispose() { sdvJoy.dispose(); dkJoy.dispose(); sdvBoostHold.dispose(); dkFireHold.dispose(); rt.disposeAll(); root.remove(); },
+  };
+}

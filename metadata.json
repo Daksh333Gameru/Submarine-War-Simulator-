@@ -1,0 +1,8 @@
+{
+  "name": "Pelagic Command",
+  "description": "Mobile-optimized 3D Submarine War simulation featuring a sunlit ocean, seamless underwater diving, and a detailed 48-meter stealth attack submarine.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
