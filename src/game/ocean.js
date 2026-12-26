@@ -1,61 +1,61 @@
 import * as THREE from 'three';
-import { SKY_VERT, SKY_FRAG, OCEAN_VERT, OCEAN_FRAG } from '../graphics/oceanSkyUltra.ts';
+import { SKY_VERT, SKY_FRAG, OCEAN_VERT, OCEAN_FRAG } from '../graphics/oceanShader.ts';
+import { getWaveHeight as gerstnerWaveHeight, HORIZON_FOG_HEX } from '../graphics/oceanMath.ts';
 import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
 import { attachUnderwaterCaustics } from './hullCaustics.js';
 
 export const SUN_DIRECTION = new THREE.Vector3(0.42, 0.56, -0.71).normalize();
-const OCEAN_SIZE = 1600;
+const OCEAN_SIZE = 2200;
 const SEABED_Y = -76;
 
-/**
- * Analytic wave height matching the GLSL ocean vertex shader.
- */
-export function getWaveHeight(x, z, t) {
-  const w1 = Math.sin(x * 0.048 + z * 0.032 + t * 1.15) * 0.42;
-  const w2 = Math.sin(x * -0.078 + z * 0.061 + t * 1.65) * 0.24;
-  const w3 = Math.cos(x * 0.13 - z * 0.11 + t * 2.15) * 0.12;
-  return w1 + w2 + w3;
+/** Shared Gerstner wave height matching oceanShader.ts. */
+export function getWaveHeight(x, z, t, tier = 2) {
+  return gerstnerWaveHeight(x, z, t, tier);
 }
 
 /**
- * Builds volumetric cumulus sky dome, 3-tier ocean mesh (Low / High physics /
- * Ultra planar mirror reflections), caustics-lit seabed boulders, and buoys.
+ * Builds seamless sky dome (always inside camera.far, renderOrder=-100),
+ * 3-tier Gerstner ocean mesh, caustics-lit seabed boulders, and buoys.
  */
 export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', waterNormalMap = null) {
   const disposables = [];
   const track = (x) => { disposables.push(x); return x; };
-
-  // Safe neutral 1x1 fallback texture (R=0.5 zero height, G=0 zero foam)
   const neutralTex = track(new THREE.DataTexture(new Uint8Array([128, 0, 128, 255]), 1, 1));
   neutralTex.needsUpdate = true;
 
   const isDetailed = (q) => q !== 'low';
-  const segsFor = (q) => getGraphicsPreset(q).oceanSegs;
   const initPreset = getGraphicsPreset(initialQuality);
+  const skyHorizon = new THREE.Color(HORIZON_FOG_HEX);
 
   const skyMat = track(new THREE.ShaderMaterial({
     uniforms: {
       uSunDir: { value: SUN_DIRECTION.clone() },
+      uHorizonColor: { value: skyHorizon.clone() },
       uTime: { value: 0 },
       uSubmerge: { value: 0 },
-      uTier: { value: initPreset.oceanTier },
+      uQuality: { value: initPreset.oceanTier },
       uHdrLinear: { value: 0.0 },
     },
-    vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
-    side: THREE.BackSide, depthWrite: false, fog: false,
+    vertexShader: SKY_VERT,
+    fragmentShader: SKY_FRAG,
+    side: THREE.BackSide,
+    depthWrite: false,
+    fog: false,
   }));
-  const skyDome = new THREE.Mesh(track(new THREE.SphereGeometry(1750, 32, 20)), skyMat);
-  skyDome.renderOrder = -2;
+  // Radius 950 fits cleanly inside camera.far on all presets (min far=1450) — zero far-plane clipping
+  const skyDome = new THREE.Mesh(track(new THREE.SphereGeometry(950, 32, 20)), skyMat);
+  skyDome.renderOrder = -100;
+  skyDome.frustumCulled = false;
   scene.add(skyDome);
 
   const oceanMat = track(new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
+      uQuality: { value: initPreset.oceanTier },
       uSunDir: { value: SUN_DIRECTION.clone() },
-      uFogColor: { value: new THREE.Color(0xc2e4f6) },
-      uFogDensity: { value: initPreset.fogDensity },
-      uDetail: { value: isDetailed(initialQuality) ? 1.0 : 0.25 },
-      uTier: { value: initPreset.oceanTier },
+      uFogColor: { value: skyHorizon.clone() },
+      uFogNear: { value: initPreset.fogNear },
+      uFogFar: { value: initPreset.fogFar },
       uNormalMap: { value: waterNormalMap || neutralTex },
       uRippleTex: { value: neutralTex },
       uRippleCenter: { value: new THREE.Vector2() },
@@ -66,11 +66,15 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
       uUseRefl: { value: 0.0 },
       uHdrLinear: { value: 0.0 },
     },
-    vertexShader: OCEAN_VERT, fragmentShader: OCEAN_FRAG,
-    side: THREE.DoubleSide, transparent: true, depthWrite: true,
+    vertexShader: OCEAN_VERT,
+    fragmentShader: OCEAN_FRAG,
+    side: THREE.DoubleSide,
+    transparent: false,
+    depthWrite: true,
+    fog: false,
   }));
 
-  let currentSegs = segsFor(initialQuality);
+  let currentSegs = initPreset.oceanSegs;
   const makeOceanGeo = (segs) => {
     const geo = new THREE.PlaneGeometry(OCEAN_SIZE, OCEAN_SIZE, segs, segs);
     geo.rotateX(-Math.PI / 2);
