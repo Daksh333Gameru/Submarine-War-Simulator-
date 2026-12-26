@@ -16,7 +16,7 @@ const OPT_KEYS = [
  */
 export function createSettingsModal(parentEl, options) {
   const {
-    initialQuality, initialControlPref = 'auto', initialMuted,
+    initialQuality, bootQuality = initialQuality, initialControlPref = 'auto', initialMuted,
     onSetQuality, onSetControlPref, onToggleMute, onReturnToMenu, onReplayTutorial, onOpenChange,
   } = options;
 
@@ -37,14 +37,17 @@ export function createSettingsModal(parentEl, options) {
           <button type="button" data-settings-close aria-label="Close settings" class="w-8 h-8 rounded-[3px] tac-btn text-slate-200 flex items-center justify-center cursor-pointer">${ICON_CLOSE}</button>
         </div>
         <div class="divide-y divide-slate-700/45 text-xs">
-          <div class="flex items-center justify-between gap-3 py-1.5">
-            <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Graphics</span>
-            <div class="relative w-[138px] sm:w-[154px]">
-              <button type="button" data-select-trigger="graphics" aria-haspopup="listbox" aria-expanded="false" class="w-full min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] text-slate-100 font-telemetry text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"><span data-gfx-label>High</span>${ICON_CHEVRON}</button>
-              <div data-select-menu="graphics" role="listbox" class="hidden absolute right-0 top-[calc(100%+4px)] z-30 w-full rounded-[4px] bg-[#061826] border border-cyan-300/40 shadow-2xl p-1 space-y-0.5">
-                ${optHtml('graphics', 'low', 'Low')}${optHtml('graphics', 'high', 'High')}${optHtml('graphics', 'ultra', 'Ultra', 'text-amber-200')}
+          <div class="py-1.5">
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Graphics</span>
+              <div class="relative w-[138px] sm:w-[154px]">
+                <button type="button" data-select-trigger="graphics" aria-haspopup="listbox" aria-expanded="false" class="w-full min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] text-slate-100 font-telemetry text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"><span data-gfx-label>Low</span>${ICON_CHEVRON}</button>
+                <div data-select-menu="graphics" role="listbox" class="hidden absolute right-0 top-[calc(100%+4px)] z-30 w-full rounded-[4px] bg-[#061826] border border-cyan-300/40 shadow-2xl p-1 space-y-0.5">
+                  ${optHtml('graphics', 'low', 'Low')}${optHtml('graphics', 'high', 'High')}${optHtml('graphics', 'ultra', 'Ultra', 'text-amber-200')}
+                </div>
               </div>
             </div>
+            <p data-aa-note class="hidden text-[10px] text-amber-200/85 mt-1 leading-tight">Reload to apply antialiasing change.</p>
           </div>
           <div class="flex items-center justify-between gap-3 py-1.5">
             <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Controls</span>

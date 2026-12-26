@@ -3,6 +3,8 @@ import { createInteriorEnvTexture } from './interiorEnv.js';
 import { createInteriorTextures } from './interiorTextures.js';
 import { buildInteriorModel } from './interiorModel.js';
 import { resolveInteriorMove } from './interiorCollision.js';
+import { applyMaterialQuality, applyShadowPreset, getGraphicsPreset } from '../graphics/graphicsPresets.ts';
+import { createInteriorLightCones } from '../graphics/oceanSkyUltra.ts';
 
 const EYE_HEIGHT = 1.66, WALK_SPEED = 3.45;
 const HELM_CAM = { x: 1.56, y: 1.54, z: -3.48, yaw: 0, pitch: -0.25 };
@@ -46,19 +48,14 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
   // Ultra-mode overhead shadow-casting SpotLights for real dramatic steel shadows
   const spots = [-10.8, -1.4, 11.0].map((z, i) => {
     const sp = new THREE.SpotLight(i === 2 ? 0xffc688 : 0xe4f4ff, 34, 14, Math.PI * 0.42, 0.65, 1.5);
-    sp.position.set(0, 4.25, z);
-    sp.target.position.set(0, 0, z);
-    sp.castShadow = true;
-    sp.shadow.mapSize.set(1024, 1024);
-    sp.shadow.bias = -0.0005;
-    sp.shadow.normalBias = 0.02;
-    scene.add(sp, sp.target);
-    return sp;
+    sp.position.set(0, 4.25, z); sp.target.position.set(0, 0, z);
+    sp.castShadow = false; sp.shadow.mapSize.set(1024, 1024);
+    sp.shadow.bias = -0.0005; sp.shadow.normalBias = 0.02;
+    scene.add(sp, sp.target); return sp;
   });
-
+  const lightCones = createInteriorLightCones(scene, [-10.8, -1.4, 6.2, 11.0]);
   const cicGlow = new THREE.PointLight(0x2ce8d4, 7.5, 6.8, 1.85);
-  cicGlow.position.set(0, 1.48, -3.2);
-  scene.add(cicGlow);
+  cicGlow.position.set(0, 1.48, -3.2); scene.add(cicGlow);
 
   // Subtle floating cabin micro-dust motes illuminated by overhead lights
   const DUST_COUNT = 110;
@@ -228,7 +225,8 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
     window.removeEventListener('blur', onBlur);
-    dustGeo.dispose(); dustMat.dispose(); interiorEnv.dispose();
+    dustGeo.dispose(); dustMat.dispose(); interiorEnv.dispose(); lightCones.dispose();
+    for (const sp of spots) if (sp.shadow.map) { sp.shadow.map.dispose(); sp.shadow.map = null; }
     model.dispose(); textures.dispose();
   }
 

@@ -1,16 +1,18 @@
 import * as THREE from 'three';
 import { createExplosionMeshes } from './explosionFx.js';
+import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
 
 /**
  * Quality-scaled pooled particle VFX for torpedo launches, cavitation wakes,
- * ballistic spray plumes, and dark oily explosion/burning-ship smoke.
- * Delegates 3D blast meshes and flying hull debris to explosionFx.js.
+ * ballistic spray plumes, and feathered billowing smoke plumes.
  */
-export function createTorpedoEffects(scene, particleTex, initialQuality = 'high') {
-  let highQuality = initialQuality !== 'low';
+export function createTorpedoEffects(scene, particleTex, initialQuality = 'low', smokeTex = null) {
+  let quality = initialQuality;
+  let highQuality = quality !== 'low';
+  let budget = getGraphicsPreset(quality).particleBudget;
   const blastMeshes = createExplosionMeshes(scene);
 
-  function createPool(maxCount, color, size, opacity) {
+  function createPool(maxCount, color, size, opacity, tex = particleTex) {
     const pos = new Float32Array(maxCount * 3);
     const vel = new Float32Array(maxCount * 3);
     const life = new Float32Array(maxCount);
@@ -19,7 +21,7 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'high'
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const mat = new THREE.PointsMaterial({
-      map: particleTex, color, size, transparent: true, opacity, depthWrite: false,
+      map: tex, color, size, transparent: true, opacity, depthWrite: false,
     });
     const points = new THREE.Points(geo, mat);
     points.frustumCulled = false;
@@ -27,9 +29,9 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'high'
     return { max: maxCount, limit: maxCount, cursor: 0, pos, vel, life, geo, mat, points };
   }
 
-  const wake = createPool(900, 0xf6fdff, 0.95, 0.68);
-  const plume = createPool(420, 0xeef5f8, 2.8, 0.55);
-  const smoke = createPool(260, 0x3b444d, 8.2, 0.56);
+  const wake = createPool(900, 0xf6fdff, 0.95, 0.68, particleTex);
+  const plume = createPool(420, 0xeef5f8, 2.8, 0.55, particleTex);
+  const smoke = createPool(260, 0x3b444d, 9.2, 0.52, smokeTex || particleTex);
 
   function emit(pool, x, y, z, vx, vy, vz, lifeSec) {
     const idx = pool.cursor * 3;
@@ -40,23 +42,26 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'high'
   }
 
   function applyLimits() {
-    wake.limit = highQuality ? wake.max : 180;
-    plume.limit = highQuality ? plume.max : 90;
-    smoke.limit = highQuality ? smoke.max : 70;
+    wake.limit = Math.max(20, Math.round(wake.max * budget));
+    plume.limit = Math.max(20, Math.round(plume.max * budget));
+    smoke.limit = Math.max(16, Math.round(smoke.max * budget));
     wake.cursor %= wake.limit;
     plume.cursor %= plume.limit;
     smoke.cursor %= smoke.limit;
     wake.geo.setDrawRange(0, wake.limit);
     plume.geo.setDrawRange(0, plume.limit);
     smoke.geo.setDrawRange(0, smoke.limit);
-    wake.mat.size = highQuality ? 1.05 : 1.25;
-    plume.mat.size = highQuality ? 2.8 : 2.2;
-    smoke.mat.size = highQuality ? 8.5 : 6.4;
+    const isUltra = quality === 'ultra';
+    wake.mat.size = isUltra ? 1.1 : highQuality ? 1.0 : 1.15;
+    plume.mat.size = isUltra ? 3.1 : highQuality ? 2.6 : 2.1;
+    smoke.mat.size = isUltra ? 10.6 : highQuality ? 8.8 : 6.4;
   }
   applyLimits();
 
-  function setQuality(quality) {
+  function setQuality(nextQuality) {
+    quality = nextQuality;
     highQuality = quality !== 'low';
+    budget = getGraphicsPreset(quality).particleBudget;
     applyLimits();
   }
 

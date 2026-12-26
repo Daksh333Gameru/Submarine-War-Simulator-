@@ -16,18 +16,18 @@ const _fwdDir = new THREE.Vector3(), _quat = new THREE.Quaternion();
  * acoustic homing (`guidanceMode: 'STRAIGHT' | 'SONAR_HOMING'`), visible trails,
  * and water-column hit detonations.
  */
-export function createWeaponSystem(scene, particleTex, seabedY, initialQuality = 'high', callbacks = {}) {
-  const { onLaunchSound, onExplosionSound, onBlastShake, onWaterSplash, onShipDestroyed, onNoiseDatum, shipTextures, initialSpawns } = callbacks;
-  let quality = initialQuality === 'low' ? 'low' : 'high', reloadSec = 10.0;
+export function createWeaponSystem(scene, particleTex, seabedY, initialQuality = 'low', callbacks = {}) {
+  const { onLaunchSound, onExplosionSound, onBlastShake, onWaterSplash, onShipDestroyed, onNoiseDatum, shipTextures, initialSpawns, smokeTex } = callbacks;
+  let quality = initialQuality === 'ultra' ? 'ultra' : initialQuality === 'high' ? 'high' : 'low', reloadSec = 10.0;
   let guidanceMode = callbacks.guidanceMode === 'SONAR_HOMING' ? 'SONAR_HOMING' : 'STRAIGHT';
   let nextTorpId = 1, lastTime = 0, nextTubeCursor = 0;
-  const factory = createTorpedoFactory(), fx = createTorpedoEffects(scene, particleTex, quality);
+  const factory = createTorpedoFactory(), fx = createTorpedoEffects(scene, particleTex, quality, smokeTex || null);
   const trail = createTorpedoTrailSystem(scene, particleTex, quality);
   const targets = createTargetShipSystem(scene, initialSpawns || [[0, -138], [-58, -182], [64, -196], [10, -296]], shipTextures);
   const tubes = [0, 0, 0, 0], doorTimers = [0, 0, 0, 0], activeTorpedoes = [];
 
   function setQuality(nextQuality) {
-    quality = nextQuality === 'low' ? 'low' : 'high';
+    quality = nextQuality === 'ultra' ? 'ultra' : nextQuality === 'high' ? 'high' : 'low';
     fx.setQuality(quality); trail.setQuality(quality);
   }
 

@@ -19,14 +19,19 @@ export function buildSubmarineModel(hullTextures) {
   const sonarMat = attachUnderwaterCaustics(new THREE.MeshPhysicalMaterial({
     color: 0x1b2530, roughness: 0.28, metalness: 0.26, clearcoat: 0.72, clearcoatRoughness: 0.16,
   }));
+  const steelPbr = hullTextures.navalSteel || null;
   const deckMat = attachUnderwaterCaustics(new THREE.MeshStandardMaterial({
-    color: 0x1b2530, roughness: 0.82, metalness: 0.18,
+    color: 0x1e2934, bumpMap: steelPbr ? steelPbr.bumpMap : hullTextures.bumpMap, bumpScale: 0.045,
+    roughnessMap: steelPbr ? steelPbr.roughnessMap : hullTextures.roughnessMap, roughness: 0.74, metalness: 0.28,
   }));
-  const keelMat = new THREE.MeshStandardMaterial({ color: 0x5c2724, roughness: 0.64, metalness: 0.18 });
+  const keelMat = new THREE.MeshStandardMaterial({
+    color: 0x5c2724, bumpMap: steelPbr ? steelPbr.bumpMap : null, bumpScale: 0.04, roughness: 0.58, metalness: 0.24,
+  });
   const steelMat = new THREE.MeshStandardMaterial({ color: 0xb4c7d8, roughness: 0.18, metalness: 0.92 });
   const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xdda95a, roughness: 0.18, metalness: 0.92 });
   const accentMat = attachUnderwaterCaustics(new THREE.MeshStandardMaterial({
-    color: 0x455a6e, roughness: 0.38, metalness: 0.52,
+    color: 0x455a6e, bumpMap: steelPbr ? steelPbr.bumpMap : hullTextures.bumpMap, bumpScale: 0.05,
+    roughnessMap: steelPbr ? steelPbr.roughnessMap : hullTextures.roughnessMap, roughness: 0.44, metalness: 0.56,
   }));
   const ventMat = new THREE.MeshBasicMaterial({ color: 0x090f15 });
   const glassMat = new THREE.MeshPhysicalMaterial({

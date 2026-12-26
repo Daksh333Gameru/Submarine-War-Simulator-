@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
 
 const SURFACE_FOG_COLOR = new THREE.Color(0xc4e5f7);
 const SHALLOW_UW_COLOR = new THREE.Color(0x0a5369);
@@ -112,18 +113,21 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
   bubbles.frustumCulled = false;
   scene.add(bubbles);
 
-  let activeMotes = initialQuality !== 'low' ? MAX_MOTES : 140;
-  let activeBubbles = initialQuality !== 'low' ? MAX_BUBBLES : 72;
+  let activeMotes = Math.round(MAX_MOTES * getGraphicsPreset(initialQuality).particleBudget);
+  let activeBubbles = Math.round(MAX_BUBBLES * getGraphicsPreset(initialQuality).particleBudget);
   let bubbleCursor = 0, emitCarry = 0;
   let highQuality = initialQuality !== 'low';
+  let surfaceFogDensity = getGraphicsPreset(initialQuality).fogDensity;
 
   moteGeo.setDrawRange(0, activeMotes);
   bubbleGeo.setDrawRange(0, activeBubbles);
 
   function setQuality(quality) {
+    const preset = getGraphicsPreset(quality);
     highQuality = quality !== 'low';
-    activeMotes = highQuality ? MAX_MOTES : 140;
-    activeBubbles = highQuality ? MAX_BUBBLES : 72;
+    surfaceFogDensity = preset.fogDensity;
+    activeMotes = Math.max(24, Math.round(MAX_MOTES * preset.particleBudget));
+    activeBubbles = Math.max(24, Math.round(MAX_BUBBLES * preset.particleBudget));
     bubbleCursor %= activeBubbles;
     moteGeo.setDrawRange(0, activeMotes);
     bubbleGeo.setDrawRange(0, activeBubbles);
@@ -139,7 +143,7 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
     // Blend fog & lighting seamlessly between sunlit sky and deep pelagic teal
     _uwTarget.copy(SHALLOW_UW_COLOR).lerp(DEEP_UW_COLOR, depthRatio);
     _fogCol.copy(SURFACE_FOG_COLOR).lerp(_uwTarget, submerge);
-    const fogDensity = THREE.MathUtils.lerp(0.00095, 0.0085 + depthRatio * 0.006, submerge);
+    const fogDensity = THREE.MathUtils.lerp(surfaceFogDensity, 0.0085 + depthRatio * 0.006, submerge);
 
     scene.fog.color.copy(_fogCol);
     scene.fog.density = fogDensity;

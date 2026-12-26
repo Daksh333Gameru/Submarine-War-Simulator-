@@ -16,7 +16,7 @@ const _up = new THREE.Vector3(0, 1, 0);
  * renders a visible smoke trail + glowing exhaust, and ignores the shooter hull.
  */
 export function createEnemyProjectileSystem(scene, particleTex, callbacks = {}) {
-  const { onLaunchSound, onBlast } = callbacks;
+  const { onLaunchSound, onBlast, smokeTex } = callbacks;
   const bodyGeo = new THREE.CylinderGeometry(0.18, 0.24, 2.2, 8);
   bodyGeo.rotateX(Math.PI / 2);
   const noseGeo = new THREE.ConeGeometry(0.19, 0.65, 8);
@@ -27,7 +27,7 @@ export function createEnemyProjectileSystem(scene, particleTex, callbacks = {}) 
     map: particleTex, color: 0xff9f43, transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending,
   });
   const smokeMat = new THREE.SpriteMaterial({
-    map: particleTex, color: 0xdbe4ee, transparent: true, opacity: 0.42, depthWrite: false,
+    map: smokeTex || particleTex, color: 0xdbe4ee, transparent: true, opacity: 0.38, depthWrite: false,
   });
 
   const shots = [];

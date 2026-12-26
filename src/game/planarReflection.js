@@ -6,13 +6,12 @@ import * as THREE from 'three';
  * warships, and fireballs) from a mirrored camera across Y = 0.
  */
 export function createPlanarReflection(renderer) {
-  const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (window.innerWidth <= 900 && 'ontouchstart' in window);
-  const WIDTH = isMob ? 512 : 1024;
-  const HEIGHT = isMob ? 288 : 576;
+  const WIDTH = 512;
+  const HEIGHT = 512;
 
   let target = null;
 
-  const reflCam = new THREE.PerspectiveCamera(52, WIDTH / HEIGHT, 0.5, 2400);
+  const reflCam = new THREE.PerspectiveCamera(52, WIDTH / HEIGHT, 0.5, 2600);
   const reflMatrix = new THREE.Matrix4();
   const clipPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.14);
   const lookDir = new THREE.Vector3();
@@ -42,8 +41,8 @@ export function createPlanarReflection(renderer) {
     else disposeTarget();
   }
 
-  function render(scene, mainCam, hiddenMeshes) {
-    if (!active || !target || mainCam.position.y < -0.25) return false;
+  function render(scene, mainCam, hiddenMeshes, skip = false) {
+    if (!active || !target || skip || mainCam.position.y < -0.25) return false;
 
     reflCam.fov = mainCam.fov;
     reflCam.aspect = mainCam.aspect;

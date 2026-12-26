@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { applyShadowPreset, getGraphicsPreset } from '../graphics/graphicsPresets.ts';
+import { createSkyEnvMap } from '../graphics/oceanSkyUltra.ts';
 
 export function detectSoftwareWebGL() {
   try {
@@ -17,89 +19,69 @@ export function detectSoftwareWebGL() {
 }
 
 /**
- * Generates a realistic procedural maritime HDR-style environment reflection map
- * (azure sky dome + bright warm sun disc + deep pelagic ocean bounce) so metallic
- * bronze propellers, wet clearcoated steel hulls, and glass reflect real sky & sea.
- */
-function createMaritimeEnvTexture(renderer) {
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const envScene = new THREE.Scene();
-
-  const domeGeo = new THREE.SphereGeometry(20, 24, 16);
-  const domeMat = new THREE.ShaderMaterial({
-    side: THREE.BackSide,
-    vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `
-      varying vec3 vDir;
-      void main() {
-        vec3 d = normalize(vDir);
-        vec3 up = mix(vec3(0.85, 0.94, 1.0), vec3(0.14, 0.48, 0.84), pow(max(d.y, 0.0), 0.55));
-        vec3 down = mix(vec3(0.08, 0.34, 0.46), vec3(0.02, 0.14, 0.22), pow(max(-d.y, 0.0), 0.6));
-        vec3 col = mix(down, up, smoothstep(-0.08, 0.08, d.y));
-        vec3 sunDir = normalize(vec3(0.42, 0.56, -0.71));
-        float s = max(dot(d, sunDir), 0.0);
-        col += vec3(3.2, 2.9, 2.3) * pow(s, 48.0) + vec3(0.75, 0.68, 0.52) * pow(s, 6.0);
-        gl_FragColor = vec4(col, 1.0);
-      }`,
-  });
-  const dome = new THREE.Mesh(domeGeo, domeMat);
-  envScene.add(dome);
-
-  const envTex = pmrem.fromScene(envScene, 0.035).texture;
-  domeGeo.dispose();
-  domeMat.dispose();
-  pmrem.dispose();
-  return envTex;
-}
-
-/**
- * Sets up the mobile-optimized WebGLRenderer, scene, camera, maritime PMREM
- * reflections, 2048px soft shadow rig, and warm/cool ocean lighting.
+ * Sets up the WebGLRenderer, scene, camera, tiered PMREM sky reflections,
+ * PCFShadowMap rig (0 / 1024 / 2048 live-switchable), and ocean lighting.
  */
 export function createRenderSetup(container, initialQuality, isSoftwareGl) {
-  const isMobInit = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (window.innerWidth <= 900 && 'ontouchstart' in window);
+  const bootPreset = getGraphicsPreset(initialQuality);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !isSoftwareGl && !isMobInit,
+    antialias: !isSoftwareGl && bootPreset.antialias,
     powerPreference: 'high-performance',
   });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.toneMappingExposure = bootPreset.exposure;
+  renderer.shadowMap.type = THREE.PCFShadowMap;
+  renderer.shadowMap.enabled = !isSoftwareGl && bootPreset.shadowsEnabled;
   renderer.domElement.className = 'block w-full h-full touch-control';
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0xc4e5f7);
-  scene.fog = new THREE.FogExp2(0xc4e5f7, 0.0009);
+  scene.fog = new THREE.FogExp2(0xc4e5f7, bootPreset.fogDensity);
 
   const camera = new THREE.PerspectiveCamera(
     52,
     Math.max(1, container.clientWidth) / Math.max(1, container.clientHeight),
     0.5,
-    2400
+    bootPreset.cameraFar
   );
   scene.add(camera);
 
-  const envTex = createMaritimeEnvTexture(renderer);
-  scene.environment = envTex;
+  let envHigh = null;
+  let envUltra = null;
+  const ensureEnv = (tier) => {
+    if (tier === 'ultra') {
+      if (!envUltra) envUltra = createSkyEnvMap(renderer, 'ultra');
+      return envUltra;
+    }
+    if (!envHigh) envHigh = createSkyEnvMap(renderer, 'high');
+    return envHigh;
+  };
 
-  const isMob = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '') || (window.innerWidth <= 900 && 'ontouchstart' in window);
   const sunLight = new THREE.DirectionalLight(0xfff4d8, 2.6);
-  const shadowRes = isMob ? 1024 : 2048;
-  sunLight.shadow.mapSize.set(shadowRes, shadowRes);
-  sunLight.shadow.radius = isMob ? 2.0 : 2.8;
   Object.assign(sunLight.shadow.camera, {
-    near: 10, far: 250, left: -36, right: 36, top: 36, bottom: -36,
+    near: 10, far: 250, left: -42, right: 42, top: 42, bottom: -42,
   });
-  sunLight.shadow.bias = -0.0004;
-  sunLight.shadow.normalBias = 0.025;
   scene.add(sunLight, sunLight.target);
 
   const hemiLight = new THREE.HemisphereLight(0x90d0f5, 0x14485e, 1.2);
   const fillLight = new THREE.DirectionalLight(0x58cde0, 0.62);
   fillLight.position.set(-45, 22, -65);
   scene.add(hemiLight, fillLight);
+
+  function applyGraphicsPreset(preset) {
+    renderer.toneMappingExposure = preset.exposure;
+    renderer.shadowMap.enabled = !isSoftwareGl && preset.shadowsEnabled;
+    applyShadowPreset(renderer, sunLight, preset, isSoftwareGl ? 0 : preset.shadowMapSize);
+    scene.environment = preset.useEnvMap ? ensureEnv(preset.tier === 'ultra' ? 'ultra' : 'high') : null;
+    if (scene.fog) scene.fog.density = preset.fogDensity;
+    if (camera.far !== preset.cameraFar) {
+      camera.far = preset.cameraFar;
+      camera.updateProjectionMatrix();
+    }
+  }
+  applyGraphicsPreset(bootPreset);
 
   function resize() {
     const w = Math.max(1, container.clientWidth);
@@ -130,7 +112,9 @@ export function createRenderSetup(container, initialQuality, isSoftwareGl) {
   }
 
   function dispose() {
-    envTex.dispose();
+    if (envHigh) envHigh.dispose();
+    if (envUltra) envUltra.dispose();
+    if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
     renderer.dispose();
     renderer.domElement.remove();
   }
@@ -138,6 +122,8 @@ export function createRenderSetup(container, initialQuality, isSoftwareGl) {
   return {
     renderer, scene, camera,
     lights: { sun: sunLight, hemi: hemiLight, fill: fillLight },
+    bootQuality: bootPreset.tier,
+    applyGraphicsPreset,
     resize, afterDraw, dispose,
   };
 }

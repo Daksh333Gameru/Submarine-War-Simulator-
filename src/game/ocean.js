@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { SKY_VERT, SKY_FRAG, OCEAN_VERT, OCEAN_FRAG } from './oceanShaders.js';
+import { SKY_VERT, SKY_FRAG, OCEAN_VERT, OCEAN_FRAG } from '../graphics/oceanSkyUltra.ts';
+import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
 import { attachUnderwaterCaustics } from './hullCaustics.js';
 
 export const SUN_DIRECTION = new THREE.Vector3(0.42, 0.56, -0.71).normalize();
@@ -20,7 +21,7 @@ export function getWaveHeight(x, z, t) {
  * Builds volumetric cumulus sky dome, 3-tier ocean mesh (Low / High physics /
  * Ultra planar mirror reflections), caustics-lit seabed boulders, and buoys.
  */
-export function createOceanSystem(scene, seabedTexture, initialQuality = 'high') {
+export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', waterNormalMap = null) {
   const disposables = [];
   const track = (x) => { disposables.push(x); return x; };
 
@@ -29,14 +30,15 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'high')
   neutralTex.needsUpdate = true;
 
   const isDetailed = (q) => q !== 'low';
-  const segsFor = (q) => (q === 'ultra' ? 160 : q === 'high' ? 112 : 42);
+  const segsFor = (q) => getGraphicsPreset(q).oceanSegs;
+  const initPreset = getGraphicsPreset(initialQuality);
 
   const skyMat = track(new THREE.ShaderMaterial({
     uniforms: {
       uSunDir: { value: SUN_DIRECTION.clone() },
       uTime: { value: 0 },
       uSubmerge: { value: 0 },
-      uDetail: { value: isDetailed(initialQuality) ? 1.0 : 0.0 },
+      uTier: { value: initPreset.oceanTier },
       uHdrLinear: { value: 0.0 },
     },
     vertexShader: SKY_VERT, fragmentShader: SKY_FRAG,
@@ -51,8 +53,10 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'high')
       uTime: { value: 0 },
       uSunDir: { value: SUN_DIRECTION.clone() },
       uFogColor: { value: new THREE.Color(0xc2e4f6) },
-      uFogDensity: { value: 0.0012 },
+      uFogDensity: { value: initPreset.fogDensity },
       uDetail: { value: isDetailed(initialQuality) ? 1.0 : 0.25 },
+      uTier: { value: initPreset.oceanTier },
+      uNormalMap: { value: waterNormalMap || neutralTex },
       uRippleTex: { value: neutralTex },
       uRippleCenter: { value: new THREE.Vector2() },
       uRippleSpan: { value: 128.0 },
@@ -138,10 +142,12 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'high')
   });
 
   function setQuality(quality) {
+    const preset = getGraphicsPreset(quality);
     const det = isDetailed(quality);
-    const targetSegs = segsFor(quality);
+    const targetSegs = preset.oceanSegs;
     oceanMat.uniforms.uDetail.value = det ? 1.0 : 0.25;
-    skyMat.uniforms.uDetail.value = det ? 1.0 : 0.0;
+    oceanMat.uniforms.uTier.value = preset.oceanTier;
+    skyMat.uniforms.uTier.value = preset.oceanTier;
     rocks.visible = det;
     if (targetSegs !== currentSegs) {
       currentSegs = targetSegs;

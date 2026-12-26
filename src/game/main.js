@@ -32,23 +32,24 @@ import { createBoardingCutscene } from './boardingCutscene.js';
 import { createAbandonShip } from './abandonShip.ts';
 import { addCoins, calculateMatchPayout, getCoins, getSinkReward, showCoinToast } from './economy.ts';
 import { createCrewShop } from '../ui/crewShop.ts'; import { createExitConfirmModal, createContextLostOverlay } from '../ui/exitConfirmModal.ts';
-import { claimAnimationLoop, isMobileDevice } from './resourceTracker.ts'; import { createCapturedShip } from './capturedShip.ts'; import { createCapturedHud } from '../ui/capturedHud.ts'; import { createLightPool } from './lightPool.ts';
+import { claimAnimationLoop } from './resourceTracker.ts'; import { createCapturedShip } from './capturedShip.ts'; import { createCapturedHud } from '../ui/capturedHud.ts'; import { createLightPool } from './lightPool.ts';
 import { safeStorage } from '../utils/safeStorage.js'; import { portalHooks } from '../utils/portalHooks.js';
-
-const STORAGE_GFX_KEY = 'pelagic_cmd_gfx', STORAGE_CTRL_KEY = 'pelagic_cmd_ctrl';
-const normQ = (q) => (q === 'low' ? 'low' : q === 'ultra' ? 'ultra' : 'high'), normCtrl = (c) => (c === 'touch' ? 'touch' : c === 'keyboard' ? 'keyboard' : 'auto');
+import { applyMaterialQuality, getEffectiveDpr, getGraphicsPreset, getSavedQuality, normalizeQuality, STORAGE_GFX_KEY } from '../graphics/graphicsPresets.ts';
+import { createProceduralPbr } from '../graphics/proceduralPbr.ts';
+const STORAGE_CTRL_KEY = 'pelagic_cmd_ctrl', normCtrl = (c) => (c === 'touch' ? 'touch' : c === 'keyboard' ? 'keyboard' : 'auto');
 
 export function initSubmarineGame(container) {
   const probe = detectSoftwareWebGL(); if (!probe.supported) return null;
   const isSoftwareGl = probe.isSoftware;
-  let quality = normQ(safeStorage.getItem(STORAGE_GFX_KEY)), controlPref = normCtrl(safeStorage.getItem(STORAGE_CTRL_KEY));
+  let quality = getSavedQuality(), controlPref = normCtrl(safeStorage.getItem(STORAGE_CTRL_KEY));
   let difficulty = 'normal', station = 'walk', disposed = false, contextLost = false, tabBlurred = false, frameId = 0, elapsed = 0;
 
   const gfx = createRenderSetup(container, quality, isSoftwareGl), { renderer, scene, camera, lights } = gfx;
   const lightPool = createLightPool(scene), audio = createAudioEngine(), uiPolish = createUiPolish(container, audio), mission = createMissionTracker();
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const hullTextures = createHullTextures(maxAniso), seabedTex = createSeabedTexture(maxAniso), particleTex = createSoftParticleTexture();
-  const ocean = createOceanSystem(scene, seabedTex, quality), waterPhysics = createWaterPhysics(renderer, quality);
+  const pbr = createProceduralPbr(maxAniso);
+  const hullTextures = { ...createHullTextures(maxAniso), navalSteel: pbr.navalSteel }, seabedTex = createSeabedTexture(maxAniso), particleTex = createSoftParticleTexture();
+  const ocean = createOceanSystem(scene, seabedTex, quality, pbr.waterNormalMap), waterPhysics = createWaterPhysics(renderer, quality);
   const planarReflection = createPlanarReflection(renderer), postFx = createPostFx(renderer, scene, camera);
   const lensDroplets = createLensDroplets(container), submarine = createSubmarine(scene, hullTextures);
   const underwater = createUnderwaterSystem(scene, particleTex, lights, quality), surfaceWake = createSurfaceWakeSystem(scene, particleTex, quality);
@@ -115,13 +116,14 @@ export function initSubmarineGame(container) {
   });
   const capturedShip = createCapturedShip(scene, camera, renderer.domElement, { getShips: () => weapons.getShips(), convertToFriendly: (sh) => weapons.convertToFriendly(sh), bridge: abandonShip.getBridge(), crewAI: abandonShip.getCrewAI(), onLaunchSound: () => audio.playSupersonicLaunch(), onHurtSound: () => audio.playAlertCue('hullHit'), onHitEnemy: (e, p) => { weapons.sinkShip(e); weapons.spawnShipExplosion(p, p.distanceTo(camera.position), true); }, onMissBlast: (p) => weapons.spawnShipExplosion(p, p.distanceTo(camera.position), false) });
   const capturedHud = createCapturedHud(container, { onFire: () => capturedShip.fire(), onZoom: () => capturedShip.toggleZoom(), onNextTarget: () => capturedShip.cycleNextTarget(), onThrottle: (m) => capturedShip.setThrottle(m), onRudder: (d) => capturedShip.setTouchRudder(d), onEvade: () => capturedShip.toggleEvade(), onToggleStand: (s) => capturedShip.toggleStand(s), onWalkMove: (x, y) => capturedShip.setTouchMove(x, y), onTaskChange: (r, m, a) => { capturedShip.setTask(r, m, a); audio.playAlertCue('radio'); } });
-  const isMob = isMobileDevice(), currentDpr = () => (isMob ? 1.0 : Math.min(window.devicePixelRatio || 1, isSoftwareGl ? 1.0 : quality === 'low' ? 0.85 : 1.5));
+  const currentDpr = () => getEffectiveDpr(quality, isSoftwareGl);
   const applyControlMode = () => { const mode = controlPref === 'auto' ? (viewport && viewport.isTouchDevice() ? 'touch' : 'keyboard') : controlPref; if (hud) hud.setControlMode(mode); if (interiorHud) interiorHud.setControlMode(mode); if (periscopeHud) periscopeHud.setControlMode(mode); return mode; };
   const setControlPref = (p) => { controlPref = normCtrl(p); safeStorage.setItem(STORAGE_CTRL_KEY, controlPref); applyControlMode(); if (settingsModal) settingsModal.syncControlPref(controlPref); return controlPref; };
   function setQuality(nextQuality) {
-    quality = normQ(nextQuality); const detailed = quality !== 'low', deskUltra = quality === 'ultra' && !isSoftwareGl && !isMob, dpr = currentDpr(), shadowsOn = !isSoftwareGl && detailed;
-    safeStorage.setItem(STORAGE_GFX_KEY, quality); renderer.setPixelRatio(dpr); postFx.setEnabled(deskUltra); postFx.resize(container.clientWidth, container.clientHeight, dpr);
-    renderer.shadowMap.enabled = shadowsOn; lights.sun.castShadow = shadowsOn; ocean.setQuality(quality); waterPhysics.setQuality(quality); planarReflection.setEnabled(deskUltra);
+    quality = normalizeQuality(nextQuality); const preset = getGraphicsPreset(quality), detailed = preset.useDetailMaps, dpr = currentDpr();
+    safeStorage.setItem(STORAGE_GFX_KEY, quality); renderer.setPixelRatio(dpr); gfx.applyGraphicsPreset(preset); applyMaterialQuality(scene, preset);
+    postFx.setEnabled(preset.usePostFx && !isSoftwareGl); postFx.resize(container.clientWidth, container.clientHeight, dpr);
+    ocean.setQuality(quality); waterPhysics.setQuality(quality); planarReflection.setEnabled(preset.usePlanarReflection && !isSoftwareGl);
     underwater.setQuality(quality); surfaceWake.setQuality(quality); weapons.setQuality(quality); interior.setQuality(quality); cutscene.setQuality(quality);
     updateUnderwaterCaustics(elapsed, detailed); if (!detailed) lensDroplets.clear(); if (settingsModal) settingsModal.syncQuality(quality); return quality;
   }
@@ -231,7 +233,7 @@ export function initSubmarineGame(container) {
           const rippleOpts = { useRipple: detailed, rippleTex: waterPhysics.getTexture(), rippleCenter: waterPhysics.getCenter(), rippleSpan: waterPhysics.SPAN };
           surfaceWake.update(dt, elapsed, submarine.state, uw.fogColor, uw.fogDensity, hdrLinear, rippleOpts); updateUnderwaterCaustics(elapsed, detailed); weapons.update(dt, elapsed, camera.position, submarine.parts.tubeDoors);
           ocean.update(elapsed, focusP, uw.fogColor, uw.fogDensity, uw.submerge); ocean.setWaterExtras({ ...rippleOpts, hdrLinear });
-          const reflOk = sdvMode ? false : planarReflection.render(scene, camera, reflHidden); ocean.setWaterExtras({ useRipple: detailed, useRefl: reflOk, reflTex: planarReflection.getTexture(), reflMatrix: planarReflection.getMatrix(), hdrLinear });
+          const reflOk = sdvMode ? false : planarReflection.render(scene, camera, reflHidden, useInterior); ocean.setWaterExtras({ useRipple: detailed, useRefl: reflOk, reflTex: planarReflection.getTexture(), reflMatrix: planarReflection.getMatrix(), hdrLinear });
           lensDroplets.update(dt, !abOwns && !capMode && camWaterY > camera.position.y, detailed); audio.setAmbienceMode(abSt === 'SURRENDER' ? 'surrender' : (abSt === 'SDV_ESCAPE' || abSt === 'DEPLOY_CUTSCENE') ? 'sdv' : (capMode || abSt === 'DECK_HIJACK' || abSt === 'BOARDING_SHIP') ? 'deck' : 'sub'); audio.update(submarine.state, uw.submerge); if (scopeInfo) periscopeHud.sync(scopeInfo, weaponStatus);
         }
       }
@@ -242,6 +244,6 @@ export function initSubmarineGame(container) {
   tick();
   return function dispose() {
     disposed = true; portalHooks.onGameplayStop(); rafLoop.release(); cancelAnimationFrame(frameId); clearTimeout(frameId); renderer.domElement.removeEventListener('webglcontextlost', onContextLost); renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored); document.removeEventListener('visibilitychange', onVisChange); window.removeEventListener('blur', onWinBlur); window.removeEventListener('focus', onWinFocus);
-    for (const m of [capturedShip, capturedHud, abandonShip, cutscene, viewport, inputController, uiPolish, mp, crewShop, exitModal, ctxOverlay, defeatModal, victoryModal, settingsModal, menu, hud, crewHud, tutorial, interiorHud, periscopeHud, audio, crewAI, depthCharges, enemyProjectiles, weapons, interior, periscope, cameraRig, ocean, waterPhysics, planarReflection, postFx, lensDroplets, underwater, surfaceWake, hullTextures, seabedTex, particleTex, lightPool, gfx]) m.dispose();
+    for (const m of [capturedShip, capturedHud, abandonShip, cutscene, viewport, inputController, uiPolish, mp, crewShop, exitModal, ctxOverlay, defeatModal, victoryModal, settingsModal, menu, hud, crewHud, tutorial, interiorHud, periscopeHud, audio, crewAI, depthCharges, enemyProjectiles, weapons, interior, periscope, cameraRig, ocean, waterPhysics, planarReflection, postFx, lensDroplets, underwater, surfaceWake, hullTextures, pbr, seabedTex, particleTex, lightPool, gfx]) m.dispose();
   };
 }
