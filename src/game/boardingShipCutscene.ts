@@ -80,18 +80,21 @@ export function createBoardingShipCutscene(
     const mw = ship.parts.root.matrixWorld;
 
     if (time < 0.65) {
-      // Pull alongside hull at waterline
       const u = THREE.MathUtils.smoothstep(time / 0.65, 0, 1);
       _pos.set(THREE.MathUtils.lerp(7.6, 5.15, u), THREE.MathUtils.lerp(0.6, 1.35, u), THREE.MathUtils.lerp(18.6, 17.5, u)).applyMatrix4(mw);
       _look.set(3.4, THREE.MathUtils.lerp(1.4, 3.2, u), 17.5).applyMatrix4(mw);
       if (handsRig) handsRig.root.visible = false;
     } else if (time < 1.85) {
-      // Climb ladder with smooth arm pulls and discrete non-stuttering rung clangs (>= 0.42s apart)
+      // Strictly latched discrete metallic ladder rung clanks (1 per rung, ~0.38s apart)
       const u = (time - 0.65) / 1.20;
       const rungFloat = u * 3.0;
       const curRung = Math.min(3, Math.floor(rungFloat) + 1);
-      if (curRung > rungIdx && (time - (rungIdx === 0 ? 0 : 0.65 + (rungIdx - 1) * 0.40) >= 0.36)) { rungIdx = curRung; if (onSound) onSound('ladderClang'); }
-      const bob = Math.sin(rungFloat * Math.PI * 2) * 0.065;
+      if (curRung > rungIdx && (time - (rungIdx === 0 ? 0 : 0.65 + (rungIdx - 1) * 0.40) >= 0.38)) {
+        rungIdx = curRung;
+        onSound?.('ladderClang');
+        if (rungIdx === 2) onSound?.('waterDrip');
+      }
+      const bob = Math.sin(rungFloat * Math.PI * 2) * 0.055;
       _pos.set(4.92 - u * 0.32, THREE.MathUtils.lerp(1.35, 4.15, u) + bob, 17.5).applyMatrix4(mw);
       _look.set(3.15, THREE.MathUtils.lerp(3.2, 5.35, u), 17.5).applyMatrix4(mw);
       if (handsRig) {
@@ -103,9 +106,9 @@ export function createBoardingShipCutscene(
         handsRig.right.rotation.x = 0.72 + Math.max(0, -lPull) * 0.38;
       }
     } else {
-      if (!didVault) { didVault = true; if (onSound) onSound('boltRack'); }
+      if (!didVault) { didVault = true; onSound?.('bootStep'); onSound?.('safetyClick'); onSound?.('boltRack'); }
       const u = THREE.MathUtils.smoothstep((time - 1.85) / 0.7, 0, 1);
-      _pos.set(THREE.MathUtils.lerp(4.6, 0.0, u), THREE.MathUtils.lerp(4.15, 5.13, u) + Math.sin(u * Math.PI) * 0.42, THREE.MathUtils.lerp(17.5, 18.2, u)).applyMatrix4(mw);
+      _pos.set(THREE.MathUtils.lerp(4.6, 0.0, u), THREE.MathUtils.lerp(4.15, 5.13, u) + Math.sin(u * Math.PI) * 0.34, THREE.MathUtils.lerp(17.5, 18.2, u)).applyMatrix4(mw);
       _look.set(THREE.MathUtils.lerp(2.2, 0.0, u), THREE.MathUtils.lerp(5.2, 5.05, u), THREE.MathUtils.lerp(16.0, 2.0, u)).applyMatrix4(mw);
       if (handsRig) {
         handsRig.root.visible = u < 0.62;

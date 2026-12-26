@@ -1,22 +1,35 @@
 import { createGunSfx } from '../audio/gunSfx.ts';
 import { createNavalSfx } from '../audio/navalSfx.ts';
+import { createCutsceneSfx } from '../cutscenes/cutsceneSfx.ts';
 
 /**
- * Clean dispatcher routing Abandon Ship, SDV Escape, Deck Hijack combat,
- * Boarding Climb, Capture, and Surrender cues through pre-baked AudioBuffer
- * engines (zero cartoon oscillators, zero per-shot allocations).
+ * Clean dispatcher routing Abandon Ship, Fire Crisis, Explosion, SDV Escape,
+ * Deck Hijack combat, Boarding Climb, Capture, and Surrender cues through
+ * pre-baked AudioBuffer engines on the shared singleton AudioContext.
  */
 export function createAbandonAudio(getCtx, getMaster) {
   const gun = createGunSfx(getCtx, getMaster);
   const naval = createNavalSfx(getCtx, getMaster);
+  const cs = createCutsceneSfx(getCtx, getMaster);
 
   return {
     naval,
-    warm() { gun.warm(); naval.warm(); },
-    stopAlarm() { naval.stopAlarm(); },
+    warm() { gun.warm(); naval.warm(); cs.warm(); },
+    stopAlarm() { naval.stopAlarm(); cs.stopAll(150); },
     play(kind, arg) {
       if (kind === 'klaxon') naval.playKlaxon();
-      else if (kind === 'stopAlarm') naval.stopAlarm();
+      else if (kind === 'stopAlarm') { naval.stopAlarm(); cs.stopAll(150); }
+      else if (kind === 'stopAllCutscene') { naval.stopAlarm(); cs.stopAll(typeof arg === 'number' ? arg : 150); }
+      else if (kind === 'fireStart') cs.startFireLoop(typeof arg === 'number' ? arg : 0.28);
+      else if (kind === 'fireStop') cs.stopFireLoop(typeof arg === 'number' ? arg : 150);
+      else if (kind === 'countdownTick') cs.playCountdownTick(Boolean(arg));
+      else if (kind === 'hullCreak') cs.playHullCreak();
+      else if (kind === 'sparkZap') cs.playSparkZap();
+      else if (kind === 'subExplosion') cs.playSubExplosion();
+      else if (kind === 'floodWhoosh') cs.playFloodWhoosh();
+      else if (kind === 'sdvHum') cs.playSdvHum();
+      else if (kind === 'waterDrip') cs.playWaterDrip();
+      else if (kind === 'safetyClick') cs.playSafetyClick();
       else if (kind === 'hatch') naval.playHatch();
       else if (kind === 'spray') naval.playSpray();
       else if (kind === 'escapeBay') naval.playEscapeBay();

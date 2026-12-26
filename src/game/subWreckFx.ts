@@ -142,17 +142,17 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
   sternGrp.add(sternCyl, sternKeel, vFin, hFin, propDisc, sternCap);
   wreckRoot.add(bowGrp, midGrp, sternGrp);
 
-  // Pooled blast flash sphere + rising fire flames & dark smoke puffs
+  // Soft feathered blast flash sphere + rising fire flames & dark smoke puffs
   const blastMat = track(new THREE.MeshBasicMaterial({ color: 0xffc86b, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }));
   const blastSphere = new THREE.Mesh(track(new THREE.SphereGeometry(5.5, 12, 10)), blastMat);
   blastSphere.visible = false; scene.add(blastSphere);
 
-  const fireMat = track(new THREE.MeshBasicMaterial({ color: 0xff7a18, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const fireMesh = new THREE.InstancedMesh(track(new THREE.SphereGeometry(1.05, 6, 5)), fireMat, FIRE_COUNT);
+  const fireMat = track(new THREE.MeshBasicMaterial({ color: 0xff8524, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const fireMesh = new THREE.InstancedMesh(track(new THREE.SphereGeometry(0.9, 6, 5)), fireMat, FIRE_COUNT);
   fireMesh.frustumCulled = false; fireMesh.visible = false; scene.add(fireMesh);
 
-  const smokeMat = track(new THREE.MeshBasicMaterial({ color: 0x1e2226, transparent: true, opacity: 0.36, depthWrite: false }));
-  const smokeMesh = new THREE.InstancedMesh(track(new THREE.SphereGeometry(1.05, 6, 5)), smokeMat, SMOKE_COUNT);
+  const smokeMat = track(new THREE.MeshBasicMaterial({ color: 0x22262b, transparent: true, opacity: 0.28, depthWrite: false }));
+  const smokeMesh = new THREE.InstancedMesh(track(new THREE.SphereGeometry(1.15, 6, 5)), smokeMat, SMOKE_COUNT);
   smokeMesh.frustumCulled = false; smokeMesh.visible = false; scene.add(smokeMesh);
 
   let isSplit = false;
@@ -172,7 +172,6 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
     if (!isSplit) return;
     const u = Math.min(1, Math.max(0, tSinceBlast / 2.2));
     const ease = u * (2 - u);
-    // Split apart gently with distinct realistic sink/tilt angles (never flipping upward)
     bowGrp.position.set(-ease * 0.9, -u * 3.8, -ease * 4.4);
     bowGrp.rotation.set(-ease * 0.34, ease * 0.08, ease * 0.14);
     midGrp.position.set(ease * 0.4, -u * 4.5, 0);
@@ -182,7 +181,7 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
 
     const flashU = Math.min(1, tSinceBlast / 0.48);
     blastSphere.scale.setScalar(1.0 + flashU * 3.4);
-    blastMat.opacity = Math.max(0, (1 - flashU) * 0.95);
+    blastMat.opacity = Math.max(0, (1 - flashU) * 0.92);
     if (flashU >= 1) blastSphere.visible = false;
 
     _q.identity();

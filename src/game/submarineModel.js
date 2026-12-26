@@ -201,25 +201,37 @@ export function buildSubmarineModel(hullTextures) {
   const { tubeDoors, tubeOffsets } = attachBowTorpedoTubes(
     root, hullMat, steelMat, accentMat, hullTextures.maxAnisotropy || 4
   );
-  // 9. Permanent Aft Escape Bay / Rescue Pod housing (closed flush hatch doors)
+  // 9. Sleek recessed Aft Escape Bay housing flush behind the conning tower
   const bayGroup = new THREE.Group(); bayGroup.name = 'AftEscapeBay';
-  bayGroup.position.set(0, 3.55, 2.8);
-  const bayBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.56, 6.2), accentMat);
+  bayGroup.position.set(0, 3.38, 2.8);
+  const collarShape = new THREE.Shape();
+  collarShape.moveTo(-1.18, 0); collarShape.lineTo(-0.98, 0.36);
+  collarShape.lineTo(0.98, 0.36); collarShape.lineTo(1.18, 0); collarShape.closePath();
+  const collarGeo = new THREE.ExtrudeGeometry(collarShape, {
+    depth: 5.8, bevelEnabled: true, bevelThickness: 0.22, bevelSize: 0.08, bevelSegments: 2,
+  });
+  collarGeo.translate(0, -0.02, -2.9);
+  const bayBase = new THREE.Mesh(collarGeo, hullMat);
   bayBase.castShadow = true; bayBase.receiveShadow = true;
-  const bayRecess = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.14, 5.2), ventMat);
-  bayRecess.position.set(0, 0.24, 0);
-  const doorGeo = new THREE.BoxGeometry(0.98, 0.12, 5.2);
-  const bayDoorL = new THREE.Mesh(doorGeo, hullMat); bayDoorL.position.set(-0.49, 0.30, 0);
-  const bayDoorR = new THREE.Mesh(doorGeo, hullMat); bayDoorR.position.set(0.49, 0.30, 0);
-  const rimGeo = new THREE.BoxGeometry(2.68, 0.08, 0.14);
-  const rimF = new THREE.Mesh(rimGeo, steelMat); rimF.position.set(0, 0.29, -3.05);
-  const rimA = new THREE.Mesh(rimGeo, steelMat); rimA.position.set(0, 0.29, 3.05);
-  bayGroup.add(bayBase, bayRecess, bayDoorL, bayDoorR, rimF, rimA);
+  const bayRecess = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.14, 5.05), ventMat);
+  bayRecess.position.set(0, 0.30, 0);
+  const doorGeo = new THREE.BoxGeometry(0.80, 0.09, 5.0);
+  const bayDoorL = new THREE.Mesh(doorGeo, accentMat); bayDoorL.position.set(-0.405, 0.37, 0);
+  const bayDoorR = new THREE.Mesh(doorGeo, accentMat); bayDoorR.position.set(0.405, 0.37, 0);
+  const seamStrip = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.10, 5.02), ventMat);
+  seamStrip.position.set(0, 0.375, 0);
+  const rimGeo = new THREE.BoxGeometry(2.04, 0.07, 0.12);
+  const rimF = new THREE.Mesh(rimGeo, steelMat); rimF.position.set(0, 0.36, -2.56);
+  const rimA = new THREE.Mesh(rimGeo, steelMat); rimA.position.set(0, 0.36, 2.56);
+  const railGeo = new THREE.BoxGeometry(0.07, 0.06, 5.1);
+  const railL = new THREE.Mesh(railGeo, steelMat); railL.position.set(-0.86, 0.35, 0);
+  const railR = new THREE.Mesh(railGeo, steelMat); railR.position.set(0.86, 0.35, 0);
+  bayGroup.add(bayBase, bayRecess, bayDoorL, bayDoorR, seamStrip, rimF, rimA, railL, railR);
   root.add(bayGroup);
   const escapeBay = {
     root: bayGroup,
-    setDoorOpen(u) { const o = Math.max(0, Math.min(1, u)) * 0.92; bayDoorL.position.x = -0.49 - o; bayDoorR.position.x = 0.49 + o; },
-    reset() { bayDoorL.position.x = -0.49; bayDoorR.position.x = 0.49; bayGroup.visible = true; },
+    setDoorOpen(u) { const o = Math.max(0, Math.min(1, u)) * 0.78; bayDoorL.position.x = -0.405 - o; bayDoorR.position.x = 0.405 + o; seamStrip.visible = o < 0.02; },
+    reset() { bayDoorL.position.x = -0.405; bayDoorR.position.x = 0.405; seamStrip.visible = true; bayGroup.visible = true; },
   };
 
   const propOrigin = new THREE.Object3D(); propOrigin.position.set(0, 0, 24.3); root.add(propOrigin);

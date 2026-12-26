@@ -29,18 +29,22 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   root.className = 'pointer-events-none fixed inset-0 z-[46] hidden select-none';
   root.innerHTML = `
     <div data-ab-red class="pointer-events-none fixed inset-0 hidden transition-opacity duration-150" style="box-shadow:inset 0 0 90px rgba(239,68,68,0.52);background:rgba(127,29,29,0.14);"></div>
+    <div data-ab-blast class="pointer-events-none fixed inset-0" style="background:radial-gradient(circle,rgba(255,250,230,1) 0%,rgba(255,148,42,0.92) 55%,rgba(190,48,10,0.85) 100%);opacity:0;"></div>
     <div data-ab-flash class="pointer-events-none fixed inset-0 bg-[#020b14] transition-opacity duration-200" style="opacity:0;"></div>
     <div data-ab-callout class="pointer-events-none hidden fixed left-1/2 top-[max(3.4rem,calc(env(safe-area-inset-top)+2.7rem))] -translate-x-1/2 max-w-[min(88vw,440px)] px-3.5 py-1 tac-panel border-cyan-300/45 font-telemetry text-xs text-cyan-50 text-center"></div>
 
-    <!-- Stage 1: Hull Failing Alert -->
-    <div data-ab-alert class="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 hidden w-[min(360px,88vw)] tac-panel border-red-400/60 p-4 text-slate-100 shadow-2xl">
-      <div class="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-red-400/30">
-        <span data-ab-alert-hdr class="font-display text-base font-bold tracking-[0.08em] text-red-200 uppercase">HULL FAILING · 8s</span>
-        <span class="w-2.5 h-2.5 rounded-full bg-red-400"></span>
+    <!-- Stage 1: Hull Failing 5.0s Fire Crisis Alert -->
+    <div data-ab-alert class="pointer-events-auto fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 hidden w-[min(368px,90vw)] tac-panel border-red-400/70 p-4 text-slate-100 shadow-2xl">
+      <div class="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-red-400/35">
+        <span data-ab-alert-hdr class="font-display text-sm font-bold tracking-[0.09em] text-red-200 uppercase">HULL CRITICAL · ABANDON SHIP</span>
+        <span data-ab-timer class="font-telemetry text-base font-bold text-red-300 tabular-nums">5.0s</span>
+      </div>
+      <div class="w-full h-2 mb-3 rounded-[2px] bg-slate-950/90 border border-red-500/40 overflow-hidden">
+        <div data-ab-bar class="h-full bg-gradient-to-r from-red-500 via-orange-400 to-amber-300" style="width:100%;"></div>
       </div>
       <div class="flex flex-col gap-2">
-        <button type="button" data-ab-grab class="min-h-[42px] px-3 rounded-[3px] bg-cyan-500/90 hover:bg-cyan-400 text-slate-950 font-display text-xs font-bold uppercase tracking-[0.08em] cursor-pointer">Grab Gear &amp; Exit</button>
-        <button type="button" data-ab-surrender class="min-h-[38px] px-3 tac-btn text-xs font-display font-bold text-slate-200 border-slate-400/40 cursor-pointer">Surrender</button>
+        <button type="button" data-ab-grab class="min-h-[42px] px-3 rounded-[3px] bg-cyan-500/90 hover:bg-cyan-400 text-slate-950 font-display text-xs font-bold uppercase tracking-[0.08em] cursor-pointer">GRAB GEAR &amp; EXIT</button>
+        <button type="button" data-ab-surrender class="min-h-[38px] px-3 tac-btn text-xs font-display font-bold text-slate-200 border-slate-400/40 cursor-pointer">SURRENDER</button>
       </div>
     </div>
 
@@ -110,8 +114,9 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   parentEl.appendChild(root);
 
   const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
-  const redEl = q('[data-ab-red]'), flashEl = q('[data-ab-flash]'), calloutEl = q('[data-ab-callout]');
-  const alertEl = q('[data-ab-alert]'), alertHdr = q('[data-ab-alert-hdr]');
+  const redEl = q('[data-ab-red]'), blastEl = q('[data-ab-blast]'), flashEl = q('[data-ab-flash]'), calloutEl = q('[data-ab-callout]');
+  const alertEl = q('[data-ab-alert]'), alertTimerEl = q('[data-ab-timer]'), alertBarEl = q('[data-ab-bar]');
+  const grabBtn = q('[data-ab-grab]') as HTMLButtonElement, surrBtn = q('[data-ab-surrender]') as HTMLButtonElement;
   const sdvEl = q('[data-ab-sdv]'), sdvMarker = q('[data-sdv-marker]'), sdvDist = q('[data-sdv-dist]');
   const sdvO2 = q('[data-sdv-o2]'), sdvHp = q('[data-sdv-hp]'), sdvDepth = q('[data-sdv-depth]'), sdvBoard = q('[data-sdv-board]');
   const deckEl = q('[data-ab-deck]'), dkCross = q('[data-dk-cross]'), dkHit = q('[data-dk-hitmark]'), dkWp = q('[data-dk-wp]');
@@ -126,8 +131,8 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   const dkFireHold = bindHoldButton(q('[data-dk-fire]'), cb.onDeckFire);
   rt.listen(dkCap, 'click', (e) => { e.stopPropagation(); cb.onDeckCaptureHold(true); });
   rt.listen(dkCrouch, 'click', (e) => { e.stopPropagation(); cb.onDeckCrouch?.(); });
-  rt.listen(q('[data-ab-grab]'), 'click', (e) => { e.stopPropagation(); cb.onGrabGear(); });
-  rt.listen(q('[data-ab-surrender]'), 'click', (e) => { e.stopPropagation(); cb.onSurrender(); });
+  rt.listen(grabBtn, 'click', (e) => { e.stopPropagation(); if (!grabBtn.disabled) cb.onGrabGear(); });
+  rt.listen(surrBtn, 'click', (e) => { e.stopPropagation(); if (!surrBtn.disabled) cb.onSurrender(); });
   rt.listen(sdvBoard, 'click', (e) => { e.stopPropagation(); cb.onBoardShip(); });
   rt.listen(surrSkipBtn, 'click', (e) => { e.stopPropagation(); cb.onSkipSurrender(); });
   rt.listen(boardSkipBtn, 'click', (e) => { e.stopPropagation(); cb.onSkipBoard(); });
@@ -138,12 +143,13 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   }
   function clearDynamicState() {
     resetInputs();
+    grabBtn.disabled = false; surrBtn.disabled = false;
     dkHp.textContent = '100'; dkGuards.textContent = '0/0'; dkAmmo.textContent = '24/24';
     dkCross.style.borderColor = 'rgba(186,230,253,0.85)';
     dkHit.style.opacity = '0'; dkHit.style.transform = 'scale(0.95)';
     dkCap.classList.add('hidden'); dkWp.classList.add('hidden'); sdvBoard.classList.add('hidden');
     dkCrouch.setAttribute('aria-pressed', 'false'); dkCrouch.style.borderColor = ''; dkCrouch.style.backgroundColor = '';
-    redEl.classList.add('hidden'); redEl.style.opacity = '0';
+    redEl.classList.add('hidden'); redEl.style.opacity = '0'; blastEl.style.opacity = '0';
     sdvO2.style.width = '100%'; sdvHp.style.width = '100%';
   }
 
@@ -158,17 +164,23 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     surrEl.classList.toggle('hidden', mode !== 'SURRENDER');
     redEl.classList.toggle('hidden', mode !== 'ALERT');
     if (mode !== 'SURRENDER') { surrSub.classList.add('hidden'); flashEl.style.opacity = '0'; }
+    if (mode === 'ALERT') { grabBtn.disabled = false; surrBtn.disabled = false; alertBarEl.style.width = '100%'; alertTimerEl.textContent = '5.0s'; }
   }
 
-  let lastSec = -1;
   return {
     setMode,
     setFade: (v: number) => { flashEl.style.opacity = String(Math.max(0, Math.min(1, v))); },
+    setBlastFlash: (v: number) => { blastEl.style.opacity = String(Math.max(0, Math.min(1, v))); },
+    lockAlert: () => { grabBtn.disabled = true; surrBtn.disabled = true; },
     setSkipLabel: (label: string) => { boardSkipBtn.textContent = label; surrSkipBtn.textContent = label; },
     updateAlert(secLeft: number, elapsed: number) {
-      const s = Math.max(0, Math.ceil(secLeft));
-      if (s !== lastSec) { lastSec = s; alertHdr.textContent = `HULL FAILING · ${s}s`; }
-      redEl.style.opacity = String(0.55 + Math.sin(elapsed * 8.5) * 0.35);
+      const clamped = Math.max(0, Math.min(5.0, secLeft));
+      alertTimerEl.textContent = `${clamped.toFixed(1)}s`;
+      alertBarEl.style.width = `${(clamped / 5.0) * 100}%`;
+      const urgent = clamped < 2.0;
+      alertTimerEl.style.transform = urgent ? `scale(${(1 + Math.sin(elapsed * 18) * 0.1).toFixed(3)})` : 'scale(1)';
+      alertTimerEl.style.color = urgent ? '#ff6b6b' : '#fca5a5';
+      redEl.style.opacity = String((urgent ? 0.62 : 0.45) + Math.sin(elapsed * (urgent ? 14 : 8.5)) * 0.3);
     },
     updateSdv(h: SdvHudState) {
       sdvO2.style.width = `${Math.round(h.o2Pct)}%`;
@@ -216,7 +228,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       if (calloutTimer) window.clearTimeout(calloutTimer);
       calloutTimer = rt.setTimeout(() => { calloutEl.classList.add('hidden'); calloutTimer = 0; }, 3200);
     },
-    reset() { lastSec = -1; calloutTimer = 0; calloutEl.classList.add('hidden'); rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
+    reset() { calloutTimer = 0; calloutEl.classList.add('hidden'); rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
     dispose() { sdvJoy.dispose(); dkJoy.dispose(); sdvBoostHold.dispose(); dkFireHold.dispose(); rt.disposeAll(); root.remove(); },
   };
 }

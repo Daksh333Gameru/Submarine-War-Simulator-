@@ -48,9 +48,12 @@ export function createCutsceneVote(initialCb: CutsceneVoteCallbacks = {}): Cutsc
   }
 
   function makeStatus(votes: number, required: number, total: number): CutsceneVoteStatus {
-    const label = localVoted
-      ? `VOTED (${votes}/${required} needed)`
-      : `SKIP (${votes}/${required} needed)`;
+    const isMp = getMultiplayerState().active;
+    const label = !isMp
+      ? 'SKIP >>'
+      : localVoted
+        ? `VOTED (${votes}/${required})`
+        : `SKIP (${votes}/${required})`;
     return { votes, required, total, hasVoted: localVoted, label };
   }
 
