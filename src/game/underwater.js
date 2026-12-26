@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
 import { HORIZON_FOG_HEX, UNDERWATER_FOG_HEX, UNDERWATER_FOG_NEAR, UNDERWATER_FOG_FAR } from '../graphics/oceanConfig.ts';
+import { createSoftLightShafts } from '../graphics/underwaterFx.ts';
 
 const SURFACE_FOG_COLOR = new THREE.Color(HORIZON_FOG_HEX);
 const SHALLOW_UW_COLOR = new THREE.Color(UNDERWATER_FOG_HEX);
 const DEEP_UW_COLOR = new THREE.Color(0x031f33);
-const SUN_SURFACE_COLOR = new THREE.Color(0xfff5d6);
+const SUN_SURFACE_COLOR = new THREE.Color(0xfff4d2);
 const SUN_UW_COLOR = new THREE.Color(0x52c7dc);
 const HEMI_SKY_SURFACE = new THREE.Color(0x88c9f2);
 const HEMI_SKY_UW = new THREE.Color(0x1e8ba3);
@@ -16,65 +17,13 @@ const _fogCol = new THREE.Color();
 const _uwTarget = new THREE.Color();
 const _propWorld = new THREE.Vector3();
 
-const BEAM_VERT = `
-varying vec2 vUv;
-varying vec3 vNormalV;
-varying vec3 vViewDir;
-void main() {
-  vUv = uv;
-  vec4 mv = modelViewMatrix * vec4(position, 1.0);
-  vNormalV = normalize(normalMatrix * normal);
-  vViewDir = normalize(-mv.xyz);
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const BEAM_FRAG = `
-uniform float uOpacity;
-uniform float uTime;
-varying vec2 vUv;
-varying vec3 vNormalV;
-varying vec3 vViewDir;
-void main() {
-  float edge = pow(abs(dot(vNormalV, vViewDir)), 1.65);
-  float vertical = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.72, vUv.y);
-  float shimmer = 0.8 + 0.2 * sin(vUv.x * 18.0 + uTime * 1.4);
-  float alpha = edge * vertical * shimmer * uOpacity;
-  gl_FragColor = vec4(0.46, 0.90, 0.96, alpha);
-}`;
-
 /**
- * Manages seamless surface-to-underwater teal fog, sunbeams, ocean motes,
- * and trailing propeller cavitation bubbles.
+ * Manages seamless surface-to-underwater teal fog, soft-feathered light shafts,
+ * marine plankton motes, and trailing propeller cavitation bubbles.
  */
 export function createUnderwaterSystem(scene, particleTex, lights, initialQuality = 'high') {
-  // 1. Volumetric descending sunbeam shafts
-  const beamGroup = new THREE.Group();
-  const beamMat = new THREE.ShaderMaterial({
-    uniforms: {
-      uOpacity: { value: 0 },
-      uTime: { value: 0 },
-    },
-    vertexShader: BEAM_VERT,
-    fragmentShader: BEAM_FRAG,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-  });
-
-  const beamGeo = new THREE.CylinderGeometry(1.6, 10.5, 72, 12, 1, true);
-  const beamSeeds = [];
-  for (let i = 0; i < 18; i++) {
-    const angle = (i / 18) * Math.PI * 2 + (i % 3) * 0.22;
-    const dist = 14 + (i % 5) * 16;
-    const mesh = new THREE.Mesh(beamGeo, beamMat);
-    mesh.position.set(Math.cos(angle) * dist, -34, Math.sin(angle) * dist);
-    mesh.rotation.set(0.26, 0, -0.2);
-    beamGroup.add(mesh);
-    beamSeeds.push({ mesh, bx: Math.cos(angle) * dist, bz: Math.sin(angle) * dist, p: i * 0.72 });
-  }
-  beamGroup.visible = false;
-  scene.add(beamGroup);
+  // 1. Soft-feathered gradient underwater light shafts (ZERO blocky cylinder/cone polygons)
+  const softShafts = createSoftLightShafts(scene, 14, 58, 68);
 
   // 2. Suspended underwater marine motes (toroidal wrap around camera)
   const MAX_MOTES = 420;
@@ -136,7 +85,7 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
     bubbleCursor %= activeBubbles;
     moteGeo.setDrawRange(0, activeMotes);
     bubbleGeo.setDrawRange(0, activeBubbles);
-    for (let i = 0; i < beamSeeds.length; i++) beamSeeds[i].mesh.visible = highQuality || i < 8;
+    softShafts.setQuality(highQuality);
   }
   setQuality(initialQuality);
 
@@ -164,19 +113,9 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
     lights.hemi.intensity = THREE.MathUtils.lerp(1.18, 1.12 * (1 - depthRatio * 0.28), submerge);
     if (lights.fill) lights.fill.intensity = THREE.MathUtils.lerp(0.45, 0.95 * (1 - depthRatio * 0.3), submerge);
 
-    // Sunbeams visibility & gentle drift
+    // Soft-feathered light shafts visibility & gentle drift
     const beamAlpha = submerge * (1 - depthRatio * 0.72) * (highQuality ? 0.16 : 0.09);
-    beamGroup.visible = beamAlpha > 0.004;
-    if (beamGroup.visible) {
-      beamGroup.position.set(subState.position.x, 0, subState.position.z);
-      beamMat.uniforms.uTime.value = time;
-      beamMat.uniforms.uOpacity.value = beamAlpha;
-      for (let i = 0; i < beamSeeds.length; i++) {
-        const s = beamSeeds[i];
-        s.mesh.position.x = s.bx + Math.sin(time * 0.35 + s.p) * 3.2;
-        s.mesh.position.z = s.bz + Math.cos(time * 0.3 + s.p) * 3.2;
-      }
-    }
+    softShafts.update(time, subState.position.x, subState.position.z, beamAlpha);
 
     // Wrap underwater motes around camera when submerged
     moteMat.opacity = submerge * 0.52;
@@ -242,7 +181,7 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
   }
 
   function dispose() {
-    beamGeo.dispose(); beamMat.dispose(); moteGeo.dispose();
+    softShafts.dispose(); moteGeo.dispose();
     moteMat.dispose(); bubbleGeo.dispose(); bubbleMat.dispose();
   }
   return { update, setQuality, dispose };

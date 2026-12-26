@@ -7,13 +7,13 @@ function buildFoamRingTex(): THREE.CanvasTexture {
   c.width = S; c.height = S;
   const ctx = c.getContext('2d')!, cx = S * 0.5, cy = S * 0.5;
   ctx.clearRect(0, 0, S, S);
-  for (let i = 0; i < 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    const rad = 44 + Math.sin(a * 7) * 3.5 + Math.cos(a * 11) * 2.5;
-    const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad, r = 6 + (i % 4) * 2.4;
-    const g = ctx.createRadialGradient(px, py, 1, px, py, r);
-    g.addColorStop(0, 'rgba(240,249,255,0.88)');
-    g.addColorStop(0.55, 'rgba(205,236,252,0.40)');
+  for (let i = 0; i < 64; i++) {
+    const a = (i / 64) * Math.PI * 2;
+    const rad = 42 + Math.sin(a * 7) * 3.8 + Math.cos(a * 13) * 2.6;
+    const px = cx + Math.cos(a) * rad, py = cy + Math.sin(a) * rad, r = 5.5 + (i % 5) * 2.2;
+    const g = ctx.createRadialGradient(px, py, 0.8, px, py, r);
+    g.addColorStop(0, 'rgba(244,251,255,0.88)');
+    g.addColorStop(0.5, 'rgba(206,236,252,0.40)');
     g.addColorStop(1, 'rgba(180,224,248,0)');
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
@@ -23,19 +23,19 @@ function buildFoamRingTex(): THREE.CanvasTexture {
   return tex;
 }
 
-const MAX_SPRAY = 480;
-const MAX_DROP = 320;
-const MAX_RINGS = 14;
+const MAX_SPRAY = 520;
+const MAX_DROP = 360;
+const MAX_RINGS = 18;
 const RING_LIFE = 2.6;
 
 /**
- * Pre-allocated zero-GC water physics & splash VFX pool:
- * - Scaled strictly to 35% (Low), 70% (High), 100% (Ultra)
- * - Bow spray mist for moving surfaced submarine & warships
- * - Cascading spray when submarine surfaces or dives
- * - Dynamic foaming plumes + flying droplet arcs + expanding lacy foam rings on impacts
+ * Pre-allocated zero-GC real-life water splash & spray system (ZERO cylinder/ring meshes):
+ * - Bullet hits: feathered puff + 4-8 gravity-arcing droplets + soft bubble-foam ring
+ * - Shell/torpedo/depth-charge impacts: tall billowing feathered plume + droplet arcs + frothy ring
+ * - Bow & surfacing spray mist for submarine and warships
+ * Scaled strictly: 40% Low / 75% High / 100% Ultra.
  */
-export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, initialQuality: OceanQualityTier = 'low') {
+export function createWaterSplashFx(scene: THREE.Scene, mistTex: THREE.Texture, initialQuality: OceanQualityTier = 'low') {
   let tierNum: 0 | 1 | 2 = OCEAN_TIER_CONFIG[initialQuality].oceanTier;
 
   const makePool = (max: number, size: number, opacity: number) => {
@@ -43,14 +43,14 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
     for (let i = 0; i < max; i++) pos[i * 3 + 1] = -9999;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    const mat = new THREE.PointsMaterial({ map: particleTex, color: 0xeef8ff, size, transparent: true, opacity, depthWrite: false });
+    const mat = new THREE.PointsMaterial({ map: mistTex, color: 0xf2faff, size, transparent: true, opacity, depthWrite: false });
     const pts = new THREE.Points(geo, mat);
     pts.frustumCulled = false; pts.renderOrder = 4; scene.add(pts);
     return { max, limit: max, cursor: 0, pos, vel, life, geo, mat, pts };
   };
 
-  const spray = makePool(MAX_SPRAY, 1.5, 0.44);
-  const drops = makePool(MAX_DROP, 0.56, 0.76);
+  const spray = makePool(MAX_SPRAY, 1.65, 0.50);
+  const drops = makePool(MAX_DROP, 0.52, 0.80);
   const ringTex = buildFoamRingTex();
   const ringGeo = new THREE.PlaneGeometry(2, 2); ringGeo.rotateX(-Math.PI / 2);
   const rings = Array.from({ length: MAX_RINGS }, () => {
@@ -67,13 +67,13 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
   function applyBudget(q: OceanQualityTier) {
     const cfg = OCEAN_TIER_CONFIG[q];
     tierNum = cfg.oceanTier;
-    const ratio = cfg.splashPoolRatio; // 0.35 Low / 0.70 High / 1.0 Ultra
+    const ratio = cfg.splashPoolRatio; // 0.40 Low / 0.75 High / 1.0 Ultra
     spray.limit = Math.max(24, Math.round(MAX_SPRAY * ratio));
     drops.limit = Math.max(16, Math.round(MAX_DROP * ratio));
     spray.cursor %= spray.limit; drops.cursor %= drops.limit;
     spray.geo.setDrawRange(0, spray.limit); drops.geo.setDrawRange(0, drops.limit);
-    spray.mat.size = tierNum === 2 ? 1.85 : tierNum === 1 ? 1.48 : 1.18;
-    drops.mat.size = tierNum === 2 ? 0.66 : 0.48;
+    spray.mat.size = tierNum === 2 ? 2.1 : tierNum === 1 ? 1.7 : 1.35;
+    drops.mat.size = tierNum === 2 ? 0.62 : 0.48;
   }
   applyBudget(initialQuality);
 
@@ -97,34 +97,52 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
     pool.geo.attributes.position.needsUpdate = true;
   }
 
-  function spawnRing(x: number, z: number, maxScale: number, time: number) {
+  function spawnRing(x: number, z: number, maxScale: number, time: number, opacityScale = 1) {
     const r = rings[ringCursor];
     ringCursor = (ringCursor + 1) % MAX_RINGS;
     r.x = x; r.z = z; r.age = 0; r.maxScale = maxScale;
     r.mesh.position.set(x, getWaveHeight(x, z, time, tierNum) + 0.16, z);
-    r.mesh.scale.set(1, 1, 1);
-    r.mat.opacity = tierNum === 0 ? 0.48 : 0.82;
+    r.mesh.scale.set(0.8, 1, 0.8);
+    r.mat.opacity = (tierNum === 0 ? 0.50 : 0.85) * opacityScale;
     r.mesh.visible = true;
   }
 
-  /** Dynamic foaming plume + flying droplet arcs + expanding lacy foam ring on weapon/impact hits. */
-  function spawnSplash(x: number, z: number, strength = 1.0, time = 0) {
-    const s = Math.min(1.6, Math.max(0.4, strength));
+  /** Crisp feathered bullet water hit: puff of spray + 4-8 arcing droplets + soft expanding bubble ring. */
+  function spawnBulletSplash(x: number, z: number, time = 0) {
     const wy = getWaveHeight(x, z, time, tierNum);
-    const sprayN = Math.round((tierNum === 2 ? 40 : tierNum === 1 ? 24 : 10) * s);
-    const dropN = Math.round((tierNum === 2 ? 30 : tierNum === 1 ? 16 : 6) * s);
-    for (let i = 0; i < sprayN; i++) {
-      const a = Math.random() * Math.PI * 2, rad = Math.random() * 2.2 * s;
-      emitP(spray, x + Math.cos(a) * rad, wy + 0.4, z + Math.sin(a) * rad,
-        Math.cos(a) * (1.8 + Math.random() * 4.2) * s, (6.8 + Math.random() * 11.8) * s,
-        Math.sin(a) * (1.8 + Math.random() * 4.2) * s, 0.95 + Math.random() * 0.75);
+    const puffs = tierNum === 2 ? 5 : tierNum === 1 ? 4 : 2;
+    const dropN = tierNum === 2 ? 8 : tierNum === 1 ? 6 : 4;
+    for (let i = 0; i < puffs; i++) {
+      const a = Math.random() * Math.PI * 2;
+      emitP(spray, x + Math.cos(a) * 0.25, wy + 0.35, z + Math.sin(a) * 0.25,
+        Math.cos(a) * (0.6 + Math.random() * 1.1), 3.4 + Math.random() * 3.8, Math.sin(a) * (0.6 + Math.random() * 1.1),
+        0.48 + Math.random() * 0.28);
     }
     for (let i = 0; i < dropN; i++) {
-      const a = Math.random() * Math.PI * 2, spd = (2.4 + Math.random() * 6.5) * s;
-      emitP(drops, x + Math.cos(a) * 1.2, wy + 0.6, z + Math.sin(a) * 1.2,
-        Math.cos(a) * spd, (8.8 + Math.random() * 12.2) * s, Math.sin(a) * spd, 1.1 + Math.random() * 0.7);
+      const a = Math.random() * Math.PI * 2, spd = 1.4 + Math.random() * 2.8;
+      emitP(drops, x, wy + 0.4, z, Math.cos(a) * spd, 4.8 + Math.random() * 4.5, Math.sin(a) * spd, 0.72 + Math.random() * 0.35);
     }
-    spawnRing(x, z, 10 + s * 9.5, time);
+    spawnRing(x, z, 3.8, time, 0.85);
+  }
+
+  /** Tall billowing feathered plume + bursting droplet arcs + wide frothy expanding bubble ring. */
+  function spawnSplash(x: number, z: number, strength = 1.0, time = 0) {
+    const s = Math.min(1.8, Math.max(0.45, strength));
+    const wy = getWaveHeight(x, z, time, tierNum);
+    const sprayN = Math.round((tierNum === 2 ? 44 : tierNum === 1 ? 28 : 12) * s);
+    const dropN = Math.round((tierNum === 2 ? 32 : tierNum === 1 ? 18 : 8) * s);
+    for (let i = 0; i < sprayN; i++) {
+      const a = Math.random() * Math.PI * 2, rad = Math.random() * 2.2 * s;
+      emitP(spray, x + Math.cos(a) * rad, wy + 0.5, z + Math.sin(a) * rad,
+        Math.cos(a) * (1.5 + Math.random() * 4.4) * s, (7.4 + Math.random() * 12.8) * s,
+        Math.sin(a) * (1.5 + Math.random() * 4.4) * s, 1.0 + Math.random() * 0.8);
+    }
+    for (let i = 0; i < dropN; i++) {
+      const a = Math.random() * Math.PI * 2, spd = (2.4 + Math.random() * 6.8) * s;
+      emitP(drops, x + Math.cos(a) * 1.1, wy + 0.65, z + Math.sin(a) * 1.1,
+        Math.cos(a) * spd, (9.0 + Math.random() * 13.0) * s, Math.sin(a) * spd, 1.15 + Math.random() * 0.7);
+    }
+    spawnRing(x, z, 11 + s * 10.5, time, 1.0);
   }
 
   function update(
@@ -138,9 +156,8 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
     const vySub = (subState.position.y - lastSubY) / Math.max(0.001, dt);
     lastSubY = subState.position.y;
 
-    // 1. Submarine bow spray mist & dive/surface cascade
     if (subState.depth < 3.2 && subSpd > 2.2) {
-      carrySub += dt * (tierNum === 2 ? 26 : tierNum === 1 ? 14 : 4) * Math.min(1, subSpd / 10);
+      carrySub += dt * (tierNum === 2 ? 26 : tierNum === 1 ? 15 : 5) * Math.min(1, subSpd / 10);
       const fx = -Math.sin(subState.heading), fz = -Math.cos(subState.heading);
       const bx = subState.position.x + fx * 21.5, bz = subState.position.z + fz * 21.5;
       while (carrySub >= 1) {
@@ -150,7 +167,7 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
         emitP(spray, bx + rx * 1.3, wySub + 0.35, bz + rz * 1.3,
           rx * (1.8 + Math.random() * 2.2) - fx * 1.2, 2.2 + Math.random() * 2.8,
           rz * (1.8 + Math.random() * 2.2) - fz * 1.2, 0.7 + Math.random() * 0.5);
-        if (tierNum === 2 && Math.random() < 0.48) {
+        if (tierNum === 2 && Math.random() < 0.5) {
           emitP(drops, bx + rx * 1.5, wySub + 0.4, bz + rz * 1.5,
             rx * (2.6 + Math.random() * 2.8), 3.6 + Math.random() * 3.8, rz * (2.6 + Math.random() * 2.8), 0.75);
         }
@@ -161,7 +178,6 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
         (Math.random() - 0.5) * 2.5, 2.2 + Math.random() * 2.6, (Math.random() - 0.5) * 2.5, 0.85);
     }
 
-    // 2. Warship bow spray mist (High & Ultra)
     if (tierNum > 0 && ships && ships.length > 0) {
       carryShips += dt * (tierNum === 2 ? 18 : 8);
       while (carryShips >= 1) {
@@ -178,7 +194,6 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
       }
     }
 
-    // 3. Step pre-allocated pools (zero allocations)
     stepPool(spray, dt, 9.8, -9999);
     stepPool(drops, dt, 18.5, -1.5);
     for (let i = 0; i < MAX_RINGS; i++) {
@@ -187,10 +202,10 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
       r.age += dt;
       const u = r.age / RING_LIFE;
       if (u >= 1) { r.mesh.visible = false; continue; }
-      const sc = 1.5 + u * r.maxScale;
+      const sc = 1.2 + u * r.maxScale;
       r.mesh.scale.set(sc, 1, sc);
       r.mesh.position.y = getWaveHeight(r.x, r.z, time, tierNum) + 0.16;
-      r.mat.opacity = (1 - u) * (1 - u) * (tierNum === 0 ? 0.48 : 0.82);
+      r.mat.opacity = (1 - u) * (1 - u) * (tierNum === 0 ? 0.50 : 0.85);
     }
   }
 
@@ -201,5 +216,5 @@ export function createWaterFx(scene: THREE.Scene, particleTex: THREE.Texture, in
     ringGeo.dispose(); ringTex.dispose();
   }
 
-  return { spawnSplash, update, setQuality: applyBudget, dispose };
+  return { spawnBulletSplash, spawnSplash, update, setQuality: applyBudget, dispose };
 }

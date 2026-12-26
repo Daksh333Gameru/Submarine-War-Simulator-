@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createHandlebarRig, type HandlebarRig } from './sdvMesh.ts';
 import { createSdvCrewAi } from './sdvCrewAi.ts';
 import { getMultiplayerState } from '../net/squadNet.ts';
+import { createSoftLightShafts, type SoftLightShafts } from '../graphics/underwaterFx.ts';
 import type { LightPool } from './lightPool.ts';
 
 const O2_BY_DIFF: Record<string, number> = { easy: 34, normal: 28, hard: 23 };
@@ -47,10 +48,8 @@ export function createSdvEscape(
     const surfG = new THREE.PlaneGeometry(180, 180); surfG.rotateX(Math.PI / 2);
     const surfM = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
     surfacePlane = new THREE.Mesh(surfG, surfM); surfacePlane.position.y = 0; scene.add(surfacePlane);
-    shafts = new THREE.Group(); const shGeo = new THREE.ConeGeometry(2.8, 22, 8, 1, true);
-    const shMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 0.065, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
-    for (let i = 0; i < 5; i++) { const s = new THREE.Mesh(shGeo, shMat); s.position.set((i - 2) * 8.5, -10.5, -8 - (i % 3) * 9); s.rotation.z = 0.22; shafts.add(s); }
-    scene.add(shafts);
+    shafts = createSoftLightShafts(scene, 7, 26, 26) as unknown as THREE.Group;
+    (shafts as unknown as SoftLightShafts).setQuality(_quality !== 'low');
     const stGeo = new THREE.BoxGeometry(0.025, 0.025, 1.0), stMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff, transparent: true, opacity: 0.34, depthWrite: false });
     streaks = new THREE.InstancedMesh(stGeo, stMat, STREAK_COUNT); streaks.frustumCulled = false; camera.add(streaks);
     const bGeo = new THREE.SphereGeometry(0.055, 5, 4), bMat = new THREE.MeshBasicMaterial({ color: 0xcffafe, transparent: true, opacity: 0.35, depthWrite: false });
@@ -60,7 +59,7 @@ export function createSdvEscape(
     const rGeo = new THREE.RingGeometry(4.2, 5.2, 24); rGeo.rotateX(-Math.PI / 2); ringMesh = new THREE.Mesh(rGeo, ringMat); ringMesh.position.set(0, -999, 0); scene.add(ringMesh);
     const drMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
     const drGeo = new THREE.RingGeometry(1.6, 2.25, 18); drGeo.rotateX(-Math.PI / 2); debrisRing = new THREE.Mesh(drGeo, drMat); scene.add(debrisRing);
-    disposables.push(surfG, surfM, shGeo, shMat, stGeo, stMat, bGeo, bMat, dGeo, dMat, rGeo, drGeo, drMat);
+    disposables.push(surfG, surfM, stGeo, stMat, bGeo, bMat, dGeo, dMat, rGeo, drGeo, drMat);
   }
 
   function spawnDebrisAhead(idx: number) {
@@ -111,7 +110,7 @@ export function createSdvEscape(
     if (scene.fog) { (scene.fog as THREE.FogExp2).color.copy(_uwColor); (scene.fog as THREE.FogExp2).density = 0.022; }
     if (scene.background instanceof THREE.Color) scene.background.copy(_uwColor);
     if (surfacePlane) surfacePlane.position.set(pos.x, 0, pos.z);
-    if (shafts) { shafts.position.set(pos.x, 0, pos.z); shafts.rotation.y = yaw; }
+    if (shafts) (shafts as unknown as SoftLightShafts).update(elapsed, pos.x, pos.z, 0.16);
 
     o2 = Math.max(0, o2 - dt * (boosting ? 1.48 : 1.0));
     pulseTimer -= dt; if (pulseTimer <= 0) { pulseTimer = (boosting ? 0.95 : 1.35) + Math.random() * 1.15; onSound?.('softBubble', boosting); }
@@ -204,7 +203,7 @@ export function createSdvEscape(
     if (handlebars) { camera.remove(handlebars.root); handlebars.dispose(); handlebars = null; }
     if (streaks) { camera.remove(streaks); streaks.dispose(); streaks = null; }
     if (bubbles) { scene.remove(bubbles); bubbles.dispose(); bubbles = null; } if (debris) { scene.remove(debris); debris.dispose(); debris = null; }
-    if (surfacePlane) { scene.remove(surfacePlane); surfacePlane = null; } if (shafts) { scene.remove(shafts); shafts = null; }
+    if (surfacePlane) { scene.remove(surfacePlane); surfacePlane = null; } if (shafts) { (shafts as unknown as SoftLightShafts).dispose(); shafts = null; }
     if (ringMesh) { scene.remove(ringMesh); ringMesh = null; } if (debrisRing) { scene.remove(debrisRing); debrisRing = null; }
     for (const d of disposables) d.dispose(); disposables.length = 0;
     if (savedFogColor && scene.fog) { (scene.fog as THREE.FogExp2).color.copy(savedFogColor); (scene.fog as THREE.FogExp2).density = savedFogDensity; savedFogColor = null; }

@@ -34,11 +34,11 @@ export const GERSTNER_WAVES: readonly GerstnerWave[] = [
 
 /**
  * Shared Gerstner wave height matching oceanShader.ts GLSL vertex displacement.
- * Tier: 0 (Low) = 2 waves, 1 (High) = 4 waves, 2 (Ultra) = 6 waves.
+ * Tier: 0 (Low) = 3 swells, 1 (High) = 5 swells, 2 (Ultra) = 6 swells.
  * Zero allocations.
  */
 export function getWaveHeight(x: number, z: number, time: number, tier: 0 | 1 | 2 = 2): number {
-  const count = tier === 0 ? 2 : tier === 1 ? 4 : 6;
+  const count = tier === 0 ? 3 : tier === 1 ? 5 : 6;
   let y = 0;
   for (let i = 0; i < count; i++) {
     const w = GERSTNER_WAVES[i];
@@ -54,11 +54,6 @@ export interface BuoyancyResult {
   roll: number;
 }
 
-/**
- * Samples bow, stern, port, and starboard wave heights to produce gentle,
- * aim-safe heave, pitch, and roll for surfaced submarines and warships.
- * Mutates `out` in place (zero per-frame allocations).
- */
 export function sampleHullBuoyancy(
   x: number,
   z: number,
@@ -71,18 +66,15 @@ export function sampleHullBuoyancy(
 ): BuoyancyResult {
   const sinH = Math.sin(heading);
   const cosH = Math.cos(heading);
-  // Canonical forward = -Z rotated by heading
-  const fx = -sinH;
-  const fz = -cosH;
-  const rx = cosH;
-  const rz = -sinH;
+  const fx = -sinH, fz = -cosH;
+  const rx = cosH, rz = -sinH;
 
   const hBow = getWaveHeight(x + fx * halfLen, z + fz * halfLen, time, tier);
   const hStern = getWaveHeight(x - fx * halfLen, z - fz * halfLen, time, tier);
   const hPort = getWaveHeight(x - rx * halfBeam, z - rz * halfBeam, time, tier);
   const hStbd = getWaveHeight(x + rx * halfBeam, z + rz * halfBeam, time, tier);
 
-  const scale = tier === 0 ? 0.5 : tier === 1 ? 0.78 : 1.0;
+  const scale = tier === 0 ? 0.55 : tier === 1 ? 0.8 : 1.0;
   out.heave = (hBow + hStern + hPort + hStbd) * 0.25;
   out.pitch = Math.atan2(hBow - hStern, Math.max(1, halfLen * 2)) * 0.6 * scale;
   out.roll = Math.atan2(hPort - hStbd, Math.max(1, halfBeam * 2)) * 0.52 * scale;

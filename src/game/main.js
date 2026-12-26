@@ -35,7 +35,7 @@ import { createCrewShop } from '../ui/crewShop.ts'; import { createExitConfirmMo
 import { claimAnimationLoop } from './resourceTracker.ts'; import { createCapturedShip } from './capturedShip.ts'; import { createCapturedHud } from '../ui/capturedHud.ts'; import { createLightPool } from './lightPool.ts';
 import { safeStorage } from '../utils/safeStorage.js'; import { portalHooks } from '../utils/portalHooks.js';
 import { applyMaterialQuality, getEffectiveDpr, getGraphicsPreset, getSavedQuality, normalizeQuality, STORAGE_GFX_KEY } from '../graphics/graphicsPresets.ts';
-import { createProceduralPbr } from '../graphics/proceduralPbr.ts'; import { createWaterFx } from '../graphics/waterFx.ts';
+import { createProceduralPbr } from '../graphics/proceduralPbr.ts'; import { getOceanTextures } from '../graphics/oceanTextures.ts'; import { createWaterSplashFx } from '../graphics/waterSplashFx.ts';
 const STORAGE_CTRL_KEY = 'pelagic_cmd_ctrl', normCtrl = (c) => (c === 'touch' ? 'touch' : c === 'keyboard' ? 'keyboard' : 'auto');
 
 export function initSubmarineGame(container) {
@@ -47,9 +47,9 @@ export function initSubmarineGame(container) {
   const gfx = createRenderSetup(container, quality, isSoftwareGl), { renderer, scene, camera, lights } = gfx;
   const lightPool = createLightPool(scene), audio = createAudioEngine(), uiPolish = createUiPolish(container, audio), mission = createMissionTracker();
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const pbr = createProceduralPbr(maxAniso);
+  const pbr = createProceduralPbr(maxAniso), oceanTex = getOceanTextures(maxAniso);
   const hullTextures = { ...createHullTextures(maxAniso), navalSteel: pbr.navalSteel }, seabedTex = createSeabedTexture(maxAniso), particleTex = createSoftParticleTexture();
-  const ocean = createOceanSystem(scene, seabedTex, quality, pbr.waterNormalMap), waterPhysics = createWaterPhysics(renderer, quality), waterFx = createWaterFx(scene, particleTex, quality);
+  const ocean = createOceanSystem(scene, seabedTex, quality, oceanTex.normalMap, oceanTex.bubbleMap), waterPhysics = createWaterPhysics(renderer, quality), waterFx = createWaterSplashFx(scene, oceanTex.mistSprite, quality);
   const postFx = createPostFx(renderer, scene, camera);
   const lensDroplets = createLensDroplets(container), submarine = createSubmarine(scene, hullTextures);
   const underwater = createUnderwaterSystem(scene, particleTex, lights, quality), surfaceWake = createSurfaceWakeSystem(scene, particleTex, quality);
@@ -83,7 +83,7 @@ export function initSubmarineGame(container) {
   const weapons = createWeaponSystem(scene, particleTex, ocean.SEABED_Y, quality, {
     shipTextures: hullTextures, initialSpawns: [], onLaunchSound: () => audio.playSupersonicLaunch(),
     onExplosionSound: (d, h) => audio.playTorpedoExplosion(d, h), onBlastShake: (amt) => { cameraRig.addShake(amt); interior.addShake(amt); },
-    onWaterSplash: (x, z, r, s) => { waterPhysics.addSplash(x, z, r, s); waterFx.spawnSplash(x, z, s || 1.0, elapsed); }, onNoiseDatum: (x, z, r, d, sev) => enemyAI.reportNoiseDatum(weapons.getShips(), x, z, r, d, sev),
+    onWaterSplash: (x, z, r, s) => { waterPhysics.addSplash(x, z, r, s); waterFx.spawnSplash(x, z, s || 1.0, elapsed); if (quality === 'ultra' && Math.hypot(x - camera.position.x, z - camera.position.z) < 95) lensDroplets.triggerSpray(); }, onNoiseDatum: (x, z, r, d, sev) => enemyAI.reportNoiseDatum(weapons.getShips(), x, z, r, d, sev),
     onShipDestroyed: (counts) => { const prevSunk = mission.getSnapshot().sunk; mission.syncCounts(counts.remaining, counts.total); const snap = mission.getSnapshot(); if (hud) hud.syncMission(snap); if (!isInMenu() && snap.sunk > prevSunk) showCoinToast(container, getSinkReward(difficulty)); },
   });
   const crewAI = createCrewAI(interior.scene, maxAniso, { onCallout: (sp, txt, tone) => crewHud && crewHud.showCallout(sp, txt, tone), onRadioCue: () => { if (!isInMenu() && !cutscene.isActive()) audio.playAlertCue('radio'); } });

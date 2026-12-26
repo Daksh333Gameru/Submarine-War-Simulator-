@@ -125,5 +125,5 @@ export function createLensDroplets(container) {
     canvas.remove();
   }
 
-  return { update, resize, clear, dispose };
+  return { update, resize, clear, triggerSpray: spawnSurfacingDrops, dispose };
 }

@@ -45,16 +45,23 @@ export function createBulletFx(deckGroup: THREE.Group, worldScene: THREE.Scene, 
   const trMat = trk(new THREE.MeshBasicMaterial({ color: 0xffe6a6, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }));
   const tracerMesh = new THREE.InstancedMesh(trGeo, trMat, MAX_TRACERS); tracerMesh.frustumCulled = false; deckGroup.add(tracerMesh);
 
-  const colGeo = trk(new THREE.CylinderGeometry(0.32, 0.14, 1.0, 8, 1, true)); colGeo.translate(0, 0.5, 0);
-  const colMat = trk(new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.82, depthWrite: false, side: THREE.DoubleSide }));
-  const colMesh = new THREE.InstancedMesh(colGeo, colMat, MAX_SPLASH); colMesh.frustumCulled = false; worldScene.add(colMesh);
+  const foamRingTex = trk((() => {
+    const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d')!;
+    for (let i = 0; i < 40; i++) {
+      const a = (i / 40) * Math.PI * 2, r = 42 + Math.sin(a * 7) * 3.5, pr = 7 + (i % 3) * 2.5;
+      const g = ctx.createRadialGradient(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, 1, 64 + Math.cos(a) * r, 64 + Math.sin(a) * r, pr);
+      g.addColorStop(0, 'rgba(242,250,255,0.82)'); g.addColorStop(0.55, 'rgba(205,236,252,0.34)'); g.addColorStop(1, 'rgba(180,224,248,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(64 + Math.cos(a) * r, 64 + Math.sin(a) * r, pr, 0, Math.PI * 2); ctx.fill();
+    }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })());
+  const rngGeo = trk(new THREE.PlaneGeometry(1.9, 1.9)); rngGeo.rotateX(-Math.PI / 2);
+  const rngS = makeInstancedSpriteMat(foamRingTex, MAX_SPLASH); trk(rngS.mat); rngGeo.setAttribute('aAlpha', rngS.attr);
+  const rngMesh = new THREE.InstancedMesh(rngGeo, rngS.mat, MAX_SPLASH); rngMesh.frustumCulled = false; worldScene.add(rngMesh);
 
-  const rngGeo = trk(new THREE.RingGeometry(0.62, 0.92, 16)); rngGeo.rotateX(-Math.PI / 2);
-  const rngMat = trk(new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: true, opacity: 0.65, depthWrite: false, side: THREE.DoubleSide }));
-  const rngMesh = new THREE.InstancedMesh(rngGeo, rngMat, MAX_SPLASH); rngMesh.frustumCulled = false; worldScene.add(rngMesh);
-
-  const mistGeo = trk(new THREE.PlaneGeometry(1.15, 1.15));
-  const mistS = makeInstancedSpriteMat(trk(makeSoftPuffTex(226, 244, 255)), MAX_MIST); trk(mistS.mat); mistGeo.setAttribute('aAlpha', mistS.attr);
+  const mistGeo = trk(new THREE.PlaneGeometry(1.25, 1.25));
+  const mistS = makeInstancedSpriteMat(trk(makeSoftPuffTex(232, 248, 255)), MAX_MIST); trk(mistS.mat); mistGeo.setAttribute('aAlpha', mistS.attr);
   const mistMesh = new THREE.InstancedMesh(mistGeo, mistS.mat, MAX_MIST); mistMesh.frustumCulled = false; worldScene.add(mistMesh);
 
   const sparks = Array.from({ length: MAX_SPARKS }, () => ({ p: new THREE.Vector3(0, -999, 0), v: new THREE.Vector3(), life: 0 }));
@@ -69,9 +76,9 @@ export function createBulletFx(deckGroup: THREE.Group, worldScene: THREE.Scene, 
 
   function hideAll() {
     _q.identity(); _vA.set(0, -999, 0); _s3.setScalar(0.001); _m4.compose(_vA, _q, _s3);
-    const arr: [THREE.InstancedMesh, number][] = [[decalMesh, MAX_DECALS], [sparkMesh, MAX_SPARKS], [flashMesh, MAX_FLASH], [puffMesh, MAX_PUFFS], [smokeMesh, MAX_SMOKE], [casMesh, MAX_CASINGS], [tracerMesh, MAX_TRACERS], [colMesh, MAX_SPLASH], [rngMesh, MAX_SPLASH], [mistMesh, MAX_MIST]];
+    const arr: [THREE.InstancedMesh, number][] = [[decalMesh, MAX_DECALS], [sparkMesh, MAX_SPARKS], [flashMesh, MAX_FLASH], [puffMesh, MAX_PUFFS], [smokeMesh, MAX_SMOKE], [casMesh, MAX_CASINGS], [tracerMesh, MAX_TRACERS], [rngMesh, MAX_SPLASH], [mistMesh, MAX_MIST]];
     for (const [m, n] of arr) { for (let i = 0; i < n; i++) m.setMatrixAt(i, _m4); m.instanceMatrix.needsUpdate = true; }
-    puffS.alphas.fill(0); puffS.attr.needsUpdate = true; smS.alphas.fill(0); smS.attr.needsUpdate = true; mistS.alphas.fill(0); mistS.attr.needsUpdate = true;
+    puffS.alphas.fill(0); puffS.attr.needsUpdate = true; smS.alphas.fill(0); smS.attr.needsUpdate = true; mistS.alphas.fill(0); mistS.attr.needsUpdate = true; rngS.alphas.fill(0); rngS.attr.needsUpdate = true;
     for (const s of sparks) s.life = 0; for (const f of flashes) f.life = 0; for (const p of puffs) p.life = 0;
     for (const sm of smokes) sm.life = 0; for (const c of casings) c.life = 0; for (const t of tracers) t.active = false;
     for (const sl of splashes) sl.active = false; for (const mi of mists) mi.life = 0;
@@ -137,11 +144,13 @@ export function createBulletFx(deckGroup: THREE.Group, worldScene: THREE.Scene, 
   }
 
   function spawnWaterSplash(worldPt: THREE.Vector3) {
-    const sl = splashes[spCur]; spCur = (spCur + 1) % MAX_SPLASH; sl.p.set(worldPt.x, 0.04, worldPt.z); sl.age = 0; sl.active = true;
-    for (let i = 0; i < 4; i++) {
+    const sl = splashes[spCur]; spCur = (spCur + 1) % MAX_SPLASH; sl.p.set(worldPt.x, 0.08, worldPt.z); sl.age = 0; sl.active = true;
+    for (let i = 0; i < 6; i++) {
       const m = mists[mistCur]; mistCur = (mistCur + 1) % MAX_MIST;
-      m.p.set(worldPt.x + (Math.random() - 0.5) * 0.5, 0.35, worldPt.z + (Math.random() - 0.5) * 0.5);
-      m.v.set((Math.random() - 0.5) * 2.2, 2.8 + Math.random() * 2.4, (Math.random() - 0.5) * 2.2); m.max = 0.45 + Math.random() * 0.25; m.life = m.max;
+      const a = Math.random() * Math.PI * 2, spd = 0.8 + Math.random() * 1.9;
+      m.p.set(worldPt.x + Math.cos(a) * 0.2, 0.25, worldPt.z + Math.sin(a) * 0.2);
+      m.v.set(Math.cos(a) * spd, 3.2 + Math.random() * 3.4, Math.sin(a) * spd);
+      m.max = 0.48 + Math.random() * 0.28; m.life = m.max;
     }
   }
 
@@ -218,17 +227,17 @@ export function createBulletFx(deckGroup: THREE.Group, worldScene: THREE.Scene, 
     for (let i = 0; i < MAX_SPLASH; i++) {
       const sl = splashes[i];
       if (sl.active) {
-        sl.age += dt; const t = sl.age / 0.52; if (t >= 1) sl.active = false;
-        _s3.set(0.6 + t * 0.9, Math.max(0.01, Math.sin(Math.min(1, t) * Math.PI) * 3.8), 0.6 + t * 0.9); _m4.compose(sl.p, _q, _s3); colMesh.setMatrixAt(i, _m4);
-        _s3.set(0.5 + t * 3.6, 1, 0.5 + t * 3.6); _m4.compose(sl.p, _q, _s3); rngMesh.setMatrixAt(i, _m4);
-      } else { _vA.set(0, -999, 0); _s3.setScalar(0.001); _m4.compose(_vA, _q, _s3); colMesh.setMatrixAt(i, _m4); rngMesh.setMatrixAt(i, _m4); }
+        sl.age += dt; const t = sl.age / 0.65; if (t >= 1) sl.active = false;
+        _s3.set(0.45 + t * 2.6, 1, 0.45 + t * 2.6); _m4.compose(sl.p, _q, _s3); rngMesh.setMatrixAt(i, _m4);
+        rngS.alphas[i] = Math.max(0, (1 - t) * (1 - t) * 0.78);
+      } else { _vA.set(0, -999, 0); _s3.setScalar(0.001); _m4.compose(_vA, _q, _s3); rngMesh.setMatrixAt(i, _m4); rngS.alphas[i] = 0; }
     }
-    colMesh.instanceMatrix.needsUpdate = true; rngMesh.instanceMatrix.needsUpdate = true;
+    rngMesh.instanceMatrix.needsUpdate = true; rngS.attr.needsUpdate = true;
   }
 
   function dispose() {
     for (const m of [decalMesh, sparkMesh, flashMesh, puffMesh, smokeMesh, casMesh, tracerMesh]) { deckGroup.remove(m); m.dispose(); }
-    for (const m of [colMesh, rngMesh, mistMesh]) { worldScene.remove(m); m.dispose(); }
+    for (const m of [rngMesh, mistMesh]) { worldScene.remove(m); m.dispose(); }
     for (const d of disposables) d.dispose();
   }
 

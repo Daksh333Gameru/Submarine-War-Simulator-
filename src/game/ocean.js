@@ -27,7 +27,7 @@ export function getWaveHeight(x, z, t, tier = 2) {
  * - ZERO planar reflection RenderTarget camera
  * - Caustics-lit seabed rocks and floating buoys
  */
-export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', waterNormalMap = null) {
+export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', waterNormalMap = null, waterBubbleMap = null) {
   const disposables = [];
   const track = (x) => { disposables.push(x); return x; };
   const neutralTex = track(new THREE.DataTexture(new Uint8Array([128, 0, 128, 255]), 1, 1));
@@ -47,6 +47,7 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
       uFogNear: { value: initPreset.fogNear },
       uFogFar: { value: initPreset.fogFar },
       uNormalMap: { value: waterNormalMap || neutralTex },
+      uBubbleTex: { value: waterBubbleMap || neutralTex },
       uRippleTex: { value: neutralTex },
       uRippleCenter: { value: new THREE.Vector2() },
       uRippleSpan: { value: 128.0 },
