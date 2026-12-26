@@ -35,7 +35,7 @@ import { createCrewShop } from '../ui/crewShop.ts'; import { createExitConfirmMo
 import { claimAnimationLoop } from './resourceTracker.ts'; import { createCapturedShip } from './capturedShip.ts'; import { createCapturedHud } from '../ui/capturedHud.ts'; import { createLightPool } from './lightPool.ts';
 import { safeStorage } from '../utils/safeStorage.js'; import { portalHooks } from '../utils/portalHooks.js';
 import { applyMaterialQuality, getEffectiveDpr, getGraphicsPreset, getSavedQuality, normalizeQuality, STORAGE_GFX_KEY } from '../graphics/graphicsPresets.ts';
-import { createProceduralPbr } from '../graphics/proceduralPbr.ts';
+import { createProceduralPbr } from '../graphics/proceduralPbr.ts'; import { createWaterPhysicsFx } from '../graphics/waterPhysicsFx.ts';
 const STORAGE_CTRL_KEY = 'pelagic_cmd_ctrl', normCtrl = (c) => (c === 'touch' ? 'touch' : c === 'keyboard' ? 'keyboard' : 'auto');
 
 export function initSubmarineGame(container) {
@@ -49,7 +49,7 @@ export function initSubmarineGame(container) {
   const maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const pbr = createProceduralPbr(maxAniso);
   const hullTextures = { ...createHullTextures(maxAniso), navalSteel: pbr.navalSteel }, seabedTex = createSeabedTexture(maxAniso), particleTex = createSoftParticleTexture();
-  const ocean = createOceanSystem(scene, seabedTex, quality, pbr.waterNormalMap), waterPhysics = createWaterPhysics(renderer, quality);
+  const ocean = createOceanSystem(scene, seabedTex, quality, pbr.waterNormalMap), waterPhysics = createWaterPhysics(renderer, quality), waterFx = createWaterPhysicsFx(scene, particleTex, quality);
   const planarReflection = createPlanarReflection(renderer), postFx = createPostFx(renderer, scene, camera);
   const lensDroplets = createLensDroplets(container), submarine = createSubmarine(scene, hullTextures);
   const underwater = createUnderwaterSystem(scene, particleTex, lights, quality), surfaceWake = createSurfaceWakeSystem(scene, particleTex, quality);
@@ -84,7 +84,7 @@ export function initSubmarineGame(container) {
   const weapons = createWeaponSystem(scene, particleTex, ocean.SEABED_Y, quality, {
     shipTextures: hullTextures, initialSpawns: [], onLaunchSound: () => audio.playSupersonicLaunch(),
     onExplosionSound: (d, h) => audio.playTorpedoExplosion(d, h), onBlastShake: (amt) => { cameraRig.addShake(amt); interior.addShake(amt); },
-    onWaterSplash: (x, z, r, s) => waterPhysics.addSplash(x, z, r, s), onNoiseDatum: (x, z, r, d, sev) => enemyAI.reportNoiseDatum(weapons.getShips(), x, z, r, d, sev),
+    onWaterSplash: (x, z, r, s) => { waterPhysics.addSplash(x, z, r, s); waterFx.spawnSplash(x, z, s || 1.0, elapsed); }, onNoiseDatum: (x, z, r, d, sev) => enemyAI.reportNoiseDatum(weapons.getShips(), x, z, r, d, sev),
     onShipDestroyed: (counts) => { const prevSunk = mission.getSnapshot().sunk; mission.syncCounts(counts.remaining, counts.total); const snap = mission.getSnapshot(); if (hud) hud.syncMission(snap); if (!isInMenu() && snap.sunk > prevSunk) showCoinToast(container, getSinkReward(difficulty)); },
   });
   const crewAI = createCrewAI(interior.scene, maxAniso, { onCallout: (sp, txt, tone) => crewHud && crewHud.showCallout(sp, txt, tone), onRadioCue: () => { if (!isInMenu() && !cutscene.isActive()) audio.playAlertCue('radio'); } });
@@ -123,7 +123,7 @@ export function initSubmarineGame(container) {
     quality = normalizeQuality(nextQuality); const preset = getGraphicsPreset(quality), detailed = preset.useDetailMaps, dpr = currentDpr();
     safeStorage.setItem(STORAGE_GFX_KEY, quality); renderer.setPixelRatio(dpr); gfx.applyGraphicsPreset(preset); applyMaterialQuality(scene, preset);
     postFx.setEnabled(preset.usePostFx && !isSoftwareGl); postFx.resize(container.clientWidth, container.clientHeight, dpr);
-    ocean.setQuality(quality); waterPhysics.setQuality(quality); planarReflection.setEnabled(preset.usePlanarReflection && !isSoftwareGl);
+    ocean.setQuality(quality); waterPhysics.setQuality(quality); waterFx.setQuality(quality); planarReflection.setEnabled(preset.usePlanarReflection && !isSoftwareGl);
     underwater.setQuality(quality); surfaceWake.setQuality(quality); weapons.setQuality(quality); interior.setQuality(quality); cutscene.setQuality(quality);
     updateUnderwaterCaustics(elapsed, detailed); if (!detailed) lensDroplets.clear(); if (settingsModal) settingsModal.syncQuality(quality); return quality;
   }
@@ -229,10 +229,10 @@ export function initSubmarineGame(container) {
           if (!abOwns && !capMode && !scopeInfo && !cutscene.update(dt, elapsed, camera)) cameraRig.update(dt, submarine.state, elapsed);
           lights.sun.position.set(focusP.x + SUN_DIRECTION.x * 110, focusP.y + SUN_DIRECTION.y * 110, focusP.z + SUN_DIRECTION.z * 110); lights.sun.target.position.copy(focusP); lights.sun.target.updateMatrixWorld();
           const camWaterY = getWaveHeight(camera.position.x, camera.position.z, elapsed), uw = sdvMode ? { fogColor: scene.fog.color, fogDensity: scene.fog.density, submerge: 1 } : underwater.update(dt, elapsed, camera, camWaterY, submarine.state, submarine.parts.propOrigin);
-          waterPhysics.update(dt, capMode ? capturedShip.getTargetState() : submarine.state);
+          waterPhysics.update(dt, capMode ? capturedShip.getTargetState() : submarine.state); waterFx.update(dt, elapsed, capMode ? capturedShip.getTargetState() : submarine.state, weapons.getShips());
           const rippleOpts = { useRipple: detailed, rippleTex: waterPhysics.getTexture(), rippleCenter: waterPhysics.getCenter(), rippleSpan: waterPhysics.SPAN };
           surfaceWake.update(dt, elapsed, submarine.state, uw.fogColor, uw.fogDensity, hdrLinear, rippleOpts); updateUnderwaterCaustics(elapsed, detailed); weapons.update(dt, elapsed, camera.position, submarine.parts.tubeDoors);
-          ocean.update(elapsed, focusP, uw.fogColor, uw.fogDensity, uw.submerge); ocean.setWaterExtras({ ...rippleOpts, hdrLinear });
+          ocean.update(elapsed, focusP, uw.fogColor, uw.fogNear ?? 200, uw.submerge, camera.position, uw.fogFar ?? 700); ocean.setWaterExtras({ ...rippleOpts, hdrLinear });
           const reflOk = sdvMode ? false : planarReflection.render(scene, camera, reflHidden, useInterior); ocean.setWaterExtras({ useRipple: detailed, useRefl: reflOk, reflTex: planarReflection.getTexture(), reflMatrix: planarReflection.getMatrix(), hdrLinear });
           lensDroplets.update(dt, !abOwns && !capMode && camWaterY > camera.position.y, detailed); audio.setAmbienceMode(abSt === 'SURRENDER' ? 'surrender' : (abSt === 'SDV_ESCAPE' || abSt === 'DEPLOY_CUTSCENE') ? 'sdv' : (capMode || abSt === 'DECK_HIJACK' || abSt === 'BOARDING_SHIP') ? 'deck' : 'sub'); audio.update(submarine.state, uw.submerge); if (scopeInfo) periscopeHud.sync(scopeInfo, weaponStatus);
         }
@@ -244,6 +244,6 @@ export function initSubmarineGame(container) {
   tick();
   return function dispose() {
     disposed = true; portalHooks.onGameplayStop(); rafLoop.release(); cancelAnimationFrame(frameId); clearTimeout(frameId); renderer.domElement.removeEventListener('webglcontextlost', onContextLost); renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored); document.removeEventListener('visibilitychange', onVisChange); window.removeEventListener('blur', onWinBlur); window.removeEventListener('focus', onWinFocus);
-    for (const m of [capturedShip, capturedHud, abandonShip, cutscene, viewport, inputController, uiPolish, mp, crewShop, exitModal, ctxOverlay, defeatModal, victoryModal, settingsModal, menu, hud, crewHud, tutorial, interiorHud, periscopeHud, audio, crewAI, depthCharges, enemyProjectiles, weapons, interior, periscope, cameraRig, ocean, waterPhysics, planarReflection, postFx, lensDroplets, underwater, surfaceWake, hullTextures, pbr, seabedTex, particleTex, lightPool, gfx]) m.dispose();
+    for (const m of [capturedShip, capturedHud, abandonShip, cutscene, viewport, inputController, uiPolish, mp, crewShop, exitModal, ctxOverlay, defeatModal, victoryModal, settingsModal, menu, hud, crewHud, tutorial, interiorHud, periscopeHud, audio, crewAI, depthCharges, enemyProjectiles, weapons, interior, periscope, cameraRig, ocean, waterPhysics, waterFx, planarReflection, postFx, lensDroplets, underwater, surfaceWake, hullTextures, pbr, seabedTex, particleTex, lightPool, gfx]) m.dispose();
   };
 }

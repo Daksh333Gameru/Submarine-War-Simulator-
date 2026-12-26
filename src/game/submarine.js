@@ -92,10 +92,10 @@ export function createSubmarine(scene, hullTextures) {
     const yawRate = -state.rudder * 0.44 * turnAuthority * reverseSign * (input.turnRateScale || 1.0);
     state.heading += yawRate * dt;
 
-    // 4. Depth, buoyancy, and dive pitch
-    const waveY = getWaveHeight(state.position.x, state.position.z, time);
+    // 4. Depth, 4-point wave buoyancy, and dive pitch
+    sampleHullBuoyancy(state.position.x, state.position.z, state.heading, 20, 3.4, time, 2, _buoy);
     const targetY = state.depthTarget < 0.35
-      ? SURFACE_TRIM_Y + waveY * 0.55
+      ? SURFACE_TRIM_Y + _buoy.heave * 0.65
       : SURFACE_TRIM_Y - state.depthTarget;
 
     const yError = targetY - state.position.y;
@@ -109,12 +109,12 @@ export function createSubmarine(scene, hullTextures) {
     );
 
     const surfaceFactor = THREE.MathUtils.clamp(1 - state.depth / 4.0, 0, 1);
-    const wavePitch = Math.sin(time * 1.15 + state.position.z * 0.05) * 0.018 * surfaceFactor;
+    const wavePitch = _buoy.pitch * 0.72 * surfaceFactor;
     const divePitch = THREE.MathUtils.clamp(verticalVel * 0.048, -0.24, 0.24);
     state.pitch = THREE.MathUtils.damp(state.pitch, divePitch + wavePitch, 3.4, dt);
 
     // Gentle turn banking + surface swell roll
-    const waveRoll = Math.cos(time * 1.3 + state.position.x * 0.05) * 0.025 * surfaceFactor;
+    const waveRoll = _buoy.roll * 0.68 * surfaceFactor;
     const turnRoll = -state.rudder * 0.085 * speedRatio;
     state.roll = THREE.MathUtils.damp(state.roll, turnRoll + waveRoll, 3.6, dt);
 

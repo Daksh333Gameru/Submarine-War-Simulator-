@@ -145,9 +145,10 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
     const preset = getGraphicsPreset(quality);
     const det = isDetailed(quality);
     const targetSegs = preset.oceanSegs;
-    oceanMat.uniforms.uDetail.value = det ? 1.0 : 0.25;
-    oceanMat.uniforms.uTier.value = preset.oceanTier;
-    skyMat.uniforms.uTier.value = preset.oceanTier;
+    oceanMat.uniforms.uQuality.value = preset.oceanTier;
+    oceanMat.uniforms.uFogNear.value = preset.fogNear;
+    oceanMat.uniforms.uFogFar.value = preset.fogFar;
+    skyMat.uniforms.uQuality.value = preset.oceanTier;
     rocks.visible = det;
     if (targetSegs !== currentSegs) {
       currentSegs = targetSegs;
@@ -171,21 +172,24 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
     }
   }
 
-  function update(time, focusPos, fogColor, fogDensity, submergeFactor) {
+  function update(time, focusPos, fogColor, fogNearOrDensity, submergeFactor, camPos = focusPos, fogFar = 1000) {
     const cell = OCEAN_SIZE / currentSegs;
     oceanMesh.position.set(Math.round(focusPos.x / cell) * cell, 0, Math.round(focusPos.z / cell) * cell);
-    skyDome.position.set(focusPos.x, 0, focusPos.z);
+    skyDome.position.copy(camPos);
     seabed.position.set(Math.round(focusPos.x / 50) * 50, SEABED_Y, Math.round(focusPos.z / 50) * 50);
 
     oceanMat.uniforms.uTime.value = time;
     oceanMat.uniforms.uFogColor.value.copy(fogColor);
-    oceanMat.uniforms.uFogDensity.value = fogDensity;
+    oceanMat.uniforms.uFogNear.value = fogNearOrDensity;
+    oceanMat.uniforms.uFogFar.value = fogFar;
+    skyMat.uniforms.uHorizonColor.value.copy(fogColor);
     skyMat.uniforms.uTime.value = time;
     skyMat.uniforms.uSubmerge.value = submergeFactor;
 
+    const qTier = oceanMat.uniforms.uQuality.value;
     for (let i = 0; i < buoys.length; i++) {
       const b = buoys[i];
-      b.mesh.position.y = getWaveHeight(b.x, b.z, time) - 0.15;
+      b.mesh.position.y = getWaveHeight(b.x, b.z, time, qTier) - 0.15;
       b.mesh.rotation.set(Math.cos(time * 1.15 + b.phase) * 0.06, 0, Math.sin(time * 1.4 + b.phase) * 0.08);
     }
   }

@@ -25,6 +25,9 @@ export interface GraphicsPreset {
   useVolumetricCones: boolean;
   particleBudget: number;
   oceanSegs: number;
+  fogNear: number;
+  fogFar: number;
+  fogColor: number;
   fogDensity: number;
   cameraFar: number;
   exposure: number;
@@ -49,8 +52,11 @@ export const GRAPHICS_PRESETS: Record<QualityTier, GraphicsPreset> = {
     useWaterPhysics: false,
     useVolumetricCones: false,
     particleBudget: 0.35,
-    oceanSegs: 42,
-    fogDensity: 0.0024,
+    oceanSegs: 44,
+    fogNear: 200,
+    fogFar: 700,
+    fogColor: 0x7aaed1,
+    fogDensity: 0.0011,
     cameraFar: 1450,
     exposure: 1.04,
   },
@@ -73,7 +79,10 @@ export const GRAPHICS_PRESETS: Record<QualityTier, GraphicsPreset> = {
     useVolumetricCones: false,
     particleBudget: 0.7,
     oceanSegs: 104,
-    fogDensity: 0.00125,
+    fogNear: 280,
+    fogFar: 1000,
+    fogColor: 0x7aaed1,
+    fogDensity: 0.0008,
     cameraFar: 2000,
     exposure: 1.1,
   },
@@ -96,9 +105,12 @@ export const GRAPHICS_PRESETS: Record<QualityTier, GraphicsPreset> = {
     useVolumetricCones: true,
     particleBudget: 1.0,
     oceanSegs: 152,
-    fogDensity: 0.00068,
+    fogNear: 380,
+    fogFar: 1400,
+    fogColor: 0x7aaed1,
+    fogDensity: 0.00055,
     cameraFar: 2600,
-    exposure: 1.16,
+    exposure: 1.14,
   },
 };
 

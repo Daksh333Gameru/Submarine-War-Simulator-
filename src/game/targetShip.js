@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getWaveHeight } from './ocean.js';
-import { attachUnderwaterCaustics } from './hullCaustics.js';
+import { sampleHullBuoyancy } from '../graphics/oceanMath.ts';
+import { attachUnderwaterCaustics } from './hullCaustics.js'; const _shipBuoy = { heave: 0, pitch: 0, roll: 0 };
 
 /**
  * Builds high-graphics 44-meter split-hull naval destroyers with weathered steel
@@ -194,9 +195,9 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
       const s = ships[i];
       if (!s.active) continue;
       if (s.alive) {
-        const wy = getWaveHeight(s.x, s.z, time);
-        s.parts.root.position.set(s.x, wy - 0.35, s.z);
-        s.parts.root.rotation.set(Math.sin(time * 0.95 + s.phase) * 0.025, s.heading, Math.cos(time * 0.8 + s.phase) * 0.035);
+        sampleHullBuoyancy(s.x, s.z, s.heading, 19, 4.2, time, 2, _shipBuoy);
+        s.parts.root.position.set(s.x, _shipBuoy.heave - 0.35, s.z);
+        s.parts.root.rotation.set(_shipBuoy.pitch, s.heading, _shipBuoy.roll);
         const pulse = 1.0 + Math.sin(time * 2.1 + s.phase) * 0.04;
         s.parts.foamCollar.scale.set(pulse, 1, pulse);
         s.parts.radar.rotation.y += dt * 1.6;

@@ -37,8 +37,8 @@ export function createRenderSetup(container, initialQuality, isSoftwareGl) {
   container.appendChild(renderer.domElement);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0xc4e5f7);
-  scene.fog = new THREE.FogExp2(0xc4e5f7, bootPreset.fogDensity);
+  scene.background = new THREE.Color(bootPreset.fogColor);
+  scene.fog = new THREE.Fog(bootPreset.fogColor, bootPreset.fogNear, bootPreset.fogFar);
 
   const camera = new THREE.PerspectiveCamera(
     52,
@@ -75,7 +75,12 @@ export function createRenderSetup(container, initialQuality, isSoftwareGl) {
     renderer.shadowMap.enabled = !isSoftwareGl && preset.shadowsEnabled;
     applyShadowPreset(renderer, sunLight, preset, isSoftwareGl ? 0 : preset.shadowMapSize);
     scene.environment = preset.useEnvMap ? ensureEnv(preset.tier === 'ultra' ? 'ultra' : 'high') : null;
-    if (scene.fog) scene.fog.density = preset.fogDensity;
+    if (scene.fog && scene.fog.isFog) {
+      scene.fog.color.setHex(preset.fogColor);
+      scene.fog.near = preset.fogNear;
+      scene.fog.far = preset.fogFar;
+    }
+    scene.background.setHex(preset.fogColor);
     if (camera.far !== preset.cameraFar) {
       camera.far = preset.cameraFar;
       camera.updateProjectionMatrix();

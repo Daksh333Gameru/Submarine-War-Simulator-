@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
+import { HORIZON_FOG_HEX } from '../graphics/oceanMath.ts';
 
-const SURFACE_FOG_COLOR = new THREE.Color(0xc4e5f7);
+const SURFACE_FOG_COLOR = new THREE.Color(HORIZON_FOG_HEX);
 const SHALLOW_UW_COLOR = new THREE.Color(0x0a5369);
 const DEEP_UW_COLOR = new THREE.Color(0x032230);
 const SUN_SURFACE_COLOR = new THREE.Color(0xfff5dd);
@@ -117,6 +118,8 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
   let activeBubbles = Math.round(MAX_BUBBLES * getGraphicsPreset(initialQuality).particleBudget);
   let bubbleCursor = 0, emitCarry = 0;
   let highQuality = initialQuality !== 'low';
+  let surfaceFogNear = getGraphicsPreset(initialQuality).fogNear;
+  let surfaceFogFar = getGraphicsPreset(initialQuality).fogFar;
   let surfaceFogDensity = getGraphicsPreset(initialQuality).fogDensity;
 
   moteGeo.setDrawRange(0, activeMotes);
@@ -125,6 +128,8 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
   function setQuality(quality) {
     const preset = getGraphicsPreset(quality);
     highQuality = quality !== 'low';
+    surfaceFogNear = preset.fogNear;
+    surfaceFogFar = preset.fogFar;
     surfaceFogDensity = preset.fogDensity;
     activeMotes = Math.max(24, Math.round(MAX_MOTES * preset.particleBudget));
     activeBubbles = Math.max(24, Math.round(MAX_BUBBLES * preset.particleBudget));
@@ -140,13 +145,16 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
     const submerge = THREE.MathUtils.clamp(camSubDepth / 2.2, 0, 1);
     const depthRatio = THREE.MathUtils.clamp(Math.max(0, camSubDepth) / 55, 0, 1);
 
-    // Blend fog & lighting seamlessly between sunlit sky and deep pelagic teal
+    // Blend fog & lighting seamlessly between clear ocean-horizon blue and deep pelagic teal
     _uwTarget.copy(SHALLOW_UW_COLOR).lerp(DEEP_UW_COLOR, depthRatio);
     _fogCol.copy(SURFACE_FOG_COLOR).lerp(_uwTarget, submerge);
+    const fogNear = THREE.MathUtils.lerp(surfaceFogNear, 6.0, submerge);
+    const fogFar = THREE.MathUtils.lerp(surfaceFogFar, Math.max(60.0, 130.0 - depthRatio * 55.0), submerge);
     const fogDensity = THREE.MathUtils.lerp(surfaceFogDensity, 0.0085 + depthRatio * 0.006, submerge);
 
     scene.fog.color.copy(_fogCol);
-    scene.fog.density = fogDensity;
+    if (scene.fog.isFog) { scene.fog.near = fogNear; scene.fog.far = fogFar; }
+    else scene.fog.density = fogDensity;
     scene.background.copy(_fogCol);
 
     lights.sun.color.copy(SUN_SURFACE_COLOR).lerp(SUN_UW_COLOR, submerge);
@@ -230,7 +238,7 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
     }
     bubbleGeo.attributes.position.needsUpdate = true;
 
-    return { fogColor: _fogCol, fogDensity, submerge };
+    return { fogColor: _fogCol, fogDensity, fogNear, fogFar, submerge };
   }
 
   function dispose() {
