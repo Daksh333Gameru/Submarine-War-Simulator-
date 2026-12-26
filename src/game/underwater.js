@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
-import { HORIZON_FOG_HEX } from '../graphics/oceanMath.ts';
+import { HORIZON_FOG_HEX, UNDERWATER_FOG_HEX, UNDERWATER_FOG_NEAR, UNDERWATER_FOG_FAR } from '../graphics/oceanConfig.ts';
 
 const SURFACE_FOG_COLOR = new THREE.Color(HORIZON_FOG_HEX);
-const SHALLOW_UW_COLOR = new THREE.Color(0x0a5369);
-const DEEP_UW_COLOR = new THREE.Color(0x032230);
-const SUN_SURFACE_COLOR = new THREE.Color(0xfff5dd);
+const SHALLOW_UW_COLOR = new THREE.Color(UNDERWATER_FOG_HEX);
+const DEEP_UW_COLOR = new THREE.Color(0x031f33);
+const SUN_SURFACE_COLOR = new THREE.Color(0xfff5d6);
 const SUN_UW_COLOR = new THREE.Color(0x52c7dc);
 const HEMI_SKY_SURFACE = new THREE.Color(0x88c9f2);
 const HEMI_SKY_UW = new THREE.Color(0x1e8ba3);
@@ -148,8 +148,8 @@ export function createUnderwaterSystem(scene, particleTex, lights, initialQualit
     // Blend fog & lighting seamlessly between clear ocean-horizon blue and deep pelagic teal
     _uwTarget.copy(SHALLOW_UW_COLOR).lerp(DEEP_UW_COLOR, depthRatio);
     _fogCol.copy(SURFACE_FOG_COLOR).lerp(_uwTarget, submerge);
-    const fogNear = THREE.MathUtils.lerp(surfaceFogNear, 6.0, submerge);
-    const fogFar = THREE.MathUtils.lerp(surfaceFogFar, Math.max(60.0, 130.0 - depthRatio * 55.0), submerge);
+    const fogNear = THREE.MathUtils.lerp(surfaceFogNear, UNDERWATER_FOG_NEAR, submerge);
+    const fogFar = THREE.MathUtils.lerp(surfaceFogFar, UNDERWATER_FOG_FAR, submerge);
     const fogDensity = THREE.MathUtils.lerp(surfaceFogDensity, 0.0085 + depthRatio * 0.006, submerge);
 
     scene.fog.color.copy(_fogCol);

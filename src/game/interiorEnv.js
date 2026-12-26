@@ -93,3 +93,36 @@ export function heightCanvasToNormalTex(heightCanvas, strength = 2.6, repeatX = 
   tex.needsUpdate = true;
   return tex;
 }
+
+/** Subtle translucent additive volumetric light-cone meshes under overhead interior lamps (Ultra-only). */
+export function createInteriorLightCones(parent, lampPositions) {
+  const geo = new THREE.ConeGeometry(1.55, 3.6, 16, 1, true);
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uColor: { value: new THREE.Color(0xcceeff) }, uOpacity: { value: 0.075 } },
+    vertexShader: `varying vec2 vUv; varying vec3 vN; varying vec3 vV; void main() {
+      vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+    fragmentShader: `uniform vec3 uColor; uniform float uOpacity; varying vec2 vUv; varying vec3 vN; varying vec3 vV;
+      void main() { float e = pow(abs(dot(vN, vV)), 1.75), f = smoothstep(0.0, 0.42, vUv.y) * smoothstep(1.0, 0.85, vUv.y);
+      gl_FragColor = vec4(uColor, e * f * uOpacity); }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const group = new THREE.Group();
+  group.name = 'interior_volumetric_cones';
+  for (let i = 0; i < lampPositions.length; i++) {
+    const m = new THREE.Mesh(geo, mat);
+    m.position.set(0, 2.55, lampPositions[i]);
+    group.add(m);
+  }
+  group.visible = false;
+  parent.add(group);
+  return {
+    setState(visible, redAlert) {
+      group.visible = visible;
+      mat.uniforms.uColor.value.setHex(redAlert ? 0xff4230 : 0xc8ebff);
+      mat.uniforms.uOpacity.value = redAlert ? 0.09 : 0.072;
+    },
+    dispose() { parent.remove(group); geo.dispose(); mat.dispose(); },
+  };
+}
+

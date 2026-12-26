@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { safeStorage } from '../utils/safeStorage.js';
+import { OCEAN_COLORS, OCEAN_TIER_CONFIG } from './oceanConfig.ts';
 
 export type QualityTier = 'low' | 'high' | 'ultra';
 
@@ -19,7 +20,6 @@ export interface GraphicsPreset {
   useEnvMap: boolean;
   envMapIntensity: number;
   useDetailMaps: boolean;
-  usePlanarReflection: boolean;
   usePostFx: boolean;
   useWaterPhysics: boolean;
   useVolumetricCones: boolean;
@@ -33,84 +33,85 @@ export interface GraphicsPreset {
   exposure: number;
 }
 
+const L = OCEAN_TIER_CONFIG.low;
+const H = OCEAN_TIER_CONFIG.high;
+const U = OCEAN_TIER_CONFIG.ultra;
+
 export const GRAPHICS_PRESETS: Record<QualityTier, GraphicsPreset> = {
   low: {
     tier: 'low',
-    oceanTier: 0,
-    maxDpr: 0.9,
-    antialias: false,
-    shadowsEnabled: false,
-    shadowMapSize: 0,
+    oceanTier: L.oceanTier,
+    maxDpr: L.maxDpr,
+    antialias: L.antialias,
+    shadowsEnabled: L.shadowsEnabled,
+    shadowMapSize: L.shadowMapSize,
     shadowBias: 0,
     shadowNormalBias: 0,
     shadowRadius: 0,
     useEnvMap: false,
     envMapIntensity: 0.0,
     useDetailMaps: false,
-    usePlanarReflection: false,
     usePostFx: false,
     useWaterPhysics: false,
     useVolumetricCones: false,
-    particleBudget: 0.35,
-    oceanSegs: 44,
-    fogNear: 200,
-    fogFar: 700,
-    fogColor: 0x7aaed1,
-    fogDensity: 0.0011,
-    cameraFar: 1450,
-    exposure: 1.04,
+    particleBudget: L.splashPoolRatio,
+    oceanSegs: L.oceanSegs,
+    fogNear: L.fogNear,
+    fogFar: L.fogFar,
+    fogColor: OCEAN_COLORS.skyHorizon,
+    fogDensity: 0.0009,
+    cameraFar: L.cameraFar,
+    exposure: L.exposure,
   },
   high: {
     tier: 'high',
-    oceanTier: 1,
-    maxDpr: 1.35,
-    antialias: false,
-    shadowsEnabled: true,
-    shadowMapSize: 1024,
+    oceanTier: H.oceanTier,
+    maxDpr: H.maxDpr,
+    antialias: H.antialias,
+    shadowsEnabled: H.shadowsEnabled,
+    shadowMapSize: H.shadowMapSize,
     shadowBias: -0.0005,
     shadowNormalBias: 0.03,
     shadowRadius: 2.0,
     useEnvMap: true,
     envMapIntensity: 0.55,
     useDetailMaps: true,
-    usePlanarReflection: false,
     usePostFx: false,
     useWaterPhysics: true,
     useVolumetricCones: false,
-    particleBudget: 0.7,
-    oceanSegs: 104,
-    fogNear: 280,
-    fogFar: 1000,
-    fogColor: 0x7aaed1,
-    fogDensity: 0.0008,
-    cameraFar: 2000,
-    exposure: 1.1,
+    particleBudget: H.splashPoolRatio,
+    oceanSegs: H.oceanSegs,
+    fogNear: H.fogNear,
+    fogFar: H.fogFar,
+    fogColor: OCEAN_COLORS.skyHorizon,
+    fogDensity: 0.00065,
+    cameraFar: H.cameraFar,
+    exposure: H.exposure,
   },
   ultra: {
     tier: 'ultra',
-    oceanTier: 2,
-    maxDpr: 2.0,
-    antialias: true,
-    shadowsEnabled: true,
-    shadowMapSize: 2048,
+    oceanTier: U.oceanTier,
+    maxDpr: U.maxDpr,
+    antialias: U.antialias,
+    shadowsEnabled: U.shadowsEnabled,
+    shadowMapSize: U.shadowMapSize,
     shadowBias: -0.00035,
     shadowNormalBias: 0.02,
     shadowRadius: 2.8,
     useEnvMap: true,
     envMapIntensity: 1.0,
     useDetailMaps: true,
-    usePlanarReflection: true,
     usePostFx: true,
     useWaterPhysics: true,
     useVolumetricCones: true,
-    particleBudget: 1.0,
-    oceanSegs: 152,
-    fogNear: 380,
-    fogFar: 1400,
-    fogColor: 0x7aaed1,
-    fogDensity: 0.00055,
-    cameraFar: 2600,
-    exposure: 1.14,
+    particleBudget: U.splashPoolRatio,
+    oceanSegs: U.oceanSegs,
+    fogNear: U.fogNear,
+    fogFar: U.fogFar,
+    fogColor: OCEAN_COLORS.skyHorizon,
+    fogDensity: 0.00048,
+    cameraFar: U.cameraFar,
+    exposure: U.exposure,
   },
 };
 

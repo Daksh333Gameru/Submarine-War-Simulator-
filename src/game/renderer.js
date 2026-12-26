@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { applyShadowPreset, getGraphicsPreset } from '../graphics/graphicsPresets.ts';
-import { createSkyEnvMap } from '../graphics/oceanSkyUltra.ts';
+import { createSkyEnvMap } from '../graphics/skySystem.ts';
 
 export function detectSoftwareWebGL() {
   try {

@@ -1,10 +1,9 @@
 import * as THREE from 'three';
-import { createInteriorEnvTexture } from './interiorEnv.js';
+import { createInteriorEnvTexture, createInteriorLightCones } from './interiorEnv.js';
 import { createInteriorTextures } from './interiorTextures.js';
 import { buildInteriorModel } from './interiorModel.js';
 import { resolveInteriorMove } from './interiorCollision.js';
 import { applyMaterialQuality, applyShadowPreset, getGraphicsPreset } from '../graphics/graphicsPresets.ts';
-import { createInteriorLightCones } from '../graphics/oceanSkyUltra.ts';
 
 const EYE_HEIGHT = 1.66, WALK_SPEED = 3.45;
 const HELM_CAM = { x: 1.56, y: 1.54, z: -3.48, yaw: 0, pitch: -0.25 };

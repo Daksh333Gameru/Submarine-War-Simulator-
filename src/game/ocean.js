@@ -1,11 +1,18 @@
 import * as THREE from 'three';
-import { SKY_VERT, SKY_FRAG, OCEAN_VERT, OCEAN_FRAG } from '../graphics/oceanShader.ts';
-import { getWaveHeight as gerstnerWaveHeight, HORIZON_FOG_HEX } from '../graphics/oceanMath.ts';
+import {
+  OCEAN_COLORS,
+  OCEAN_SIZE,
+  SUN_DIRECTION,
+  colorToSrgbVec3,
+  hexToSrgbVec3,
+} from '../graphics/oceanConfig.ts';
+import { getWaveHeight as gerstnerWaveHeight } from '../graphics/oceanMath.ts';
+import { OCEAN_VERT, OCEAN_FRAG } from '../graphics/oceanShader.ts';
+import { createSkySystem } from '../graphics/skySystem.ts';
 import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
 import { attachUnderwaterCaustics } from './hullCaustics.js';
 
-export const SUN_DIRECTION = new THREE.Vector3(0.42, 0.56, -0.71).normalize();
-const OCEAN_SIZE = 2200;
+export { SUN_DIRECTION };
 const SEABED_Y = -76;
 
 /** Shared Gerstner wave height matching oceanShader.ts. */
@@ -14,8 +21,11 @@ export function getWaveHeight(x, z, t, tier = 2) {
 }
 
 /**
- * Builds seamless sky dome (always inside camera.far, renderOrder=-100),
- * 3-tier Gerstner ocean mesh, caustics-lit seabed boulders, and buoys.
+ * Unified 3-tier ocean + sky system:
+ * - Large 3200x3200 ocean plane (56 / 96 / 140 segs) snapping to camera grid XZ
+ * - Seamless sky dome following camera (radius = camera.far * 0.85, fog: false)
+ * - ZERO planar reflection RenderTarget camera
+ * - Caustics-lit seabed rocks and floating buoys
  */
 export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', waterNormalMap = null) {
   const disposables = [];
@@ -25,35 +35,15 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
 
   const isDetailed = (q) => q !== 'low';
   const initPreset = getGraphicsPreset(initialQuality);
-  const skyHorizon = new THREE.Color(HORIZON_FOG_HEX);
-
-  const skyMat = track(new THREE.ShaderMaterial({
-    uniforms: {
-      uSunDir: { value: SUN_DIRECTION.clone() },
-      uHorizonColor: { value: skyHorizon.clone() },
-      uTime: { value: 0 },
-      uSubmerge: { value: 0 },
-      uQuality: { value: initPreset.oceanTier },
-      uHdrLinear: { value: 0.0 },
-    },
-    vertexShader: SKY_VERT,
-    fragmentShader: SKY_FRAG,
-    side: THREE.BackSide,
-    depthWrite: false,
-    fog: false,
-  }));
-  // Radius 950 fits cleanly inside camera.far on all presets (min far=1450) — zero far-plane clipping
-  const skyDome = new THREE.Mesh(track(new THREE.SphereGeometry(950, 32, 20)), skyMat);
-  skyDome.renderOrder = -100;
-  skyDome.frustumCulled = false;
-  scene.add(skyDome);
+  const sky = createSkySystem(scene, initialQuality, initPreset.cameraFar);
+  const fogSrgb = hexToSrgbVec3(OCEAN_COLORS.skyHorizon, new THREE.Vector3());
 
   const oceanMat = track(new THREE.ShaderMaterial({
     uniforms: {
       uTime: { value: 0 },
       uQuality: { value: initPreset.oceanTier },
       uSunDir: { value: SUN_DIRECTION.clone() },
-      uFogColor: { value: skyHorizon.clone() },
+      uFogColorSrgb: { value: fogSrgb.clone() },
       uFogNear: { value: initPreset.fogNear },
       uFogFar: { value: initPreset.fogFar },
       uNormalMap: { value: waterNormalMap || neutralTex },
@@ -61,9 +51,6 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
       uRippleCenter: { value: new THREE.Vector2() },
       uRippleSpan: { value: 128.0 },
       uUseRipple: { value: 0.0 },
-      uReflTex: { value: neutralTex },
-      uReflMatrix: { value: new THREE.Matrix4() },
-      uUseRefl: { value: 0.0 },
       uHdrLinear: { value: 0.0 },
     },
     vertexShader: OCEAN_VERT,
@@ -82,12 +69,13 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
   };
   const oceanMesh = new THREE.Mesh(makeOceanGeo(currentSegs), oceanMat);
   oceanMesh.renderOrder = 2;
+  oceanMesh.frustumCulled = false;
   scene.add(oceanMesh);
 
-  const seabedGeo = track(new THREE.PlaneGeometry(1500, 1500, 1, 1));
+  const seabedGeo = track(new THREE.PlaneGeometry(1800, 1800, 1, 1));
   seabedGeo.rotateX(-Math.PI / 2);
   const seabedMat = track(attachUnderwaterCaustics(new THREE.MeshStandardMaterial({
-    map: seabedTexture, color: 0x165266, roughness: 0.92, metalness: 0.05,
+    map: seabedTexture, color: 0x12485c, roughness: 0.92, metalness: 0.05,
   })));
   const seabed = new THREE.Mesh(seabedGeo, seabedMat);
   seabed.position.y = SEABED_Y;
@@ -108,7 +96,8 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
     const sx = 0.8 + ((i * 29) % 100) / 55;
     const sy = 0.45 + ((i * 41) % 100) / 85;
     const sz = 0.8 + ((i * 53) % 100) / 55;
-    const rx = Math.cos(ang) * rad, rz = Math.sin(ang) * rad - 80;
+    const rx = Math.cos(ang) * rad;
+    const rz = Math.sin(ang) * rad - 80;
     rockCoords.push([rx, rz]);
     dummy.position.set(rx, SEABED_Y + sy * 2.1, rz);
     dummy.rotation.set(0.1 * i, ang, 0.05 * i);
@@ -152,7 +141,7 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
     oceanMat.uniforms.uQuality.value = preset.oceanTier;
     oceanMat.uniforms.uFogNear.value = preset.fogNear;
     oceanMat.uniforms.uFogFar.value = preset.fogFar;
-    skyMat.uniforms.uQuality.value = preset.oceanTier;
+    sky.setQuality(preset.tier, preset.cameraFar);
     rocks.visible = det;
     if (targetSegs !== currentSegs) {
       currentSegs = targetSegs;
@@ -166,29 +155,24 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
     if (opts.rippleTex) oceanMat.uniforms.uRippleTex.value = opts.rippleTex;
     if (opts.rippleCenter) oceanMat.uniforms.uRippleCenter.value.copy(opts.rippleCenter);
     if (opts.rippleSpan) oceanMat.uniforms.uRippleSpan.value = opts.rippleSpan;
-    oceanMat.uniforms.uUseRefl.value = opts.useRefl ? 1.0 : 0.0;
-    if (opts.reflTex) oceanMat.uniforms.uReflTex.value = opts.reflTex;
-    if (opts.reflMatrix) oceanMat.uniforms.uReflMatrix.value.copy(opts.reflMatrix);
     if (typeof opts.hdrLinear === 'boolean') {
-      const v = opts.hdrLinear ? 1.0 : 0.0;
-      oceanMat.uniforms.uHdrLinear.value = v;
-      skyMat.uniforms.uHdrLinear.value = v;
+      oceanMat.uniforms.uHdrLinear.value = opts.hdrLinear ? 1.0 : 0.0;
+      sky.setHdrLinear(opts.hdrLinear);
     }
   }
 
-  function update(time, focusPos, fogColor, fogNearOrDensity, submergeFactor, camPos = focusPos, fogFar = 1000) {
-    const cell = OCEAN_SIZE / currentSegs;
-    oceanMesh.position.set(Math.round(focusPos.x / cell) * cell, 0, Math.round(focusPos.z / cell) * cell);
-    skyDome.position.copy(camPos);
-    seabed.position.set(Math.round(focusPos.x / 50) * 50, SEABED_Y, Math.round(focusPos.z / 50) * 50);
+  function update(time, focusPos, fogColor, fogNear, submergeFactor, camPos = focusPos, fogFar = 1200, camFar = 2200, forceUw = false) {
+    const step = OCEAN_SIZE / currentSegs;
+    // Snap ocean plane to camera XZ grid every frame (world-space UVs make snapping invisible)
+    oceanMesh.position.set(Math.floor(camPos.x / step) * step, 0, Math.floor(camPos.z / step) * step);
+    seabed.position.set(Math.floor(camPos.x / 50) * 50, SEABED_Y, Math.floor(camPos.z / 50) * 50);
+
+    sky.update(time, camPos, camFar, forceUw, submergeFactor);
 
     oceanMat.uniforms.uTime.value = time;
-    oceanMat.uniforms.uFogColor.value.copy(fogColor);
-    oceanMat.uniforms.uFogNear.value = fogNearOrDensity;
+    colorToSrgbVec3(fogColor, oceanMat.uniforms.uFogColorSrgb.value);
+    oceanMat.uniforms.uFogNear.value = fogNear;
     oceanMat.uniforms.uFogFar.value = fogFar;
-    skyMat.uniforms.uHorizonColor.value.copy(fogColor);
-    skyMat.uniforms.uTime.value = time;
-    skyMat.uniforms.uSubmerge.value = submergeFactor;
 
     const qTier = oceanMat.uniforms.uQuality.value;
     for (let i = 0; i < buoys.length; i++) {
@@ -199,7 +183,8 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
   }
 
   function dispose() {
-    scene.remove(skyDome, oceanMesh, seabed, rocks);
+    sky.dispose();
+    scene.remove(oceanMesh, seabed, rocks);
     for (const b of buoys) scene.remove(b.mesh);
     oceanMesh.geometry.dispose();
     for (const d of disposables) d.dispose();
