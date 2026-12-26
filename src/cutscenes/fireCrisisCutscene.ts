@@ -163,32 +163,32 @@ export function createFireCrisisCutscene(
     }
     glowMat.opacity = 0.07 + pulse * 0.11;
 
-    // Animated feathered flames spreading across consoles and overhead pipes
+    // Animated tapered flame tongues anchored tightly to consoles & overhead pipes
     for (let i = 0; i < flames.length; i++) {
       const f = flames[i];
       const visible = i < Math.ceil(flames.length * spread);
       f.sp.visible = visible;
       if (!visible) continue;
       const a = FLAME_ANCHORS[f.anchor];
-      const flick = 0.78 + Math.sin(elapsed * 18 + f.phase) * 0.22;
+      const flick = 0.78 + Math.sin(elapsed * 21 + f.phase) * 0.22;
       f.sp.position.set(
-        a[0] + Math.sin(elapsed * 9 + f.phase) * 0.12,
-        a[1] + Math.sin(elapsed * 14 + f.phase) * 0.09 + 0.18,
-        a[2] + Math.cos(elapsed * 11 + f.phase) * 0.1
+        a[0] + Math.sin(elapsed * 11 + f.phase) * 0.06,
+        a[1] + Math.sin(elapsed * 15 + f.phase) * 0.05 + 0.14,
+        a[2] + Math.cos(elapsed * 12 + f.phase) * 0.05
       );
-      f.sp.scale.set(f.baseScale * flick, f.baseScale * (1.28 * flick), 1);
-      f.mat.opacity = 0.65 + flick * 0.3;
+      f.sp.scale.set(f.baseScale * 0.62 * flick, f.baseScale * 1.48 * flick, 1);
+      f.mat.opacity = 0.72 + flick * 0.24;
     }
 
-    // Rising dark feathered smoke
+    // Soft wispy dark feathered smoke rising to the ceiling
     for (let i = 0; i < smokes.length; i++) {
       const sm = smokes[i];
-      const p = (elapsed * 0.42 + sm.phase) % 1;
+      const p = (elapsed * 0.36 + sm.phase) % 1;
       const a = FLAME_ANCHORS[sm.anchor];
-      sm.sp.position.set(a[0] + Math.sin(elapsed * 1.4 + i) * 0.35, a[1] + 0.2 + p * 2.1, a[2] + Math.cos(i * 2.3) * 0.28);
-      const sc = 0.75 + p * 1.85;
+      sm.sp.position.set(a[0] + Math.sin(elapsed * 1.2 + i) * 0.28, a[1] + 0.22 + p * 1.9, a[2] + Math.cos(i * 2.3) * 0.22);
+      const sc = 0.85 + p * 1.55;
       sm.sp.scale.set(sc, sc, 1);
-      sm.mat.opacity = (1 - p) * 0.48 * spread;
+      sm.mat.opacity = Math.sin(p * Math.PI) * 0.36 * spread;
     }
 
     // Bursting electrical sparks
