@@ -52,6 +52,7 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
   let active = false, time = 0, fadeRafId = 0, quality = opts.initialQuality || 'high';
   let crew = [], props = null, playedSlam = false, playedWheel = false;
   let lastStepMark = [-1, -1, -1, -1], strideDist = [0, 0, 0, 0], prevCrewPos = [];
+  let lastStepSnd = -1, lastLadderSnd = -1;
 
   const overlay = document.createElement('div');
   overlay.className = 'fixed inset-0 z-40 pointer-events-none hidden transition-opacity duration-200';
@@ -106,7 +107,7 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
       prevCrewPos.push(_tmpA.clone());
     }
     active = true; time = 0; playedSlam = false; playedWheel = false;
-    lastStepMark = [-1, -1, -1, -1]; strideDist = [0, 0, 0, 0];
+    lastStepMark = [-1, -1, -1, -1]; strideDist = [0, 0, 0, 0]; lastStepSnd = -1; lastLadderSnd = -1;
     fadeEl.style.opacity = '1';
     overlay.classList.remove('hidden');
     if (fadeRafId) cancelAnimationFrame(fadeRafId);
@@ -180,7 +181,7 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
         m.root.position.copy(_tmpA); m.root.rotation.set(0, yaw, 0); m.root.visible = true;
         if (s < 0.25) rhibBounce = Math.max(rhibBounce, Math.abs(Math.sin(time * 7.2 + pl.phaseOff)));
         const stepIdx = Math.floor(walkPhase / Math.PI);
-        if (stepIdx !== lastStepMark[i] && s > 0.28) { lastStepMark[i] = stepIdx; if (onSound && (i === 3 || time < 2.2)) onSound('step'); }
+        if (stepIdx !== lastStepMark[i] && s > 0.28) { lastStepMark[i] = stepIdx; if (onSound && (i === 3 || time < 2.2) && time - lastStepSnd >= 0.34) { lastStepSnd = time; onSound('step'); } }
         const lookYaw = (i === 3 ? Math.sin(time * 0.85) * 0.10 : Math.sin(time * 1.0 + i) * 0.07) * (1 - THREE.MathUtils.smoothstep(s, 0.62, 0.95));
         applyPose(m, walkPhase, 0, 0, _tmpA.y, _tmpA.z, lookYaw, submarine.state.roll, elapsed);
       } else if (time < pl.blendEnd) {
@@ -195,7 +196,7 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
         m.root.visible = dropY + 1.56 >= 3.40;
         const climbStep = u * 3.4;
         const rungIdx = Math.floor(climbStep);
-        if (rungIdx !== lastStepMark[i] && u < 0.85) { lastStepMark[i] = rungIdx; if (onSound) onSound('ladder'); }
+        if (rungIdx !== lastStepMark[i] && u < 0.85) { lastStepMark[i] = rungIdx; if (onSound && time - lastLadderSnd >= 0.42) { lastLadderSnd = time; onSound('ladder'); } }
         applyPose(m, walkPhase, 1, climbStep, dropY, CLIMB_SAILOR_Z, 0, 0, elapsed);
       }
     }

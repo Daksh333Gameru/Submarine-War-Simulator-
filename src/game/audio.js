@@ -165,40 +165,39 @@ export function createAudioEngine() {
     uiAudio.play(kind);
   }
 
+  let lastAmbMode = 'sub';
   function update(subState, submergeFactor) {
     if (!started || !ctx || ctx.state !== 'running') return;
     const now = ctx.currentTime;
+    const modeChanged = lastAmbMode !== ambMode;
+    lastAmbMode = ambMode;
     const rpm = Math.abs(subState.propRpm);
+    const ramp = (param, val, tc = 0.15) => {
+      if (modeChanged) {
+        param.cancelScheduledValues(now);
+        param.setValueAtTime(param.value, now);
+        param.linearRampToValueAtTime(Math.max(0.0001, val), now + 0.15);
+      } else param.setTargetAtTime(val, now, tc);
+    };
     if (ambMode === 'surrender') {
-      oceanFilter.frequency.setTargetAtTime(215, now, 0.25);
-      oceanGain.gain.setTargetAtTime(0.034, now, 0.25);
-      engineGain.gain.setTargetAtTime(0.0001, now, 0.25);
+      ramp(oceanFilter.frequency, 215, 0.25); ramp(oceanGain.gain, 0.034, 0.25); ramp(engineGain.gain, 0.0001, 0.25);
       return;
     }
     if (ambMode === 'deck') {
-      oceanFilter.frequency.setTargetAtTime(255, now, 0.18);
-      oceanGain.gain.setTargetAtTime(0.048, now, 0.18);
-      engineOsc1.frequency.setTargetAtTime(62, now, 0.2);
-      engineOsc2.frequency.setTargetAtTime(92, now, 0.2);
-      engineGain.gain.setTargetAtTime(0.011, now, 0.2);
+      ramp(oceanFilter.frequency, 255, 0.18); ramp(oceanGain.gain, 0.048, 0.18);
+      ramp(engineOsc1.frequency, 62, 0.2); ramp(engineOsc2.frequency, 92, 0.2); ramp(engineGain.gain, 0.011, 0.2);
       return;
     }
     if (ambMode === 'sdv') {
-      oceanFilter.frequency.setTargetAtTime(145, now, 0.16);
-      oceanGain.gain.setTargetAtTime(0.046, now, 0.16);
-      engineOsc1.frequency.setTargetAtTime(56, now, 0.18);
-      engineOsc2.frequency.setTargetAtTime(112, now, 0.18);
-      engineGain.gain.setTargetAtTime(0.010, now, 0.18);
+      ramp(oceanFilter.frequency, 138, 0.16); ramp(oceanGain.gain, 0.052, 0.16);
+      ramp(engineOsc1.frequency, 58, 0.18); ramp(engineOsc2.frequency, 116, 0.18); ramp(engineGain.gain, 0.022, 0.18);
       return;
     }
     const seaHz = 275 * (1 - submergeFactor) + 130 * submergeFactor;
     const seaGain = 0.072 * (1 - submergeFactor) + 0.056 * submergeFactor;
-    oceanFilter.frequency.setTargetAtTime(seaHz, now, 0.14);
-    oceanGain.gain.setTargetAtTime(seaGain, now, 0.14);
+    ramp(oceanFilter.frequency, seaHz, 0.14); ramp(oceanGain.gain, seaGain, 0.14);
     const baseHz = 48 + rpm * 34;
-    engineOsc1.frequency.setTargetAtTime(baseHz, now, 0.12);
-    engineOsc2.frequency.setTargetAtTime(baseHz * 2.0, now, 0.12);
-    engineGain.gain.setTargetAtTime(0.014 + rpm * 0.038, now, 0.12);
+    ramp(engineOsc1.frequency, baseHz, 0.12); ramp(engineOsc2.frequency, baseHz * 2.0, 0.12); ramp(engineGain.gain, 0.014 + rpm * 0.038, 0.12);
   }
 
   function playTorpedoLaunch() { unlock(); weaponAudio.playLaunch(); }

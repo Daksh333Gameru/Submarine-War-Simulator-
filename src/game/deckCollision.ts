@@ -51,7 +51,7 @@ function hitAabb(
   }
 }
 
-/** Exact vertical cylinder intersection (orange smokestack at x=0, z=4.4, r=1.62) with radial normal. */
+/** Exact vertical cylinder intersection matched strictly to visible funnel/cap geometry. */
 function hitCylinderY(
   ox: number, oy: number, oz: number,
   dx: number, dy: number, dz: number,
@@ -87,9 +87,9 @@ function hitCylinderY(
 }
 
 /**
- * Zero-allocation analytical deck obstacle raycast (keeps PowerVR/OPPO A54 smooth
- * with zero triangle Raycaster overhead). Returns exact hit distance, local point,
- * and outward surface normal for flush bullet-hole decals and ricochet reflections.
+ * Tight analytical deck obstacle raycast matching 1:1 with visible 3D meshes in
+ * targetShip.js, warshipBridge.ts, and deckHijack.ts. Eliminates ALL phantom
+ * mid-air hit planes beside the smokestack, above the deckhouse/crates, and on deck edges.
  */
 export function raycastDeckObstacle(
   localOrig: THREE.Vector3,
@@ -103,34 +103,33 @@ export function raycastDeckObstacle(
   const dx = localDir.x, dy = localDir.y, dz = localDir.z;
   _best.t = maxDist; _best.nx = 0; _best.ny = 1; _best.nz = 0;
 
-  // 6 cover crates (1.18 x 1.08 x 0.88 seated on DECK_Y)
+  // 6 cover crates: exact BoxGeometry(1.18, 1.08, 0.88) seated flush at DECK_Y
   for (let i = 0; i < DECK_CRATE_SLOTS.length; i++) {
     const cx = DECK_CRATE_SLOTS[i][0], cz = DECK_CRATE_SLOTS[i][1];
     hitAabb(ox, oy, oz, dx, dy, dz, cx - 0.59, cx + 0.59, DECK_Y, DECK_Y + 1.08, cz - 0.44, cz + 0.44, _best);
   }
-  // Orange smokestack funnel cylinder
-  hitCylinderY(ox, oy, oz, dx, dy, dz, 0, 4.4, 1.62, DECK_Y, 12.2, _best);
-  // Aft deckhouse box
-  hitAabb(ox, oy, oz, dx, dy, dz, -1.38, 1.38, DECK_Y, DECK_Y + 2.75, 9.62, 12.78, _best);
-  // Bridge aft bulkhead walls (z = -1.6) leaving center doorway open when cleared
-  hitAabb(ox, oy, oz, dx, dy, dz, -2.9, -0.95, DECK_Y, DECK_Y + 2.8, -1.72, -1.48, _best);
-  hitAabb(ox, oy, oz, dx, dy, dz, 0.95, 2.9, DECK_Y, DECK_Y + 2.8, -1.72, -1.48, _best);
-  hitAabb(ox, oy, oz, dx, dy, dz, -0.95, 0.95, DECK_Y + 2.28, DECK_Y + 2.8, -1.72, -1.48, _best);
-  // Bridge side bulkheads so crossfire cannot pierce cabin walls
-  hitAabb(ox, oy, oz, dx, dy, dz, -3.02, -2.84, DECK_Y, DECK_Y + 2.8, -7.2, -1.6, _best);
-  hitAabb(ox, oy, oz, dx, dy, dz, 2.84, 3.02, DECK_Y, DECK_Y + 2.8, -7.2, -1.6, _best);
+  // Orange smokestack funnel (targetShip.js: CylinderGeometry(1.12, 1.44, 5.1) at y=5.6, z=4.4 -> top 8.15; cap 7.825..8.575, r=1.16)
+  // Split into 2 tight stacked cylinders matching the actual taper (no 1.62m/12.2m air wall!)
+  hitCylinderY(ox, oy, oz, dx, dy, dz, 0, 4.4, 1.38, DECK_Y, 5.8, _best);
+  hitCylinderY(ox, oy, oz, dx, dy, dz, 0, 4.4, 1.18, 5.8, 8.56, _best);
+  // Aft deckhouse (targetShip.js: BoxGeometry(2.6, 1.55, 3.0) at y=4.1, z=11.2 -> top y=4.875!)
+  hitAabb(ox, oy, oz, dx, dy, dz, -1.30, 1.30, DECK_Y, 4.875, 9.70, 12.70, _best);
+  // Bridge aft solid bulkhead walls (warshipBridge.ts: z=-1.6, doorway x:[-0.95, 0.95], height 2.8)
+  hitAabb(ox, oy, oz, dx, dy, dz, -2.9, -0.95, DECK_Y, DECK_Y + 2.8, -1.71, -1.49, _best);
+  hitAabb(ox, oy, oz, dx, dy, dz, 0.95, 2.9, DECK_Y, DECK_Y + 2.8, -1.71, -1.49, _best);
+  hitAabb(ox, oy, oz, dx, dy, dz, -0.95, 0.95, DECK_Y + 2.28, DECK_Y + 2.8, -1.71, -1.49, _best);
+  // Bridge lower steel side bulwarks only (upper portion is open transparent glass)
+  hitAabb(ox, oy, oz, dx, dy, dz, -3.0, -2.8, DECK_Y, DECK_Y + 0.94, -8.6, -1.6, _best);
+  hitAabb(ox, oy, oz, dx, dy, dz, 2.8, 3.0, DECK_Y, DECK_Y + 0.94, -8.6, -1.6, _best);
   if (!doorOpen) {
-    hitAabb(ox, oy, oz, dx, dy, dz, -0.95, 0.95, DECK_Y, DECK_Y + 2.26, -1.66, -1.54, _best);
+    hitAabb(ox, oy, oz, dx, dy, dz, -0.94, 0.94, DECK_Y, DECK_Y + 2.24, -1.65, -1.53, _best);
   }
-  // Low solid steel deck gunwales/railings (port & starboard flanks)
-  hitAabb(ox, oy, oz, dx, dy, dz, -3.32, -3.08, DECK_Y, DECK_Y + 0.95, -1.6, 20.5, _best);
-  hitAabb(ox, oy, oz, dx, dy, dz, 3.08, 3.32, DECK_Y, DECK_Y + 0.95, -1.6, 20.5, _best);
-  // Deck floor plane (clamped to ship deck footprint so off-side shots hit the ocean)
+  // Deck floor plane (clamped strictly to ship deck footprint)
   if (dy < -1e-4) {
     const tf = (DECK_Y - oy) / dy;
     if (tf >= 0.25 && tf < _best.t) {
       const fx = ox + dx * tf, fz = oz + dz * tf;
-      if (Math.abs(fx) <= 3.35 && fz >= -8.0 && fz <= 21.5) {
+      if (Math.abs(fx) <= 3.3 && fz >= -8.5 && fz <= 21.0) {
         _best.t = tf; _best.nx = 0; _best.ny = 1; _best.nz = 0;
       }
     }
@@ -149,14 +148,14 @@ export function pushOutDeckProps(px: number, pz: number): [number, number] {
   let x = px, z = pz;
   if (z <= -1.0) return [x, z];
   const fx = x, fz = z - 4.4, fd = Math.hypot(fx, fz);
-  if (fd < 1.96) { const k = 1.96 / Math.max(0.01, fd); x = fx * k; z = 4.4 + fz * k; }
-  if (Math.abs(x) < 1.72 && Math.abs(z - 11.2) < 1.92) {
-    if (Math.abs(x) / 1.72 > Math.abs(z - 11.2) / 1.92) x = Math.sign(x || 1) * 1.72;
-    else z = 11.2 + Math.sign(z - 11.2 || 1) * 1.92;
+  if (fd < 1.82) { const k = 1.82 / Math.max(0.01, fd); x = fx * k; z = 4.4 + fz * k; }
+  if (Math.abs(x) < 1.65 && Math.abs(z - 11.2) < 1.85) {
+    if (Math.abs(x) / 1.65 > Math.abs(z - 11.2) / 1.85) x = Math.sign(x || 1) * 1.65;
+    else z = 11.2 + Math.sign(z - 11.2 || 1) * 1.85;
   }
   for (let i = 0; i < DECK_CRATE_SLOTS.length; i++) {
     const cx = DECK_CRATE_SLOTS[i][0], cz = DECK_CRATE_SLOTS[i][1];
-    const hx = 0.92, hz = 0.78, dx = x - cx, dz = z - cz;
+    const hx = 0.88, hz = 0.72, dx = x - cx, dz = z - cz;
     if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
       if (hx - Math.abs(dx) < hz - Math.abs(dz)) x = cx + Math.sign(dx || 1) * hx;
       else z = cz + Math.sign(dz || 1) * hz;

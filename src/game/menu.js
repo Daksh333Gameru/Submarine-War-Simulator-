@@ -4,19 +4,18 @@ const ICON_ARROW = '<svg class="w-4 h-4 shrink-0 opacity-70" viewBox="0 0 24 24"
 const ICON_COIN = '<svg class="w-3.5 h-3.5 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v10M9.5 10.5c0-1.1 1.1-2 2.5-2s2.5.9 2.5 2-1.1 2-2.5 2-2.5.9-2.5 2 1.1 2 2.5 2 2.5-.9 2.5-2"></path></svg>';
 
 /**
- * Transparent Main Menu overlay with cinematic Play -> Difficulty (Easy / Normal / Hard),
- * unified centered Settings button trigger, and bottom-corner Mute button.
+ * Transparent Main Menu overlay matching original title layout with Play -> Difficulty
+ * (Easy / Normal / Hard), Multiplayer, Crew Shop coin badge, Settings, and bottom-corner Mute.
  */
 export function createMainMenu(parentEl, options) {
   const {
-    initialMuted, initialCoins = 0, initialInstallState, onPlay, onOpenMultiplayer, onOpenCrewShop,
-    onOpenSettings, onToggleMute, onInstallApp,
+    initialMuted, initialCoins = 0, onPlay, onOpenMultiplayer, onOpenCrewShop,
+    onOpenSettings, onToggleMute,
   } = options;
 
   let isOpen = true, activeView = 'home', viewTimer = 0;
   let currentMuted = Boolean(initialMuted);
   let currentCoins = Math.max(0, Math.floor(Number(initialCoins) || 0));
-  let installState = initialInstallState || { installed: false, canInstall: false, isIOS: false };
 
   const root = document.createElement('div');
   root.className = 'fixed inset-0 z-30 flex items-center justify-start hud-safe-inset transition-opacity duration-200';
@@ -25,7 +24,7 @@ export function createMainMenu(parentEl, options) {
 
   root.innerHTML = `
     <div class="w-full max-w-[360px] sm:max-w-[440px] pl-3 sm:pl-8">
-      <!-- Primary Transparent Main Menu View -->
+      <!-- Primary Transparent Main Menu View (exact original title layout) -->
       <div data-view-home class="space-y-5">
         <div class="space-y-1">
           <h1 class="font-display text-2xl sm:text-4xl font-bold leading-tight tracking-tight text-white text-balance">
@@ -46,9 +45,6 @@ export function createMainMenu(parentEl, options) {
           </button>
           <button type="button" data-btn-settings class="min-h-[46px] px-5 rounded-xl hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer text-center">
             Settings
-          </button>
-          <button type="button" data-btn-install class="hidden min-h-[42px] px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/35 text-emerald-200 font-medium text-xs transition-colors cursor-pointer text-center">
-            Install App (Auto Landscape)
           </button>
         </div>
       </div>
@@ -86,10 +82,10 @@ export function createMainMenu(parentEl, options) {
   const q = (sel) => root.querySelector(sel);
   const els = {
     homeView: q('[data-view-home]'), diffView: q('[data-view-difficulty]'),
-    playBtn: q('[data-btn-play]'), mpBtn: q('[data-btn-multiplayer]'), crewBtn: q('[data-btn-crew]'), menuCoinsEl: q('[data-menu-coins]'),
+    playBtn: q('[data-btn-play]'), mpBtn: q('[data-btn-multiplayer]'),
+    crewBtn: q('[data-btn-crew]'), menuCoinsEl: q('[data-menu-coins]'),
     settingsBtn: q('[data-btn-settings]'), diffBackBtn: q('[data-btn-diff-back]'),
     modeBtns: Array.from(root.querySelectorAll('[data-mode]')),
-    installBtn: q('[data-btn-install]'),
     muteCornerBtn: q('[data-btn-mute-corner]'), muteIcon: q('[data-mute-icon]'), muteText: q('[data-mute-text]'),
   };
 
@@ -99,9 +95,6 @@ export function createMainMenu(parentEl, options) {
     els.muteText.textContent = currentMuted ? 'Muted' : 'Sound On';
     els.muteCornerBtn.classList.toggle('text-amber-300', currentMuted);
     els.muteCornerBtn.classList.toggle('text-slate-100', !currentMuted);
-    const showInstall = !installState.installed && (installState.canInstall || installState.isIOS);
-    els.installBtn.classList.toggle('hidden', !showInstall);
-    els.installBtn.textContent = installState.isIOS ? 'Add to Home Screen' : 'Install App (Auto Landscape)';
   }
 
   const views = { home: els.homeView, difficulty: els.diffView };
@@ -162,7 +155,6 @@ export function createMainMenu(parentEl, options) {
     [els.diffBackBtn, () => setView('home')],
     ...els.modeBtns.map((b) => [b, handleModePick]),
     [els.muteCornerBtn, handleMute],
-    [els.installBtn, () => { if (onInstallApp) onInstallApp(); }],
   ];
   listeners.forEach(([el, fn]) => el.addEventListener('click', fn));
 
@@ -174,7 +166,6 @@ export function createMainMenu(parentEl, options) {
     isOpen: () => isOpen,
     syncCoins: (v) => { currentCoins = Math.max(0, Math.floor(Number(v) || 0)); syncUI(); },
     syncMuted: (v) => { currentMuted = Boolean(v); syncUI(); },
-    syncInstall: (v) => { installState = v; syncUI(); },
     dispose: () => {
       clearTimeout(viewTimer);
       listeners.forEach(([el, fn]) => el.removeEventListener('click', fn));

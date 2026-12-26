@@ -33,11 +33,14 @@ export interface AbandonShipDeps {
   onSubDestroyed: (isSurrender?: boolean) => void;
   onSurrendered: () => void;
   onFailed: () => void;
+  onCutsceneStart?: () => void;
+  onCutsceneSkipReq?: (fallback: () => void) => void;
+  onPhaseChange?: (phase: AbandonState) => void;
 }
 
 /**
- * Coordinates the complete Abandon Ship, SDV Escape, Open-Deck Hijack,
- * and Surrender Cutscene lifecycle with deterministic cleanup & console test hook.
+ * Coordinates the complete Abandon Ship, Deploy Launch Cutscene, SDV Escape,
+ * Open-Deck Hijack, and Surrender Cutscene lifecycle with deterministic cleanup.
  */
 export function createAbandonShip(deps: AbandonShipDeps) {
   let state: AbandonState = 'IDLE', triggeredThisMatch = false, alertTimer = 8.0, klaxonCd = 0, targetShip: any = null, transitionFade = 0;
@@ -47,7 +50,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   const sdv = createSdvEscape(deps.scene, deps.camera, deps.domElement, deps.warmup, deps.onSound, (t) => hud.showCallout(t), deps.lightPool);
   const board = createBoardingShipCutscene(deps.scene, deps.camera, deps.onSound, deps.onSplash, (t) => hud.showCallout(t));
   const deck = createDeckHijack(deps.scene, deps.camera, deps.domElement, bridge, crewAI, deps.onSound, (t) => hud.showCallout(t), deps.lightPool);
-  const deploy = createDeployCutscene({ onComplete: () => startSdv() });
+  const deploy = createDeployCutscene(deps.scene, deps.submarine, { onComplete: () => startSdv() }, deps.lightPool);
   const surrender = createSurrenderCutscene(deps.scene, deps.camera, deps.submarine, deps.warmup, {
     lightPool: deps.lightPool, onSound: deps.onSound, onSplash: deps.onSplash,
     onComplete: () => { state = 'SURRENDERED'; hud.reset(); deps.onSurrendered(); },
@@ -67,9 +70,10 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   function startDeploy() {
     if (!targetShip) targetShip = findNearestAliveShip();
     if (!targetShip) { fail(); return; }
-    deps.onSubDestroyed(false); deps.onStopEnemyFire(); deps.onSound('stopAlarm');
+    deps.onSubDestroyed(true); deps.onStopEnemyFire(); deps.onSound('stopAlarm');
     state = 'DEPLOY_CUTSCENE'; transitionFade = 0.65;
-    deploy.start(); hud.setMode('BOARDING_SHIP');
+    deploy.start(); hud.setMode('BOARDING_SHIP'); hud.setSkipLabel('Skip Scene');
+    deps.onCutsceneStart?.(); deps.onPhaseChange?.(state);
   }
 
   function startSdv() {
@@ -78,7 +82,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     deps.onSubDestroyed(false); deps.onStopEnemyFire(); deps.onSound('stopAlarm');
     state = 'SDV_ESCAPE'; transitionFade = 1.0;
     sdv.start(deps.submarine.state, targetShip, deps.getDifficulty(), deps.getQuality());
-    hud.setMode('SDV_ESCAPE');
+    hud.setMode('SDV_ESCAPE'); deps.onPhaseChange?.(state);
   }
 
   function startBoarding() {
@@ -87,8 +91,8 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     if (!targetShip) { fail(); return; }
     sdv.cleanup();
     state = 'BOARDING_SHIP'; transitionFade = 0.65;
-    board.start(targetShip);
-    hud.setMode('BOARDING_SHIP');
+    board.start(targetShip); hud.setMode('BOARDING_SHIP'); hud.setSkipLabel('Skip Scene');
+    deps.onCutsceneStart?.(); deps.onPhaseChange?.(state);
   }
 
   function startDeck() {
@@ -98,37 +102,39 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     sdv.cleanup(); board.cleanup(); deps.onStopEnemyFire();
     state = 'DECK_HIJACK'; transitionFade = 0.85;
     deck.start(targetShip, deps.getDifficulty(), deps.getQuality());
-    hud.setMode('DECK_HIJACK');
-    hud.updateDeck(deck.getInitialHud());
-    deps.onSound('spray');
+    hud.setMode('DECK_HIJACK'); hud.updateDeck(deck.getInitialHud());
+    deps.onSound('spray'); deps.onPhaseChange?.(state);
   }
 
   function startSurrender() {
     if (!targetShip) targetShip = findNearestAliveShip();
     deps.onSubDestroyed(true); deps.onStopEnemyFire(); deps.onSound('stopAlarm');
-    sdv.cleanup(); board.cleanup(); deck.cleanup(); crewAI.cleanup(); bridge.unmount();
-    state = 'SURRENDER';
-    hud.setMode('SURRENDER');
+    deploy.reset(); sdv.cleanup(); board.cleanup(); deck.cleanup(); crewAI.cleanup(); bridge.unmount();
+    state = 'SURRENDER'; hud.setMode('SURRENDER'); hud.setSkipLabel('Skip Scene');
     surrender.start(targetShip, deps.getQuality());
+    deps.onCutsceneStart?.(); deps.onPhaseChange?.(state);
   }
 
-  function fail() {
-    cleanup(false);
-    state = 'FAILED';
-    deps.onFailed();
-  }
+  function fail() { cleanup(false); state = 'FAILED'; deps.onFailed(); }
+
+  const skipCurrentCutscene = () => {
+    if (state === 'DEPLOY_CUTSCENE') deploy.skip();
+    else if (state === 'BOARDING_SHIP') startDeck();
+    else if (state === 'SURRENDER') surrender.finish();
+  };
 
   const hud = createHijackHud(deps.container, {
     onGrabGear: startDeploy,
     onSurrender: startSurrender,
     onBoardShip: startBoarding,
-    onSkipBoard: () => { if (state === 'DEPLOY_CUTSCENE') deploy.skip(); else startDeck(); },
-    onSkipSurrender: () => surrender.finish(),
+    onSkipBoard: () => { if (deps.onCutsceneSkipReq) deps.onCutsceneSkipReq(skipCurrentCutscene); else skipCurrentCutscene(); },
+    onSkipSurrender: () => { if (deps.onCutsceneSkipReq) deps.onCutsceneSkipReq(skipCurrentCutscene); else skipCurrentCutscene(); },
     onSdvSteer: (x, y) => sdv.setTouchSteer(x, y),
     onSdvBoost: (on) => sdv.setTouchBoost(on),
     onDeckMove: (x, y) => deck.setTouchMove(x, y),
     onDeckFire: (on) => deck.setTouchFire(on),
     onDeckReload: () => deck.triggerReload(),
+    onDeckCrouch: () => deck.toggleCrouch(),
     onDeckCaptureHold: (on) => { if (on) deck.requestSit(); },
   });
 
@@ -206,6 +212,8 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     update,
     cleanup,
     releaseBridge,
+    skipCurrentCutscene,
+    setSkipLabel: (label: string) => hud.setSkipLabel(label),
     getBridge: () => bridge,
     getCrewAI: () => crewAI,
     getState: () => state,

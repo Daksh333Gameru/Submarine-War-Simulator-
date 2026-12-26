@@ -150,7 +150,7 @@ export function createDeckCrewAI(
     for (let i = 0; i < actors.length; i++) poseConsole(actors[i].member, elapsed, i);
   }
 
-  function update(dt: number, elapsed: number, guards: GuardActor[], fxPool: { spawnTracer: (a: THREE.Vector3, b: THREE.Vector3) => void } | null) {
+  function update(dt: number, elapsed: number, guards: GuardActor[], fxPool: { spawnTracer: (a: THREE.Vector3, b: THREE.Vector3) => void } | null, playerX = 0, playerZ = 18.2) {
     if (!actors.length) return;
     if (bridgeMode) { updateBridge(elapsed); return; }
     const aliveGuards = guards.filter((g) => g.alive);
@@ -170,7 +170,14 @@ export function createDeckCrewAI(
       const peeking = aliveGuards.length > 0 && a.duckTimer <= 0 && Math.sin(a.phase) > -0.25;
       poseCrew(a.member, !peeking && aliveGuards.length > 0, elapsed);
       const sideClamp = a.baseX < 0 ? -Math.abs(Math.sin(a.phase * 0.7) * 0.25) : Math.abs(Math.sin(a.phase * 0.7) * 0.25);
-      a.member.root.position.set(a.baseX + sideClamp, DECK_Y, a.baseZ);
+      let ax = a.baseX + sideClamp, az = a.baseZ;
+      const sepDx = ax - playerX, sepDz = az - playerZ, sepD = Math.hypot(sepDx, sepDz);
+      if (sepD < 2.2) {
+        const push = 2.2 / Math.max(0.05, sepD);
+        ax = THREE.MathUtils.clamp(playerX + (sepD > 0.05 ? sepDx * push : (a.baseX < 0 ? -2.2 : 2.2)), -2.85, 2.85);
+        az = THREE.MathUtils.clamp(playerZ + (sepD > 0.05 ? sepDz * push : -1.0), 0.5, 19.2);
+      }
+      a.member.root.position.set(ax, DECK_Y, az);
 
       if (aliveGuards.length > 0) {
         const tgt = aliveGuards[(Math.abs(Math.round(a.phase)) + (a.role === 'Sonar' ? 1 : 0)) % aliveGuards.length];

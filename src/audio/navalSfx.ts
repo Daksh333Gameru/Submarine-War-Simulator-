@@ -209,9 +209,9 @@ export function createNavalSfx(
       }
     },
     playSdvPulse(boost = false) {
-      trigger('sdv', boost ? 0.34 : 0.19, boost ? 1.08 : 0.94, boost ? 1.16 : 1.02);
-      if (Math.random() < (boost ? 0.85 : 0.38)) trigger('bubble', boost ? 0.24 : 0.13, 0.88, 1.18);
+      trigger('sdv', boost ? 0.22 : 0.13, boost ? 1.04 : 0.94, boost ? 1.12 : 1.0);
     },
+    playSoftBubble: (boost = false) => trigger('bubble', boost ? 0.14 : 0.09, 0.85, 1.12),
     playLadderClang: () => trigger(rungAlt++ % 2 === 0 ? 'rung0' : 'rung1', 0.56),
     playBootStep: () => trigger('boot', 0.46, 0.95, 1.05),
     playSpray: () => trigger('spray', 0.42, 0.95, 1.06),

@@ -7,6 +7,7 @@ import { bindHoldButton, bindJoystickPad } from './touchInputHelper.ts';
 export interface CapturedHudCallbacks {
   onFire: () => void;
   onZoom: () => void;
+  onNextTarget?: () => void;
   onThrottle: (mode: ThrottleMode) => void;
   onRudder: (dir: number) => void;
   onEvade: () => void;
@@ -67,8 +68,9 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
     </div>
     <!-- Bottom right: Zoom + Launch Missile (seated only) -->
     <div data-cs-weapons class="pointer-events-auto fixed right-[max(0.85rem,env(safe-area-inset-right))] bottom-[max(0.9rem,env(safe-area-inset-bottom))] flex items-end gap-2">
-      <button type="button" data-cs-zoom class="w-14 h-12 tac-btn border-cyan-300/50 text-[10px] font-display font-bold text-cyan-100 cursor-pointer">OPTIC</button>
-      <button type="button" data-cs-fire class="w-[88px] h-[88px] rounded-full bg-amber-400/90 hover:bg-amber-300 border-2 border-amber-200/80 text-slate-950 font-display text-[10px] leading-tight font-bold uppercase tracking-wider shadow-xl cursor-pointer touch-control">LAUNCH<br/>MISSILE</button>
+      <button type="button" data-cs-next class="px-2.5 h-12 tac-btn border-amber-300/50 text-[11px] font-display font-bold text-amber-100 cursor-pointer">NEXT</button>
+      <button type="button" data-cs-zoom class="w-14 h-12 tac-btn border-cyan-300/50 text-[11px] font-display font-bold text-cyan-100 cursor-pointer">OPTIC</button>
+      <button type="button" data-cs-fire class="w-[88px] h-[88px] rounded-full bg-amber-400/90 hover:bg-amber-300 border-2 border-amber-200/80 text-slate-950 font-display text-[11px] leading-tight font-bold uppercase tracking-wider shadow-xl cursor-pointer touch-control">LAUNCH<br/>MISSILE</button>
     </div>
   `;
   parentEl.appendChild(root);
@@ -81,7 +83,7 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
   const leadEl = q('[data-cs-lead]'), hpEl = q('[data-cs-hp]'), leftEl = q('[data-cs-left]'), rldEl = q('[data-cs-rld]');
   const calloutEl = q('[data-cs-callout]'), helmEl = q('[data-cs-helm]'), weaponsEl = q('[data-cs-weapons]');
   const walkPad = q('[data-cs-walkpad]'), walkKnob = q('[data-cs-walkknob]');
-  const evadeBtn = q('[data-cs-evade]'), zoomBtn = q('[data-cs-zoom]');
+  const evadeBtn = q('[data-cs-evade]'), zoomBtn = q('[data-cs-zoom]'), nextBtn = q('[data-cs-next]');
   const thrBtns = Array.from(root.querySelectorAll('[data-cs-thr]')) as HTMLButtonElement[];
 
   let leftHeld = false, rightHeld = false, lastSeated: boolean | null = null;
@@ -92,6 +94,7 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
 
   rt.listen(q('[data-cs-fire]'), 'click', (e) => { e.stopPropagation(); cb.onFire(); });
   rt.listen(zoomBtn, 'click', (e) => { e.stopPropagation(); cb.onZoom(); });
+  rt.listen(nextBtn, 'click', (e) => { e.stopPropagation(); cb.onNextTarget?.(); });
   rt.listen(evadeBtn, 'click', (e) => { e.stopPropagation(); cb.onEvade(); });
   rt.listen(standBtn, 'click', (e) => { e.stopPropagation(); cb.onToggleStand(false); });
   rt.listen(sitBtn, 'click', (e) => { e.stopPropagation(); cb.onToggleStand(true); });
@@ -129,14 +132,18 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
       evadeBtn.style.borderColor = h.evadeActive ? '#22d3ee' : '';
       evadeBtn.style.backgroundColor = h.evadeActive ? 'rgba(6,182,212,0.28)' : '';
       zoomBtn.textContent = h.zoomed ? '1×' : 'OPTIC';
-      reticle.style.transform = h.zoomed ? 'scale(1.25)' : '';
+      reticle.style.transform = h.zoomed ? 'scale(1.22)' : '';
       for (const b of thrBtns) {
         const active = b.getAttribute('data-cs-thr') === h.throttle;
         b.style.backgroundColor = active ? 'rgba(34,211,238,0.32)' : '';
         b.style.borderColor = active ? '#67e8f9' : '';
       }
-      distEl.classList.toggle('hidden', !h.seated || h.lockedDist === null);
-      if (h.lockedDist !== null) distEl.textContent = `${h.lockedDist}m`;
+      const showDist = h.seated && (h.lockedDist !== null || h.zoomed);
+      distEl.classList.toggle('hidden', !showDist);
+      if (showDist) {
+        const brg = typeof h.bearingDeg === 'number' ? `${String(h.bearingDeg).padStart(3, '0')}°` : '';
+        distEl.textContent = h.lockedDist !== null ? `LOCKED · ${h.lockedDist}m${brg ? ` · ${brg}` : ''}` : brg;
+      }
       leadEl.classList.toggle('hidden', !h.seated || !h.leadPip);
       if (h.leadPip) { leadEl.style.left = `${h.leadPip.xPct.toFixed(1)}%`; leadEl.style.top = `${h.leadPip.yPct.toFixed(1)}%`; }
       calloutEl.classList.toggle('hidden', !h.callout);

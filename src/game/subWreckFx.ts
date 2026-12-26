@@ -74,19 +74,17 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
   const bayLightBarR = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.08, 5.2)), glowMat); bayLightBarR.position.set(1.2, 1.28, 0.2);
   const doorL = new THREE.Mesh(track(new THREE.BoxGeometry(1.42, 0.18, 6.55)), steelMat); doorL.position.set(-0.71, 1.62, 0.06);
   const doorR = new THREE.Mesh(track(new THREE.BoxGeometry(1.42, 0.18, 6.55)), steelMat); doorR.position.set(0.71, 1.62, 0.06);
-  const doorStripeGeo = track(new THREE.BoxGeometry(0.12, 0.20, 6.2));
-  const dsL = new THREE.Mesh(doorStripeGeo, orangeMat); dsL.position.set(0.56, 0, 0); doorL.add(dsL);
-  const dsR = new THREE.Mesh(doorStripeGeo, orangeMat); dsR.position.set(-0.56, 0, 0); doorR.add(dsR);
   bayRoot.add(bayFloor, wallL, wallR, backWall, railL, railR, bayLightBarL, bayLightBarR, doorL, doorR);
   bayRoot.visible = false;
   subRoot.add(bayRoot);
 
-  // 2. 4-Seat Escape Boat / Rescue Craft (one continuous parent group)
+  // 2. Realistic 4-Seat Naval Rescue Craft (matte slate hull + rounded bow, zero cartoon orange arrow)
   const boatRoot = new THREE.Group(); boatRoot.name = 'surrender_escape_boat';
-  const bHull = new THREE.Mesh(track(new THREE.BoxGeometry(2.05, 0.56, 4.75)), orangeMat); bHull.position.y = 0.28;
-  const bBow = new THREE.Mesh(track(new THREE.ConeGeometry(1.06, 1.25, 4)), orangeMat);
-  bBow.rotation.set(-Math.PI / 2, Math.PI / 4, 0); bBow.scale.set(1.0, 1.0, 0.42); bBow.position.set(0, 0.30, -2.95);
+  const bHull = new THREE.Mesh(track(new THREE.BoxGeometry(2.05, 0.56, 4.75)), hullMat); bHull.position.y = 0.28;
+  const bBow = new THREE.Mesh(track(new THREE.SphereGeometry(1.02, 14, 10)), hullMat);
+  bBow.scale.set(1.0, 0.34, 1.15); bBow.position.set(0, 0.28, -2.35);
   const bDeck = new THREE.Mesh(track(new THREE.BoxGeometry(1.76, 0.14, 4.45)), darkMat); bDeck.position.y = 0.55;
+  const bStrake = new THREE.Mesh(track(new THREE.BoxGeometry(2.12, 0.09, 4.65)), poleMat); bStrake.position.y = 0.44;
   const bRailL = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 0.36, 4.45)), steelMat); bRailL.position.set(-0.96, 0.72, 0);
   const bRailR = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 0.36, 4.45)), steelMat); bRailR.position.set(0.96, 0.72, 0);
   const bSternRail = new THREE.Mesh(track(new THREE.BoxGeometry(2.04, 0.38, 0.14)), steelMat); bSternRail.position.set(0, 0.72, 2.28);
@@ -94,7 +92,7 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
   const propGeo = track(new THREE.CylinderGeometry(0.20, 0.20, 0.16, 6)); propGeo.rotateX(Math.PI / 2);
   const propL = new THREE.Mesh(propGeo, steelMat); propL.position.set(-0.52, 0.22, 2.48);
   const propR = new THREE.Mesh(propGeo, steelMat); propR.position.set(0.52, 0.22, 2.48);
-  boatRoot.add(bHull, bBow, bDeck, bRailL, bRailR, bSternRail, bFwdRail, propL, propR);
+  boatRoot.add(bHull, bBow, bDeck, bStrake, bRailL, bRailR, bSternRail, bFwdRail, propL, propR);
   boatRoot.visible = false;
   scene.add(boatRoot);
 
@@ -153,8 +151,8 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
   const fireMesh = new THREE.InstancedMesh(track(new THREE.SphereGeometry(1.05, 6, 5)), fireMat, FIRE_COUNT);
   fireMesh.frustumCulled = false; fireMesh.visible = false; scene.add(fireMesh);
 
-  const smokeMat = track(new THREE.MeshBasicMaterial({ color: 0x1e2226, transparent: true, opacity: 0.62, depthWrite: false }));
-  const smokeMesh = new THREE.InstancedMesh(track(new THREE.SphereGeometry(1.65, 6, 5)), smokeMat, SMOKE_COUNT);
+  const smokeMat = track(new THREE.MeshBasicMaterial({ color: 0x1e2226, transparent: true, opacity: 0.36, depthWrite: false }));
+  const smokeMesh = new THREE.InstancedMesh(track(new THREE.SphereGeometry(1.05, 6, 5)), smokeMat, SMOKE_COUNT);
   smokeMesh.frustumCulled = false; smokeMesh.visible = false; scene.add(smokeMesh);
 
   let isSplit = false;
@@ -200,8 +198,8 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
     for (let i = 0; i < SMOKE_COUNT; i++) {
       const p = (elapsed * 0.55 + i / SMOKE_COUNT) % 1;
       const spreadZ = (i % 3 - 1) * 8.4 + Math.cos(i * 2.9) * 3.0;
-      _v.set(originPos.x + Math.sin(i * 2.3) * 3.2 + p * 4.5, Math.max(0.2, originPos.y + 3.2 - u * 2.0 + p * 16.5), originPos.z + spreadZ);
-      _s.setScalar((0.75 + p * 2.6) * (0.9 + Math.min(0.4, u)) * 0.55);
+      _v.set(originPos.x + Math.sin(i * 2.3) * 3.2 + p * 4.5, Math.max(0.2, originPos.y + 3.2 - u * 2.0 + p * 15.0), originPos.z + spreadZ);
+      _s.setScalar((0.52 + p * 1.65) * (0.85 + Math.min(0.35, u)));
       _m4.compose(_v, _q, _s); smokeMesh.setMatrixAt(i, _m4);
     }
     smokeMesh.instanceMatrix.needsUpdate = true;

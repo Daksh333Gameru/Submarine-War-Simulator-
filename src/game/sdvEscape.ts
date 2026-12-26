@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createHandlebarRig, type HandlebarRig } from './sdvMesh.ts';
 import { createSdvCrewAi } from './sdvCrewAi.ts';
+import { getMultiplayerState } from '../net/squadNet.ts';
 import type { LightPool } from './lightPool.ts';
 
 const O2_BY_DIFF: Record<string, number> = { easy: 34, normal: 28, hard: 23 };
@@ -86,6 +87,9 @@ export function createSdvEscape(
     buildTemporary(quality);
     for (let i = 0; i < DEBRIS_COUNT; i++) spawnDebrisAhead(i);
     for (const b of bubbleData) { b.life = 0; b.y = -999; }
+    const mp = getMultiplayerState();
+    _shipPos.set(ship.x, -4.0, ship.z); crewAi.launch(pos, yaw, _shipPos, mp.active ? Math.max(0, 3 - Math.max(0, mp.players.length - 1)) : 3);
+    pulseTimer = 1.2 + Math.random() * 1.1;
     window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);
     domEl.addEventListener('pointerdown', onPtrDown, { passive: false }); window.addEventListener('pointermove', onPtrMove, { passive: false });
     window.addEventListener('pointerup', onPtrUp); window.addEventListener('pointercancel', onPtrUp);
@@ -93,8 +97,8 @@ export function createSdvEscape(
     if (onSound) onSound('hatch');
   }
 
-  function update(dt: number): { outcome: 'ongoing' | 'board' | 'fail'; hud: SdvHudState } {
-    elapsed += dt;
+  function update(rawDt: number): { outcome: 'ongoing' | 'board' | 'fail'; hud: SdvHudState } {
+    const dt = Math.min(0.05, Math.max(0.001, rawDt)); elapsed += dt;
     const moveX = THREE.MathUtils.clamp(steerX || ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)), -1, 1);
     const moveY = THREE.MathUtils.clamp(steerY || ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)), -1, 1);
     const boosting = boostTouch || Boolean(keys.ShiftLeft || keys.ShiftRight);
@@ -110,7 +114,7 @@ export function createSdvEscape(
     if (shafts) { shafts.position.set(pos.x, 0, pos.z); shafts.rotation.y = yaw; }
 
     o2 = Math.max(0, o2 - dt * (boosting ? 1.48 : 1.0));
-    pulseTimer -= dt; if (pulseTimer <= 0) { pulseTimer = boosting ? 0.24 : 0.42; if (onSound) onSound('sdvPulse', boosting); }
+    pulseTimer -= dt; if (pulseTimer <= 0) { pulseTimer = (boosting ? 0.95 : 1.35) + Math.random() * 1.15; onSound?.('softBubble', boosting); }
     shake = Math.max(0, shake - dt * 2.1);
     const sAmp = shake * shake * 0.42;
     camera.position.set(pos.x + (Math.random() - 0.5) * sAmp, pos.y + (Math.random() - 0.5) * sAmp, pos.z);

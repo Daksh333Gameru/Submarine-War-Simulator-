@@ -26,6 +26,7 @@ export function createWarshipBridge() {
   let radarCtx: CanvasRenderingContext2D | null = null, radarTex: THREE.CanvasTexture | null = null;
   let doorOpenTarget = false, doorOpen = 0, radarAngle = 0, radarAccum = 0;
   const hiddenMeshes: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
+  const opticHidden: THREE.Object3D[] = [];
 
   function drawRadar(angle: number) {
     if (!radarCtx || !radarTex) return;
@@ -104,10 +105,11 @@ export function createWarshipBridge() {
     addBox(BRIDGE_HALF_W * 2, 0.94, 0.2, 0, BRIDGE_DECK_Y + 0.47, BRIDGE_Z_FWD, steelMat);
     addBox(0.2, 0.94, roomD, -BRIDGE_HALF_W, BRIDGE_DECK_Y + 0.47, midZ, steelMat);
     addBox(0.2, 0.94, roomD, BRIDGE_HALF_W, BRIDGE_DECK_Y + 0.47, midZ, steelMat);
-    addBox(BRIDGE_HALF_W * 2 - 0.1, 1.86, 0.05, 0, BRIDGE_DECK_Y + 1.87, BRIDGE_Z_FWD, glassMat);
+    const frontGlass = addBox(BRIDGE_HALF_W * 2 - 0.1, 1.86, 0.05, 0, BRIDGE_DECK_Y + 1.87, BRIDGE_Z_FWD, glassMat);
     addBox(0.05, 1.86, roomD - 0.1, -BRIDGE_HALF_W, BRIDGE_DECK_Y + 1.87, midZ, glassMat);
     addBox(0.05, 1.86, roomD - 0.1, BRIDGE_HALF_W, BRIDGE_DECK_Y + 1.87, midZ, glassMat);
-    for (const mx of [-2.85, -1.45, 1.45, 2.85]) addBox(0.11, 1.88, 0.12, mx, BRIDGE_DECK_Y + 1.87, BRIDGE_Z_FWD, darkMat);
+    opticHidden.length = 0; opticHidden.push(frontGlass);
+    for (const mx of [-2.85, -1.45, 1.45, 2.85]) opticHidden.push(addBox(0.11, 1.88, 0.12, mx, BRIDGE_DECK_Y + 1.87, BRIDGE_Z_FWD, darkMat));
     for (const mz of [-6.3, -4.0]) {
       addBox(0.12, 1.88, 0.11, -BRIDGE_HALF_W, BRIDGE_DECK_Y + 1.87, mz, darkMat);
       addBox(0.12, 1.88, 0.11, BRIDGE_HALF_W, BRIDGE_DECK_Y + 1.87, mz, darkMat);
@@ -121,18 +123,18 @@ export function createWarshipBridge() {
     drawRadar(0);
     const radarMat = rt.track(new THREE.MeshBasicMaterial({ map: radarTex }));
 
-    // Helm console (port-forward), low central indicator pedestal, Sonar (starboard-forward), Weapons (port-mid)
-    addBox(1.45, 0.88, 0.65, -1.48, BRIDGE_DECK_Y + 0.44, -7.75, darkMat);
-    addBox(1.3, 0.04, 0.35, -1.48, BRIDGE_DECK_Y + 0.90, -7.70, stripMat);
-    const wheel = new THREE.Mesh(rt.track(new THREE.TorusGeometry(0.22, 0.028, 6, 16)), trimMat);
-    wheel.position.set(-1.48, BRIDGE_DECK_Y + 1.06, -7.42); wheel.rotation.x = -0.35; root.add(wheel);
-    addBox(0.95, 0.72, 0.42, 0, BRIDGE_DECK_Y + 0.36, -7.75, darkMat);
-    addBox(0.75, 0.04, 0.24, 0, BRIDGE_DECK_Y + 0.74, -7.72, stripMat);
-    addBox(1.45, 0.88, 0.65, 1.48, BRIDGE_DECK_Y + 0.44, -7.75, darkMat);
-    const rScreen = new THREE.Mesh(rt.track(new THREE.PlaneGeometry(0.68, 0.56)), radarMat);
-    rScreen.position.set(1.48, BRIDGE_DECK_Y + 1.16, -7.68); rScreen.rotation.x = -0.25; root.add(rScreen);
-    addBox(0.62, 0.92, 1.5, -2.42, BRIDGE_DECK_Y + 0.46, -4.25, darkMat);
-    addBox(0.05, 0.32, 1.1, -2.14, BRIDGE_DECK_Y + 1.12, -4.25, amberStripMat);
+    // Helm console (port-outer), low central pedestal, Sonar (starboard-outer), Weapons (port-mid) — clear center sightline!
+    addBox(1.15, 0.78, 0.60, -2.08, BRIDGE_DECK_Y + 0.39, -7.75, darkMat);
+    addBox(1.0, 0.04, 0.32, -2.08, BRIDGE_DECK_Y + 0.80, -7.70, stripMat);
+    const wheel = new THREE.Mesh(rt.track(new THREE.TorusGeometry(0.20, 0.026, 6, 16)), trimMat);
+    wheel.position.set(-2.08, BRIDGE_DECK_Y + 0.96, -7.42); wheel.rotation.x = -0.35; root.add(wheel);
+    addBox(0.90, 0.64, 0.40, 0, BRIDGE_DECK_Y + 0.32, -7.75, darkMat);
+    addBox(0.70, 0.04, 0.22, 0, BRIDGE_DECK_Y + 0.66, -7.72, stripMat);
+    addBox(1.15, 0.78, 0.60, 2.08, BRIDGE_DECK_Y + 0.39, -7.75, darkMat);
+    const rScreen = new THREE.Mesh(rt.track(new THREE.PlaneGeometry(0.62, 0.50)), radarMat);
+    rScreen.position.set(2.08, BRIDGE_DECK_Y + 1.04, -7.68); rScreen.rotation.x = -0.28; root.add(rScreen);
+    addBox(0.62, 0.86, 1.5, -2.46, BRIDGE_DECK_Y + 0.43, -4.25, darkMat);
+    addBox(0.05, 0.30, 1.1, -2.18, BRIDGE_DECK_Y + 1.06, -4.25, amberStripMat);
 
     // Captain's Command Chair centered at (0, DECK_Y, -5.55) facing forward (-Z)
     const ch = new THREE.Group(); ch.position.set(CHAIR_POS.x, BRIDGE_DECK_Y, CHAIR_POS.z);
@@ -193,7 +195,7 @@ export function createWarshipBridge() {
   }
 
   function unmount() {
-    for (const h of hiddenMeshes) h.obj.visible = h.vis; hiddenMeshes.length = 0;
+    for (const h of hiddenMeshes) h.obj.visible = h.vis; hiddenMeshes.length = 0; opticHidden.length = 0;
     if (root && root.parent) root.parent.remove(root);
     root = null; doorLeaf = null; guideGroup = null; chairAccentMat = null; doorBeaconMat = null;
     ship = null; doorOpenTarget = false; doorOpen = 0;
@@ -203,11 +205,12 @@ export function createWarshipBridge() {
   return {
     mount, unmount, update, clampPlayer,
     setDoorOpen: (open: boolean) => { doorOpenTarget = open; },
+    setOpticView: (on: boolean) => { for (const o of opticHidden) o.visible = !on; },
     isDoorOpen: () => doorOpenTarget,
     isMounted: () => Boolean(root && ship),
     isInsideBridge: (_px: number, pz: number) => pz < BRIDGE_Z_AFT - 0.1,
     isNearChair: (px: number, pz: number) => pz < BRIDGE_Z_AFT - 0.25 && Math.hypot(px - CHAIR_POS.x, pz - CHAIR_POS.z) <= 2.65,
-    getChairCamLocal: (out: THREE.Vector3) => out.set(CHAIR_POS.x, BRIDGE_DECK_Y + 1.54, CHAIR_POS.z - 0.08),
+    getChairCamLocal: (out: THREE.Vector3) => out.set(CHAIR_POS.x, BRIDGE_DECK_Y + 1.66, CHAIR_POS.z - 0.08),
     getConsoleSlots: () => CONSOLE_SLOTS,
     getGroup: () => root,
     dispose() { unmount(); if (radarTex) { radarTex.dispose(); radarTex = null; radarCtx = null; } },

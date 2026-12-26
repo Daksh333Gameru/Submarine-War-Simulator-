@@ -26,31 +26,31 @@ export function createMultiplayerLobby(parentEl: HTMLElement, options: Multiplay
   let copyTimer = 0;
 
   const root = document.createElement('div');
-  root.className = 'hidden fixed inset-0 z-40 items-center justify-center p-3 bg-[#020c14]/70 backdrop-blur-sm hud-safe-inset';
+  root.className = 'hidden fixed inset-0 z-40 items-center justify-center p-3 bg-[#020c14]/75 backdrop-blur-sm hud-safe-inset';
   root.innerHTML = `
     <div class="hud-panel rounded-2xl w-full max-w-[440px] p-4 space-y-3 border border-cyan-400/25 shadow-2xl">
-      <div class="flex items-center justify-between border-b border-slate-700/60 pb-2">
-        <div class="flex items-center gap-2">
-          <h2 class="font-display text-base font-bold text-white tracking-wide">Squad Lobby</h2>
-          <span data-status class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800/90 text-cyan-200 border border-slate-700/70">Idle</span>
+      <div class="flex items-center justify-between border-b border-slate-700/60 pb-2 gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <h2 class="font-display text-base font-bold text-white tracking-wide whitespace-nowrap">Squad Lobby</h2>
+          <span data-status class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-slate-800/90 text-cyan-200 border border-slate-700/70 truncate">Idle</span>
         </div>
-        <button type="button" data-close class="min-h-[34px] px-3 rounded-lg bg-slate-800/85 hover:bg-slate-700 text-xs font-medium text-slate-200 cursor-pointer">Close</button>
+        <button type="button" data-close class="min-h-[34px] px-3 rounded-lg bg-slate-800/85 hover:bg-slate-700 text-xs font-medium text-slate-200 cursor-pointer shrink-0">Close</button>
       </div>
       <div data-view-entry class="space-y-3">
         <label class="block space-y-1">
           <span class="text-[11px] uppercase tracking-wider text-slate-300 font-semibold">Callsign</span>
-          <input data-name type="text" maxlength="14" placeholder="Sailor" class="w-full min-h-[40px] px-3 rounded-xl bg-[#041422]/90 border border-slate-700 focus:border-cyan-400 outline-none text-sm text-white" />
+          <input data-name type="text" maxlength="14" autocomplete="off" spellcheck="false" placeholder="Sailor" class="w-full min-h-[42px] px-3 rounded-xl bg-[#041422]/90 border border-slate-700 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/50 outline-none text-sm text-white placeholder:text-slate-500" />
         </label>
         <button type="button" data-create class="w-full min-h-[44px] px-4 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-sm font-bold tracking-wide cursor-pointer shadow">Create Squad</button>
-        <div class="flex items-center gap-2">
-          <input data-join-code type="text" maxlength="8" placeholder="ROOM CODE" class="flex-1 min-h-[42px] px-3 rounded-xl bg-[#041422]/90 border border-slate-700 focus:border-cyan-400 outline-none font-telemetry text-sm uppercase tracking-widest text-white" />
-          <button type="button" data-join class="min-h-[42px] px-4 rounded-xl bg-slate-700/90 hover:bg-slate-600 text-white font-display text-sm font-bold cursor-pointer whitespace-nowrap">Join Squad</button>
+        <div class="flex items-stretch gap-2">
+          <input data-join-code type="text" maxlength="8" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="Enter room code" class="flex-1 min-w-0 min-h-[42px] px-3 rounded-xl bg-[#041422]/90 border border-slate-700 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400/50 outline-none font-telemetry text-sm uppercase tracking-[0.14em] text-white placeholder:normal-case placeholder:tracking-normal placeholder:font-sans placeholder:text-slate-500" />
+          <button type="button" data-join class="shrink-0 min-h-[42px] px-4 rounded-xl bg-slate-700/90 hover:bg-slate-600 text-white font-display text-sm font-bold cursor-pointer whitespace-nowrap">Join Squad</button>
         </div>
       </div>
       <div data-view-room class="hidden space-y-3">
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-[#041422]/85 border border-cyan-400/25">
           <div>
-            <div class="text-[10px] uppercase tracking-wider text-slate-400">Room Code</div>
+            <div class="text-[11px] uppercase tracking-wider text-slate-400">Room Code</div>
             <div data-room-code class="font-telemetry text-xl font-bold tracking-widest text-cyan-300">-----</div>
           </div>
           <button type="button" data-copy class="min-h-[38px] px-3 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/35 text-xs font-semibold text-cyan-100 cursor-pointer whitespace-nowrap">Copy Invite Link</button>
@@ -126,7 +126,10 @@ export function createMultiplayerLobby(parentEl: HTMLElement, options: Multiplay
     root.classList.toggle('flex', open);
     onOpenChange?.(open);
   };
-  const close = (): void => setOpen(false);
+  const close = (): void => {
+    if (!getMultiplayerState().active) { void leaveRoom(); }
+    setOpen(false);
+  };
   const open = (prefillCode?: string): void => {
     if (prefillCode) joinCodeInput.value = prefillCode.trim().toUpperCase();
     render(getMultiplayerState());
@@ -135,13 +138,13 @@ export function createMultiplayerLobby(parentEl: HTMLElement, options: Multiplay
 
   setSquadListeners({
     onState: render,
-    onStartMatch: (_roles, difficulty) => { close(); onLaunchMatch(difficulty || 'normal'); },
+    onStartMatch: (_roles, difficulty) => { setOpen(false); onLaunchMatch(difficulty || 'normal'); },
   });
 
   const handleCreate = async (): Promise<void> => {
     if (busy) return;
     busy = true; createBtn.disabled = true;
-    try { await createRoom(saveName()); } catch { statusEl.textContent = 'Create failed'; }
+    try { await createRoom(saveName()); } catch { /* status set in squadNet */ }
     finally { busy = false; createBtn.disabled = false; }
   };
   const handleJoin = async (): Promise<void> => {

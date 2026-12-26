@@ -14,6 +14,7 @@ export interface HijackHudCallbacks {
   onDeckMove: (x: number, y: number) => void;
   onDeckFire: (on: boolean) => void;
   onDeckReload: () => void;
+  onDeckCrouch?: () => void;
   onDeckCaptureHold: (on: boolean) => void;
 }
 
@@ -115,19 +116,21 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   const sdvO2 = q('[data-sdv-o2]'), sdvHp = q('[data-sdv-hp]'), sdvDepth = q('[data-sdv-depth]'), sdvBoard = q('[data-sdv-board]');
   const deckEl = q('[data-ab-deck]'), dkCross = q('[data-dk-cross]'), dkHit = q('[data-dk-hitmark]'), dkWp = q('[data-dk-wp]');
   const dkHp = q('[data-dk-hp]'), dkGuards = q('[data-dk-guards]'), dkAmmo = q('[data-dk-ammo]');
-  const dkCap = q('[data-dk-capture]');
+  const dkCap = q('[data-dk-capture]'), dkCrouch = q('[data-dk-crouch]');
   const surrEl = q('[data-ab-surr]'), surrSub = q('[data-surr-sub]'), boardEl = q('[data-ab-board]');
+  const boardSkipBtn = q('[data-board-skip]'), surrSkipBtn = q('[data-surr-skip]');
 
   const sdvJoy = bindJoystickPad(q('[data-sdv-pad]'), q('[data-sdv-knob]'), (x, y) => cb.onSdvSteer(x, y));
   const dkJoy = bindJoystickPad(q('[data-dk-pad]'), q('[data-dk-knob]'), (x, y) => cb.onDeckMove(x, y));
   const sdvBoostHold = bindHoldButton(q('[data-sdv-boost]'), cb.onSdvBoost);
   const dkFireHold = bindHoldButton(q('[data-dk-fire]'), cb.onDeckFire);
   rt.listen(dkCap, 'click', (e) => { e.stopPropagation(); cb.onDeckCaptureHold(true); });
+  rt.listen(dkCrouch, 'click', (e) => { e.stopPropagation(); cb.onDeckCrouch?.(); });
   rt.listen(q('[data-ab-grab]'), 'click', (e) => { e.stopPropagation(); cb.onGrabGear(); });
   rt.listen(q('[data-ab-surrender]'), 'click', (e) => { e.stopPropagation(); cb.onSurrender(); });
   rt.listen(sdvBoard, 'click', (e) => { e.stopPropagation(); cb.onBoardShip(); });
-  rt.listen(q('[data-surr-skip]'), 'click', (e) => { e.stopPropagation(); cb.onSkipSurrender(); });
-  rt.listen(q('[data-board-skip]'), 'click', (e) => { e.stopPropagation(); cb.onSkipBoard(); });
+  rt.listen(surrSkipBtn, 'click', (e) => { e.stopPropagation(); cb.onSkipSurrender(); });
+  rt.listen(boardSkipBtn, 'click', (e) => { e.stopPropagation(); cb.onSkipBoard(); });
   rt.listen(q('[data-dk-reload]'), 'click', (e) => { e.stopPropagation(); cb.onDeckReload(); });
 
   function resetInputs() {
@@ -139,6 +142,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     dkCross.style.borderColor = 'rgba(186,230,253,0.85)';
     dkHit.style.opacity = '0'; dkHit.style.transform = 'scale(0.95)';
     dkCap.classList.add('hidden'); dkWp.classList.add('hidden'); sdvBoard.classList.add('hidden');
+    dkCrouch.setAttribute('aria-pressed', 'false'); dkCrouch.style.borderColor = ''; dkCrouch.style.backgroundColor = '';
     redEl.classList.add('hidden'); redEl.style.opacity = '0';
     sdvO2.style.width = '100%'; sdvHp.style.width = '100%';
   }
@@ -160,6 +164,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   return {
     setMode,
     setFade: (v: number) => { flashEl.style.opacity = String(Math.max(0, Math.min(1, v))); },
+    setSkipLabel: (label: string) => { boardSkipBtn.textContent = label; surrSkipBtn.textContent = label; },
     updateAlert(secLeft: number, elapsed: number) {
       const s = Math.max(0, Math.ceil(secLeft));
       if (s !== lastSec) { lastSec = s; alertHdr.textContent = `HULL FAILING · ${s}s`; }
@@ -181,6 +186,10 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       dkHp.textContent = String(Math.round(h.hpPct));
       dkGuards.textContent = `${h.guardsAlive}/${h.guardsTotal}`;
       dkAmmo.textContent = h.reloading ? 'RLD' : `${h.ammo}/${h.magSize}`;
+      const cr = Boolean(h.crouched);
+      dkCrouch.setAttribute('aria-pressed', cr ? 'true' : 'false');
+      dkCrouch.style.borderColor = cr ? '#22d3ee' : '';
+      dkCrouch.style.backgroundColor = cr ? 'rgba(6,182,212,0.34)' : '';
       const hm = h.hitFlash;
       dkCross.style.borderColor = hm > 0.2 ? (h.hitHeadshot ? '#fbbf24' : '#bbf7d0') : 'rgba(186,230,253,0.85)';
       dkHit.style.opacity = hm > 0.04 ? String(Math.min(1, hm * 1.15)) : '0';

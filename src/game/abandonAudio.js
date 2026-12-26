@@ -22,6 +22,7 @@ export function createAbandonAudio(getCtx, getMaster) {
       else if (kind === 'escapeBay') naval.playEscapeBay();
       else if (kind === 'wreckBlast') naval.playWreckBlast();
       else if (kind === 'sdvPulse') naval.playSdvPulse(Boolean(arg));
+      else if (kind === 'softBubble') naval.playSoftBubble(Boolean(arg));
       else if (kind === 'smg') gun.playPlayerGunshot();
       else if (kind === 'enemySmg') gun.playEnemyGunshot(typeof arg === 'number' ? arg : 12);
       else if (kind === 'whiz') gun.playBulletWhiz();

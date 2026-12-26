@@ -1,6 +1,6 @@
 import { Network } from '@poki/netlib';
 
-export const SQUAD_GAME_ID = 'SUBMARINE_WAR_SIM_DEV_01';
+export const SQUAD_GAME_ID = 'a8f3c2d1-9b4e-4f1a-8c6d-2e5b7a9014f3';
 export type SquadRole = 'captain' | 'helmsman' | 'sonar' | 'weapons';
 export const SQUAD_ROLES: readonly SquadRole[] = ['captain', 'helmsman', 'sonar', 'weapons'];
 export const RADIO_CALLOUTS = ['DIVE!', 'INCOMING!', 'FIRE!', 'BOARDING!'] as const;
@@ -22,19 +22,15 @@ export interface MultiplayerState {
   players: SquadPlayer[];
   status: string;
 }
-type NetMsg =
-  | { t: 'HELLO'; name: string }
-  | { t: 'SELECT_ROLE'; role: SquadRole }
-  | { t: 'ROSTER'; players: SquadPlayer[]; hostId: string }
-  | { t: 'START_MATCH'; roles: RoleMap; difficulty?: string };
-
 export interface SquadNetListeners {
   onState?: (state: MultiplayerState) => void;
   onStartMatch?: (roles: RoleMap, difficulty?: string) => void;
   onPeerDrop?: (peerId: string, freedRole: SquadRole | null) => void;
+  onHostLeft?: () => void;
 }
 
 const CHANNEL = 'reliable';
+const READY_TIMEOUT_MS = 8000;
 let net: Network | null = null;
 let listeners: SquadNetListeners = {};
 let active = false;
@@ -71,22 +67,12 @@ function emitState(nextStatus?: string): void {
   stateSubs.forEach((fn) => fn(snap));
 }
 
-export function subscribeSquadState(fn: (s: MultiplayerState) => void): () => void {
-  stateSubs.add(fn);
-  return () => { stateSubs.delete(fn); };
-}
-
-export function subscribeNetMessage(fn: (peerId: string, ch: string, msg: Record<string, unknown>) => void): () => void {
-  msgSubs.add(fn);
-  return () => { msgSubs.delete(fn); };
-}
-
-export function setSquadListeners(next: SquadNetListeners): void {
-  listeners = next;
-}
+export const subscribeSquadState = (fn: (s: MultiplayerState) => void): (() => void) => { stateSubs.add(fn); return () => { stateSubs.delete(fn); }; };
+export const subscribeNetMessage = (fn: (peerId: string, ch: string, msg: Record<string, unknown>) => void): (() => void) => { msgSubs.add(fn); return () => { msgSubs.delete(fn); }; };
+export function setSquadListeners(next: SquadNetListeners): void { listeners = { ...listeners, ...next }; }
 
 export function sendNet(channel: 'reliable' | 'unreliable', msg: unknown, peerId?: string): void {
-  if (!net) return;
+  if (!net || !active) return;
   try {
     const raw = JSON.stringify(msg);
     if (peerId) net.send(channel, peerId, raw);
@@ -94,19 +80,11 @@ export function sendNet(channel: 'reliable' | 'unreliable', msg: unknown, peerId
   } catch { /* closed */ }
 }
 
-function sendTo(peerId: string, msg: NetMsg): void {
-  sendNet(CHANNEL, msg, peerId);
-}
-
-function broadcast(msg: NetMsg): void {
-  sendNet(CHANNEL, msg);
-}
-
-function broadcastRoster(): void {
+const broadcastRoster = (): void => {
   if (!isHost) return;
-  broadcast({ t: 'ROSTER', players, hostId });
+  sendNet(CHANNEL, { t: 'ROSTER', players, hostId });
   emitState('Connected');
-}
+};
 
 function handleMessage(peerId: string, ch: string, raw: string | Blob | ArrayBuffer | ArrayBufferView): void {
   if (typeof raw !== 'string') return;
@@ -141,52 +119,99 @@ function handleMessage(peerId: string, ch: string, raw: string | Blob | ArrayBuf
 }
 
 function bindNetwork(): Network {
-  if (net) { net.removeAllListeners(); net.close('reset'); net = null; }
+  if (net) { net.removeAllListeners(); try { net.close('reset'); } catch { /* ignore */ } net = null; }
   const instance = new Network(SQUAD_GAME_ID);
   net = instance;
-  instance.on('connected', (peer) => { if (!isHost) sendTo(peer.id, { t: 'HELLO', name: localName }); });
+  instance.on('connected', (peer) => { if (!isHost && active) sendNet(CHANNEL, { t: 'HELLO', name: localName }, peer.id); });
   instance.on('disconnected', (peer) => {
     const idx = players.findIndex((p) => p.peerId === peer.id);
     const freedRole = idx >= 0 ? players[idx].role : null;
     if (idx >= 0) players.splice(idx, 1);
+    if (!isHost && peer.id === hostId && active) {
+      listeners.onHostLeft?.();
+      void leaveRoom();
+      emitState('Host disconnected');
+      return;
+    }
     if (isHost) broadcastRoster(); else emitState('Connected');
     listeners.onPeerDrop?.(peer.id, freedRole);
   });
   instance.on('message', (peer, ch, data) => handleMessage(peer.id, ch, data));
-  instance.on('signalingerror', (err) => emitState(err.message || 'Signaling error'));
-  instance.on('failed', () => emitState('Connection failed'));
+  instance.on('signalingerror', (err) => { if (net === instance) emitState(err.message || 'Signaling error'); });
+  instance.on('failed', () => { if (net === instance) emitState('Connection failed'); });
   return instance;
+}
+
+function waitForReady(instance: Network, timeoutMs = READY_TIMEOUT_MS): Promise<void> {
+  if (instance.id) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const timer = window.setTimeout(() => done(new Error('Signaling timeout')), timeoutMs);
+    const onReady = () => done();
+    const onClose = () => done(new Error('Signaling closed'));
+    const onErr = (err: { message?: string }) => done(new Error(err?.message || 'Signaling error'));
+    const done = (err?: Error) => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      instance.off('ready', onReady);
+      instance.off('close', onClose);
+      instance.off('signalingerror', onErr);
+      if (err) reject(err); else resolve();
+    };
+    instance.once('ready', onReady);
+    instance.once('close', onClose);
+    instance.once('signalingerror', onErr);
+  });
 }
 
 export async function createRoom(playerName: string): Promise<string> {
   localName = sanitizeName(playerName);
+  active = false; isHost = false; roomCode = null; players = [];
   emitState('Connecting...');
   const instance = bindNetwork();
-  isHost = true;
-  const code = await instance.create({ codeFormat: 'short', codeLength: 5, maxPlayers: 4, public: false });
-  localPeerId = instance.id || 'host';
-  hostId = localPeerId;
-  roomCode = code.toUpperCase();
-  active = true;
-  players = [{ peerId: localPeerId, name: localName, role: 'captain', isHost: true, ready: true }];
-  emitState('Connected');
-  return roomCode;
+  try {
+    await waitForReady(instance);
+    if (net !== instance) throw new Error('Cancelled');
+    isHost = true;
+    const code = await instance.create({ codeFormat: 'short', codeLength: 5, maxPlayers: 4, public: false });
+    if (!code) throw new Error('Create failed');
+    localPeerId = instance.id || 'host';
+    hostId = localPeerId;
+    roomCode = code.toUpperCase();
+    active = true;
+    players = [{ peerId: localPeerId, name: localName, role: 'captain', isHost: true, ready: true }];
+    emitState('Connected');
+    return roomCode;
+  } catch (err) {
+    await leaveRoom();
+    emitState(err instanceof Error && err.message ? err.message : 'Create failed');
+    throw err;
+  }
 }
 
 export async function joinRoom(code: string, playerName: string): Promise<boolean> {
   const cleanCode = String(code || '').trim().toUpperCase();
-  if (!cleanCode) { emitState('Enter a room code'); return false; }
+  if (!cleanCode) { active = false; emitState('Enter a room code'); return false; }
   localName = sanitizeName(playerName);
+  active = false; isHost = false; roomCode = null; players = [];
   emitState('Connecting...');
   const instance = bindNetwork();
-  isHost = false;
-  const entry = await instance.join(cleanCode);
-  if (!entry) { await leaveRoom(); emitState('Room not found'); return false; }
-  localPeerId = instance.id || '';
-  roomCode = cleanCode;
-  active = true;
-  emitState('Connected');
-  return true;
+  try {
+    await waitForReady(instance);
+    if (net !== instance) return false;
+    const entry = await instance.join(cleanCode);
+    if (!entry) { await leaveRoom(); emitState('Room not found'); return false; }
+    localPeerId = instance.id || '';
+    roomCode = cleanCode;
+    active = true;
+    emitState('Connected');
+    return true;
+  } catch {
+    await leaveRoom();
+    emitState('Room not found');
+    return false;
+  }
 }
 
 export function selectRole(role: SquadRole): void {
@@ -198,26 +223,26 @@ export function selectRole(role: SquadRole): void {
     broadcastRoster();
     return;
   }
-  if (hostId) sendTo(hostId, { t: 'SELECT_ROLE', role });
-  else broadcast({ t: 'SELECT_ROLE', role });
+  sendNet(CHANNEL, { t: 'SELECT_ROLE', role }, hostId || undefined);
 }
 
 export function startMatch(difficulty = 'normal'): RoleMap | null {
   if (!active || !isHost) return null;
   const roles = buildRoleMap();
-  broadcast({ t: 'START_MATCH', roles, difficulty });
+  sendNet(CHANNEL, { t: 'START_MATCH', roles, difficulty });
   emitState('Launching...');
   listeners.onStartMatch?.(roles, difficulty);
   return roles;
 }
 
-export async function leaveRoom(): Promise<void> {
+export function leaveRoom(): Promise<void> {
   const prev = net;
   net = null; active = false; isHost = false; roomCode = null; localPeerId = ''; hostId = ''; players = [];
-  if (prev) {
-    prev.removeAllListeners();
+  emitState('Idle');
+  if (!prev) return Promise.resolve();
+  prev.removeAllListeners();
+  return Promise.resolve().then(async () => {
     try { await prev.leave(); } catch { /* ignore */ }
     try { prev.close('leave'); } catch { /* ignore */ }
-  }
-  emitState('Idle');
+  });
 }

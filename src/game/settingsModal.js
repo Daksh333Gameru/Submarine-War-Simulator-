@@ -12,17 +12,17 @@ const OPT_KEYS = [
 
 /**
  * Centered Settings & In-Game Pause modal with Graphics (Low / High / Ultra + Ultra warning),
- * Controls (Auto / Touch / Keyboard), Sound, and Fullscreen selectors.
+ * Controls (Auto / Touch / Keyboard), Sound, and Tutorial selectors.
  */
 export function createSettingsModal(parentEl, options) {
   const {
-    initialQuality, initialControlPref = 'auto', initialMuted, initialFullscreen,
-    onSetQuality, onSetControlPref, onToggleMute, onToggleFullscreen, onReturnToMenu, onReplayTutorial, onOpenChange,
+    initialQuality, initialControlPref = 'auto', initialMuted,
+    onSetQuality, onSetControlPref, onToggleMute, onReturnToMenu, onReplayTutorial, onOpenChange,
   } = options;
 
   let isOpen = false, inGameContext = false, warnOpen = false, openMenuKey = null, closeTimer = 0;
   let currentQuality = initialQuality, currentControl = initialControlPref;
-  let currentMuted = Boolean(initialMuted), currentFullscreen = Boolean(initialFullscreen);
+  let currentMuted = Boolean(initialMuted);
 
   const optHtml = (group, val, label, cls = 'text-slate-100') =>
     `<button type="button" role="option" data-select-opt="${group}:${val}" class="w-full min-h-[32px] px-2.5 rounded-[3px] text-left text-[11px] font-medium flex items-center justify-between gap-2 hover:bg-slate-800/90 ${cls} cursor-pointer whitespace-nowrap"><span>${label}</span><span data-check="${group}:${val}" class="hidden">${ICON_CHECK}</span></button>`;
@@ -60,10 +60,6 @@ export function createSettingsModal(parentEl, options) {
             <button type="button" data-set-mute class="w-[138px] sm:w-[154px] min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] font-telemetry text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap">Sound On</button>
           </div>
           <div class="flex items-center justify-between gap-3 py-1.5">
-            <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Display</span>
-            <button type="button" data-set-fs class="w-[138px] sm:w-[154px] min-h-[34px] px-2.5 rounded-[3px] bg-emerald-500/16 hover:bg-emerald-500/26 border border-emerald-400/38 font-telemetry text-[11px] font-semibold text-emerald-200 cursor-pointer whitespace-nowrap">Full Screen</button>
-          </div>
-          <div class="flex items-center justify-between gap-3 py-1.5">
             <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Tutorial</span>
             <button type="button" data-btn-replay-tut class="w-[138px] sm:w-[154px] min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] font-telemetry text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap">Replay</button>
           </div>
@@ -95,7 +91,7 @@ export function createSettingsModal(parentEl, options) {
   const els = {
     card: q('[data-settings-card]'), mainView: q('[data-settings-main]'), warnView: q('[data-ultra-warn]'),
     title: q('[data-settings-title]'), closeBtn: q('[data-settings-close]'), resumeBtn: q('[data-btn-resume]'),
-    mainMenuBtn: q('[data-btn-main-menu]'), muteBtn: q('[data-set-mute]'), fsBtn: q('[data-set-fs]'), replayTutBtn: q('[data-btn-replay-tut]'),
+    mainMenuBtn: q('[data-btn-main-menu]'), muteBtn: q('[data-set-mute]'), replayTutBtn: q('[data-btn-replay-tut]'),
     gfxLabel: q('[data-gfx-label]'), ctrlLabel: q('[data-ctrl-label]'),
     ultraCancel: q('[data-ultra-cancel]'), ultraConfirm: q('[data-ultra-confirm]'),
     triggers: qa('[data-select-trigger]'), menus: qa('[data-select-menu]'), opts: qa('[data-select-opt]'),
@@ -142,7 +138,6 @@ export function createSettingsModal(parentEl, options) {
     els.muteBtn.textContent = currentMuted ? 'Muted' : 'Sound On';
     els.muteBtn.classList.toggle('text-amber-300', currentMuted);
     els.muteBtn.classList.toggle('text-slate-100', !currentMuted);
-    els.fsBtn.textContent = currentFullscreen ? 'Exit Full' : 'Full Screen';
     els.mainMenuBtn.classList.toggle('hidden', !inGameContext);
     els.resumeBtn.textContent = inGameContext ? 'Resume' : 'Done';
     for (const key of OPT_KEYS) {
@@ -207,11 +202,11 @@ export function createSettingsModal(parentEl, options) {
   };
 
   const onCloseClick = () => close(), onMainMenuClick = () => { close(true); if (onReturnToMenu) onReturnToMenu(); };
-  const onMuteClick = () => { currentMuted = onToggleMute(); syncUI(); }, onFsClick = () => onToggleFullscreen();
+  const onMuteClick = () => { currentMuted = onToggleMute(); syncUI(); };
   const onReplayClick = () => { close(true); if (onReplayTutorial) onReplayTutorial(); }, onUltraCancelClick = () => showUltraWarning(false);
   const onUltraConfirmClick = () => { currentQuality = onSetQuality('ultra'); syncUI(); showUltraWarning(false); };
   const onTriggerClick = (e) => toggleDropdown(e.currentTarget.getAttribute('data-select-trigger'));
-  const clickPairs = [[els.closeBtn, onCloseClick], [els.resumeBtn, onCloseClick], [els.mainMenuBtn, onMainMenuClick], [els.muteBtn, onMuteClick], [els.fsBtn, onFsClick], [els.replayTutBtn, onReplayClick], [els.ultraCancel, onUltraCancelClick], [els.ultraConfirm, onUltraConfirmClick]];
+  const clickPairs = [[els.closeBtn, onCloseClick], [els.resumeBtn, onCloseClick], [els.mainMenuBtn, onMainMenuClick], [els.muteBtn, onMuteClick], [els.replayTutBtn, onReplayClick], [els.ultraCancel, onUltraCancelClick], [els.ultraConfirm, onUltraConfirmClick]];
   root.addEventListener('pointerdown', onBackdropPointerDown);
   clickPairs.forEach(([el, fn]) => el.addEventListener('click', fn));
   els.triggers.forEach((t) => t.addEventListener('click', onTriggerClick));
@@ -221,7 +216,7 @@ export function createSettingsModal(parentEl, options) {
   return {
     open, close, isOpen: () => isOpen,
     syncQuality: (v) => { currentQuality = v; syncUI(); }, syncControlPref: (v) => { currentControl = v; syncUI(); },
-    syncMuted: (v) => { currentMuted = Boolean(v); syncUI(); }, syncFullscreen: (v) => { currentFullscreen = Boolean(v); syncUI(); },
+    syncMuted: (v) => { currentMuted = Boolean(v); syncUI(); },
     dispose: () => {
       clearTimeout(closeTimer); root.removeEventListener('pointerdown', onBackdropPointerDown);
       clickPairs.forEach(([el, fn]) => el.removeEventListener('click', fn));

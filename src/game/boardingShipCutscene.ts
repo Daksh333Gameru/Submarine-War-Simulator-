@@ -59,6 +59,12 @@ export function createBoardingShipCutscene(
   function start(targetShip: any) {
     cleanup();
     active = true; time = 0; ship = targetShip; rungIdx = 0; didVault = false;
+    // Hide the stern white radome sphere immediately BEFORE frame 1 renders
+    if (ship?.parts?.stern) {
+      ship.parts.stern.traverse((o: any) => {
+        if (o.isMesh && o.geometry?.type === 'SphereGeometry' && Math.abs(o.position.z - 11.2) < 2.0) o.visible = false;
+      });
+    }
     if (!camera.parent) scene.add(camera);
     savedNear = camera.near; camera.near = 0.05; camera.fov = 60; camera.updateProjectionMatrix();
     buildTemporary();
@@ -80,11 +86,11 @@ export function createBoardingShipCutscene(
       _look.set(3.4, THREE.MathUtils.lerp(1.4, 3.2, u), 17.5).applyMatrix4(mw);
       if (handsRig) handsRig.root.visible = false;
     } else if (time < 1.85) {
-      // Climb 5 rhythmic alternating ladder rung pulls looking upward
+      // Climb ladder with smooth arm pulls and discrete non-stuttering rung clangs (>= 0.42s apart)
       const u = (time - 0.65) / 1.20;
-      const rungFloat = u * 5.0;
-      const curRung = Math.min(5, Math.floor(rungFloat) + 1);
-      if (curRung > rungIdx) { rungIdx = curRung; if (onSound) onSound('ladderClang'); }
+      const rungFloat = u * 3.0;
+      const curRung = Math.min(3, Math.floor(rungFloat) + 1);
+      if (curRung > rungIdx && (time - (rungIdx === 0 ? 0 : 0.65 + (rungIdx - 1) * 0.40) >= 0.36)) { rungIdx = curRung; if (onSound) onSound('ladderClang'); }
       const bob = Math.sin(rungFloat * Math.PI * 2) * 0.065;
       _pos.set(4.92 - u * 0.32, THREE.MathUtils.lerp(1.35, 4.15, u) + bob, 17.5).applyMatrix4(mw);
       _look.set(3.15, THREE.MathUtils.lerp(3.2, 5.35, u), 17.5).applyMatrix4(mw);
