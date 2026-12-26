@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildSubmarineModel } from './submarineModel.js';
 import { getWaveHeight } from './ocean.js';
+import { sampleHullBuoyancy } from '../graphics/oceanMath.ts';
 
 const MAX_AHEAD_SPEED = 13.4;   // ~26 knots (m/s)
 const MAX_ASTERN_SPEED = -5.6;  // ~11 knots astern (m/s)
@@ -9,6 +10,7 @@ const MAX_DEPTH_M = 60.0;       // Safe operating depth above -76m seabed
 const MIN_TURN_FLOW = 0.34;     // Gentle low-speed thruster assist for mobile UX
 
 const _forward = new THREE.Vector3();
+const _buoy = { heave: 0, pitch: 0, roll: 0 };
 
 /**
  * Creates the 48m submarine instance and manages its hydrodynamic kinematics.
