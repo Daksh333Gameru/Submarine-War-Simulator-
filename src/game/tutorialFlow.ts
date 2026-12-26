@@ -62,7 +62,14 @@ export function createTutorialFlow(parentEl: HTMLElement) {
     const el = document.querySelector(sel);
     if (!el) return null;
     const r = el.getBoundingClientRect();
-    return r.width >= 4 && r.height >= 4 ? el : null;
+    if (r.width < 4 || r.height < 4) return null;
+    let cur: Element | null = el;
+    while (cur && cur !== document.body) {
+      const cs = getComputedStyle(cur);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) <= 0.05) return null;
+      cur = cur.parentElement;
+    }
+    return el;
   }
 
   function findSpotlightEl(stepId: string, ctx: TutorialContext): Element | null {

@@ -50,7 +50,7 @@ export function createPeriscopeHud(parentEl, options = {}) {
       </div>
     </div>
 
-    <div data-scope-deep class="opacity-0 pointer-events-none transition-opacity duration-300 fixed bottom-[max(1.1rem,calc(env(safe-area-inset-bottom)+0.9rem))] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-2.5 py-1 tac-panel whitespace-nowrap">
+    <div data-scope-deep class="hidden opacity-0 pointer-events-none transition-opacity duration-300 fixed bottom-[max(1.1rem,calc(env(safe-area-inset-bottom)+0.9rem))] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-2.5 py-1 tac-panel whitespace-nowrap">
       <span data-scope-deep-txt class="font-telemetry text-[11px] text-slate-100">Submerged · 14m</span>
       <span class="text-slate-500/70">|</span>
       <button type="button" data-scope-surface class="min-h-[28px] px-2.5 rounded-[3px] bg-cyan-500/22 hover:bg-cyan-400/32 border border-cyan-300/45 text-cyan-50 font-display text-[10px] font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap">
@@ -102,7 +102,7 @@ export function createPeriscopeHud(parentEl, options = {}) {
     els.hints.classList.toggle('lg:block', !isTouch);
   }
   const setControlMode = (mode) => { isTouch = mode === 'touch'; applyButtonLabels(); };
-  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; els.leadPip.classList.add('hidden'); } }
+  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; els.leadPip.classList.add('hidden'); els.deepBox.classList.add('hidden'); } }
 
   function sync(info, weaponStatus) {
     if (!visible || !info) return;
@@ -115,6 +115,7 @@ export function createPeriscopeHud(parentEl, options = {}) {
 
     if (!info.isUnderwater) risingTo4 = false;
     els.tint.style.opacity = info.isUnderwater ? '1' : '0';
+    els.deepBox.classList.toggle('hidden', !info.isUnderwater);
     els.deepBox.style.opacity = info.isUnderwater ? '1' : '0';
     els.deepBox.classList.toggle('pointer-events-none', !info.isUnderwater);
     els.deepBox.classList.toggle('pointer-events-auto', info.isUnderwater);

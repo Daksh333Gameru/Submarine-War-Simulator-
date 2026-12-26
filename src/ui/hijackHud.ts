@@ -26,7 +26,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   const rt = createResourceTracker();
   let calloutTimer = 0;
   const root = document.createElement('div');
-  root.className = 'pointer-events-none fixed inset-0 z-[38] hidden select-none';
+  root.className = 'pointer-events-none fixed inset-0 z-[46] hidden select-none';
   root.innerHTML = `
     <div data-ab-red class="pointer-events-none fixed inset-0 hidden transition-opacity duration-150" style="box-shadow:inset 0 0 90px rgba(239,68,68,0.52);background:rgba(127,29,29,0.14);"></div>
     <div data-ab-flash class="pointer-events-none fixed inset-0 bg-[#020b14] transition-opacity duration-200" style="opacity:0;"></div>

@@ -72,7 +72,7 @@ export function initSubmarineGame(container) {
     if (capturedShip.isActive()) { capturedShip.takeDamage(dmg); return; }
     if (subDestroyed || subAbandoned) return;
     const applied = Math.min(hullHp, dmg); hullHp = Math.max(0, hullHp - dmg); damageTaken += applied; hitFlash = Math.min(1, 0.45 + dmg / 38); audio.playAlertCue('hullHit');
-    if (hullHp <= 15 && abandonShip.maybeTrigger(hullHp)) return;
+    if (hullHp <= 15 && abandonShip.maybeTrigger(hullHp, hullHp <= 0)) return;
     if (hullHp <= 0 && !abandonShip.isBlockingDefeat()) { playerDead = true; defeatDelay = 1.2; inputController.setEnabled(false); setStation('walk'); inputController.state.depthTarget = submarine.MAX_DEPTH_M; portalHooks.onGameplayStop(); }
   };
   const onThreatAudio = (dx, dz) => { const p = capturedShip.isActive() ? capturedShip.getTargetState().position : submarine.state.position; const d = Math.hypot(dx - p.x, dz - p.z); if (!isInMenu() && d < 280) audio.playAlertCue('dcDrop', d); if (d < 140) dcWarnTimer = 2.6; };
@@ -219,6 +219,7 @@ export function initSubmarineGame(container) {
           const dc = mpClient ? { nearestDist: 999 } : depthCharges.update(dt, sp, weapons.getShips()); if (!mpClient) enemyProjectiles.update(dt, elapsed, capMode ? capturedShip.getTargetRoot() : submarine.parts.root, weapons.getShips(), subAbandoned && !capMode);
           if (!capMode) { dcWarnTimer = Math.max(0, dcWarnTimer - dt); hitFlash = Math.max(0, hitFlash - dt * 2.2); if (dc.nearestDist < 95 && !playerDead) dcWarnTimer = Math.max(dcWarnTimer, 0.25); crewHud.tick(dt); if (crewHud.isHelmMenuOpen()) crewHud.syncHelmStatus(crewAI.getHelmStatus()); tutorial.update(dt, { station, depth: submarine.state.depth, lockedTarget: Boolean(periscope.getLastLockedTarget()), evadeActive: crewAI.getHelmStatus().evadeActive }); hud.syncRedAlert(interior.setAutoRedAlert(enemyAI.isHunted() || hullHp < 35)); hud.syncThreat(hullHp, enemyAI.getAlertLevel(), dcWarnTimer > 0, hitFlash); }
         }
+        useInterior = !subDestroyed && interior.isActive() && station !== 'periscope' && !abandonShip.ownsCamera() && !capMode;
         if (useInterior) {
           weapons.update(dt, elapsed, sp, submarine.parts.tubeDoors); interior.update(dt, elapsed, inputController.state, submarine, weaponStatus); audio.setAmbienceMode('sub'); audio.update(submarine.state, 0.78);
           if (!isInMenu()) { const nearCrew = crewAI.getProximityCrew(interior.getPlayerPos(), station); if (nearCrew !== 'helmsman' && crewHud.isHelmMenuOpen()) crewHud.setHelmMenuOpen(false); hud.updateRoomName(interior.getRoomName()); hud.syncMission(mission.getSnapshot()); hud.sync(now, submarine, inputController.state); interiorHud.setNearbyStation(interior.getNearbyStation()); interiorHud.setNearbyCrew(nearCrew); }

@@ -139,8 +139,8 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   });
 
   function maybeTrigger(hullHp: number, force = false): boolean {
-    if (triggeredThisMatch && !force) return false;
-    if (!force && (hullHp > 15 || state !== 'IDLE' || deps.isTutorialActive())) return false;
+    if (state !== 'IDLE') return false;
+    if (!force && (triggeredThisMatch || hullHp > 15 || deps.isTutorialActive())) return false;
     const nearest = findNearestAliveShip();
     if (!nearest) return false;
     triggeredThisMatch = true; targetShip = nearest; alertTimer = 8.0; klaxonCd = 0; state = 'ALERT';
