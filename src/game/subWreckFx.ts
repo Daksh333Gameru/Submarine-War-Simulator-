@@ -201,7 +201,7 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
       const p = (elapsed * 0.55 + i / SMOKE_COUNT) % 1;
       const spreadZ = (i % 3 - 1) * 8.4 + Math.cos(i * 2.9) * 3.0;
       _v.set(originPos.x + Math.sin(i * 2.3) * 3.2 + p * 4.5, Math.max(0.2, originPos.y + 3.2 - u * 2.0 + p * 16.5), originPos.z + spreadZ);
-      _s.setScalar((0.75 + p * 2.6) * (0.9 + Math.min(0.4, u)));
+      _s.setScalar((0.75 + p * 2.6) * (0.9 + Math.min(0.4, u)) * 0.55);
       _m4.compose(_v, _q, _s); smokeMesh.setMatrixAt(i, _m4);
     }
     smokeMesh.instanceMatrix.needsUpdate = true;

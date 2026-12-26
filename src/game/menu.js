@@ -9,7 +9,7 @@ const ICON_COIN = '<svg class="w-3.5 h-3.5 shrink-0 text-amber-300" viewBox="0 0
  */
 export function createMainMenu(parentEl, options) {
   const {
-    initialMuted, initialCoins = 0, initialInstallState, onPlay, onOpenCrewShop,
+    initialMuted, initialCoins = 0, initialInstallState, onPlay, onOpenMultiplayer, onOpenCrewShop,
     onOpenSettings, onToggleMute, onInstallApp,
   } = options;
 
@@ -36,6 +36,9 @@ export function createMainMenu(parentEl, options) {
         <div class="flex flex-col gap-2.5 w-[210px] sm:w-[232px]">
           <button type="button" data-btn-play class="min-h-[48px] px-5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-base font-bold tracking-wide transition-colors cursor-pointer text-center shadow-lg">
             Play
+          </button>
+          <button type="button" data-btn-multiplayer class="min-h-[46px] px-5 rounded-xl hud-panel hover:bg-slate-800/90 border border-cyan-400/35 text-cyan-100 font-display text-sm font-bold tracking-wide transition-colors cursor-pointer text-center">
+            Multiplayer
           </button>
           <button type="button" data-btn-crew class="min-h-[46px] px-4 rounded-xl hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer flex items-center justify-between gap-2">
             <span>Crew</span>
@@ -83,7 +86,7 @@ export function createMainMenu(parentEl, options) {
   const q = (sel) => root.querySelector(sel);
   const els = {
     homeView: q('[data-view-home]'), diffView: q('[data-view-difficulty]'),
-    playBtn: q('[data-btn-play]'), crewBtn: q('[data-btn-crew]'), menuCoinsEl: q('[data-menu-coins]'),
+    playBtn: q('[data-btn-play]'), mpBtn: q('[data-btn-multiplayer]'), crewBtn: q('[data-btn-crew]'), menuCoinsEl: q('[data-menu-coins]'),
     settingsBtn: q('[data-btn-settings]'), diffBackBtn: q('[data-btn-diff-back]'),
     modeBtns: Array.from(root.querySelectorAll('[data-mode]')),
     installBtn: q('[data-btn-install]'),
@@ -153,6 +156,7 @@ export function createMainMenu(parentEl, options) {
 
   const listeners = [
     [els.playBtn, () => setView('difficulty')],
+    [els.mpBtn, () => { if (onOpenMultiplayer) onOpenMultiplayer(); }],
     [els.crewBtn, () => { if (onOpenCrewShop) onOpenCrewShop(); }],
     [els.settingsBtn, () => { if (onOpenSettings) onOpenSettings(); }],
     [els.diffBackBtn, () => setView('home')],

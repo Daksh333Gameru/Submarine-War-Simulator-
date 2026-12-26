@@ -71,8 +71,8 @@ export function createSurrenderCutscene(
     subOrigin.copy(sub.state.position);
     subH = sub.state.heading || 0;
 
-    // Anchor Escape Bay flush on submarine aft dorsal spine behind sail
-    pack.bay.reset(); pack.bay.setVisible(true);
+    // Use permanent Aft Escape Bay mounted on submarine hull (zero pop-in)
+    pack.bay.reset(); pack.bay.setVisible(false); sub.parts.escapeBay?.reset?.();
     pack.boat.reset(); pack.boat.setVisible(true);
     pack.flags.setVisible(false);
     pack.wreck.reset();
@@ -235,7 +235,7 @@ export function createSurrenderCutscene(
     if (savedBg && scene.background instanceof THREE.Color) { scene.background.copy(savedBg); savedBg = null; }
     active = false; ship = null; didSplash = false; didBlast = false; didSpot = false;
     const pack = cached?.surrenderPack;
-    if (pack) { pack.bay.reset(); pack.boat.reset(); pack.flags.setVisible(false); pack.wreck.reset(); }
+    if (pack) { pack.bay.reset(); pack.boat.reset(); pack.flags.setVisible(false); pack.wreck.reset(); } sub.parts?.escapeBay?.reset?.();
     if (cached?.uwSurface) cached.uwSurface.visible = false;
     if (cached?.surrenderBubbles) cached.surrenderBubbles.visible = false;
     if (cached?.surrenderBeam) { cached.surrenderBeam.visible = false; cached.surrenderBeamMat.opacity = 0; }

@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { createHandlebarRig, type HandlebarRig } from './sdvMesh.ts';
+import { createSdvCrewAi } from './sdvCrewAi.ts';
 import type { LightPool } from './lightPool.ts';
 
 const O2_BY_DIFF: Record<string, number> = { easy: 34, normal: 28, hard: 23 };
 const BOARD_DIST_M = 14.5, BUBBLE_COUNT = 54, DEBRIS_COUNT = 3, STREAK_COUNT = 36;
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v3 = new THREE.Vector3(), _s3 = new THREE.Vector3();
-const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _proj = new THREE.Vector3(), _uwColor = new THREE.Color(0x064457);
+const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _proj = new THREE.Vector3(), _uwColor = new THREE.Color(0x064457), _shipPos = new THREE.Vector3();
 
 export interface SdvHudState {
   o2Pct: number; hpPct: number; distM: number; depthM: number;
@@ -14,7 +15,7 @@ export interface SdvHudState {
 
 export function createSdvEscape(
   scene: THREE.Scene, camera: THREE.PerspectiveCamera, domEl: HTMLElement,
-  warmup: { acquire: (q: string) => any } | null,
+  _warmup: { acquire: (q: string) => any } | null,
   onSound?: (k: string, a?: any) => void, onCallout?: (text: string) => void, lightPool?: LightPool
 ) {
   let active = false, targetShip: any = null, pos = new THREE.Vector3(), yaw = 0, pitch = 0, savedNear = 0.5;
@@ -24,42 +25,23 @@ export function createSdvEscape(
   let handlebars: HandlebarRig | null = null, bubbles: THREE.InstancedMesh | null = null, debris: THREE.InstancedMesh | null = null;
   let streaks: THREE.InstancedMesh | null = null, shafts: THREE.Group | null = null, surfacePlane: THREE.Mesh | null = null;
   let ringMesh: THREE.Mesh | null = null, debrisRing: THREE.Mesh | null = null, ringAge = -1, ringTimer = 2.6, bCursor = 0;
+  const crewAi = createSdvCrewAi(scene, { onFirstAtLadder: (line) => onCallout?.(line) });
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xff6b35, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
-  const ringPos = new THREE.Vector3(), disposables: any[] = [], scooters: THREE.Group[] = [];
-  const savedCrew: Array<{ obj: any; parent: any; pos: THREE.Vector3; rot: THREE.Euler; vis: boolean; member: any; slot: number }> = [];
+  const ringPos = new THREE.Vector3(), disposables: any[] = [];
   const bubbleData = Array.from({ length: BUBBLE_COUNT }, () => ({ x: 0, y: -999, z: 0, vy: 1.5, life: 0, s: 0.14 }));
   const debrisData = Array.from({ length: DEBRIS_COUNT }, () => ({ x: 0, y: -2, z: 0, vy: -3.2, spin: 1.2 }));
   const streakData = Array.from({ length: STREAK_COUNT }, () => ({ x: (Math.random() - 0.5) * 18, y: (Math.random() - 0.5) * 9, z: -Math.random() * 24 }));
-  const keys = Object.create(null) as Record<string, boolean>, FLANK_SLOTS: readonly [number, number, number][] = [[-2.65, -0.35, -2.65], [2.65, -0.32, -2.75], [-2.85, -0.82, -3.55]];
+  const keys = Object.create(null) as Record<string, boolean>;
   const onKeyDown = (e: KeyboardEvent) => { if (active) keys[e.code] = true; }, onKeyUp = (e: KeyboardEvent) => { keys[e.code] = false; };
   const onBlur = () => { dragId = null; boostTouch = false; steerX = 0; steerY = 0; for (const k of Object.keys(keys)) keys[k] = false; };
   const onPtrDown = (e: PointerEvent) => { if (!active || dragId !== null || e.target !== domEl) return; if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; };
   const onPtrMove = (e: PointerEvent) => { if (!active || dragId !== e.pointerId) return; if (e.cancelable) e.preventDefault(); yaw -= THREE.MathUtils.clamp(e.clientX - lastX, -48, 48) * 0.0052; pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.clientY - lastY, -48, 48) * 0.0038, -0.55, 0.48); lastX = e.clientX; lastY = e.clientY; };
   const onPtrUp = (e: PointerEvent) => { if (dragId === e.pointerId) dragId = null; };
 
-  function buildTemporary(quality: string) {
+  function buildTemporary(_quality: string) {
     handlebars = createHandlebarRig();
     handlebars.root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
     camera.add(handlebars.root);
-
-    // Reuse slim sailor rigs from cutsceneWarmup flanking FAR left/right edges (no floating sausages!)
-    const cached = warmup ? warmup.acquire(quality || 'high') : null;
-    const scGeo = new THREE.CapsuleGeometry(0.11, 0.34, 4, 7); scGeo.rotateX(Math.PI / 2);
-    const scMat = new THREE.MeshStandardMaterial({ color: 0xd98a1c, roughness: 0.45, metalness: 0.3 });
-    disposables.push(scGeo, scMat);
-    if (cached?.crew?.length) {
-      for (let i = 0; i < 3; i++) {
-        const m = cached.crew[i]; if (!m) continue;
-        savedCrew.push({ obj: m.root, parent: m.root.parent, pos: m.root.position.clone(), rot: m.root.rotation.clone(), vis: m.root.visible, member: m, slot: i });
-        camera.add(m.root); m.root.visible = true;
-        const [fx, fy, fz] = FLANK_SLOTS[i];
-        m.root.position.set(fx, fy, fz); m.root.rotation.set(-Math.PI * 0.46, Math.PI, 0);
-        m.root.scale.setScalar(0.84);
-        m.root.traverse((o: any) => { if (o.isMesh) o.frustumCulled = false; });
-        const sc = new THREE.Group(); const hull = new THREE.Mesh(scGeo, scMat);
-        sc.add(hull); sc.position.set(fx, fy - 0.04, fz - 0.72); camera.add(sc); scooters.push(sc);
-      }
-    }
 
     const surfG = new THREE.PlaneGeometry(180, 180); surfG.rotateX(Math.PI / 2);
     const surfM = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
@@ -135,16 +117,7 @@ export function createSdvEscape(
     camera.rotation.order = 'YXZ'; camera.rotation.set(pitch + moveY * 0.08 + Math.sin(elapsed * 2.1) * 0.012, yaw, -moveX * 0.14);
     camera.fov = THREE.MathUtils.damp(camera.fov, boosting ? 66 : 56, 6, dt); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
 
-    // Animate flanking crew swimmers kicking actively at far edges
-    for (const sc of savedCrew) {
-      const j = sc.member.joints, kick = Math.sin(elapsed * (boosting ? 13 : 8.5) + sc.slot * 2.1);
-      j.hips.position.y = 0.85; j.spine.rotation.set(0.16, Math.sin(elapsed * 2.2 + sc.slot) * 0.08, 0);
-      j.leftArm.shoulder.rotation.set(-1.35, 0.18, -0.1); j.leftArm.elbow.rotation.x = -0.35;
-      j.rightArm.shoulder.rotation.set(-1.35, -0.18, 0.1); j.rightArm.elbow.rotation.x = -0.35;
-      j.leftLeg.hip.rotation.x = kick * 0.56; j.rightLeg.hip.rotation.x = -kick * 0.56;
-      j.leftLeg.knee.rotation.x = 0.25 + Math.max(0, -kick) * 0.42; j.rightLeg.knee.rotation.x = 0.25 + Math.max(0, kick) * 0.42;
-      sc.obj.position.y = FLANK_SLOTS[sc.slot][1] + Math.sin(elapsed * 2.6 + sc.slot) * 0.11;
-    }
+    if (targetShip) { _shipPos.set(targetShip.x, -4.0, targetShip.z); crewAi.update(dt, elapsed, _shipPos, Math.hypot(targetShip.x - pos.x, targetShip.z - pos.z), ringAge >= 0 ? ringPos : null); }
     if (lightPool) { lightPool.sdvLamp.position.set(pos.x + _fwd.x * 2.4, pos.y - 0.15, pos.z + _fwd.z * 2.4); lightPool.sdvLamp.intensity = boosting ? 2.4 : 1.7; }
 
     if (streaks) {
@@ -223,8 +196,7 @@ export function createSdvEscape(
     }
     if (lightPool) lightPool.sdvLamp.intensity = 0;
     active = false; dragId = null; targetShip = null; for (const k of Object.keys(keys)) keys[k] = false;
-    for (const sc of savedCrew) { if (sc.parent) sc.parent.add(sc.obj); sc.obj.position.copy(sc.pos); sc.obj.rotation.copy(sc.rot); sc.obj.scale.setScalar(1); sc.obj.visible = sc.vis; }
-    savedCrew.length = 0; for (const s of scooters) camera.remove(s); scooters.length = 0;
+    crewAi.hideAll();
     if (handlebars) { camera.remove(handlebars.root); handlebars.dispose(); handlebars = null; }
     if (streaks) { camera.remove(streaks); streaks.dispose(); streaks = null; }
     if (bubbles) { scene.remove(bubbles); bubbles.dispose(); bubbles = null; } if (debris) { scene.remove(debris); debris.dispose(); debris = null; }
@@ -235,5 +207,5 @@ export function createSdvEscape(
     if (savedBg && scene.background instanceof THREE.Color) { scene.background.copy(savedBg); savedBg = null; }
     camera.near = savedNear || 0.5; camera.fov = 52; camera.updateProjectionMatrix();
   }
-  return { start, update, cleanup, setTouchSteer: (x: number, y: number) => { steerX = x; steerY = y; }, setTouchBoost: (on: boolean) => { boostTouch = on; }, isActive: () => active, dispose() { cleanup(); ringMat.dispose(); } };
+  return { start, update, cleanup, setTouchSteer: (x: number, y: number) => { steerX = x; steerY = y; }, setTouchBoost: (on: boolean) => { boostTouch = on; }, isActive: () => active, dispose() { cleanup(); crewAi.dispose(); ringMat.dispose(); } };
 }

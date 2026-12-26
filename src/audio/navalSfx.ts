@@ -44,16 +44,14 @@ export function createNavalSfx(
     });
 
   const bakeBubble = (ctx: AudioContext) =>
-    bakeBuffer(ctx, 0.22, 0.58, (d, sr) => {
-      let p1 = 0, p2 = 0, lp = 0;
+    bakeBuffer(ctx, 0.36, 0.34, (d, sr) => {
+      let p1 = 0, lp = 0;
       for (let i = 0; i < d.length; i++) {
-        const t = i / sr, t2 = t - 0.065, w = Math.random() * 2 - 1;
-        p1 += (Math.PI * 2 * (210 + 340 * Math.min(1, t / 0.07))) / sr;
-        p2 += (Math.PI * 2 * (270 + 390 * Math.max(0, Math.min(1, t2 / 0.09)))) / sr;
-        lp = lp * 0.92 + w * 0.08;
-        const e1 = t < 0.08 ? Math.sin((t / 0.08) * Math.PI) : 0;
-        const e2 = t2 > 0 && t2 < 0.11 ? Math.sin((t2 / 0.11) * Math.PI) * 0.72 : 0;
-        d[i] = (Math.sin(p1) * e1 + Math.sin(p2) * e2) * 0.45 + lp * Math.exp(-t * 14) * 0.42;
+        const t = i / sr, w = Math.random() * 2 - 1;
+        p1 += (Math.PI * 2 * (95 + 115 * Math.min(1, t / 0.16))) / sr;
+        lp = lp * 0.96 + w * 0.04;
+        const env = Math.sin(Math.min(1, t / 0.36) * Math.PI);
+        d[i] = (Math.sin(p1) * 0.22 + lp * 0.85) * env;
       }
     });
 

@@ -9,9 +9,9 @@ export const CHAIR_POS = { x: 0, z: -5.55 };
 
 export interface ConsoleSlot { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number; rotY: number; }
 const CONSOLE_SLOTS: readonly ConsoleSlot[] = [
-  { role: 'Helm', x: -1.48, z: -6.92, rotY: Math.PI },
-  { role: 'Sonar', x: 1.48, z: -6.92, rotY: Math.PI },
-  { role: 'Torpedo', x: -1.78, z: -4.25, rotY: -Math.PI * 0.5 },
+  { role: 'Helm', x: -2.05, z: -6.92, rotY: Math.PI },
+  { role: 'Sonar', x: 2.05, z: -6.92, rotY: Math.PI },
+  { role: 'Torpedo', x: -2.05, z: -4.25, rotY: -Math.PI * 0.5 },
 ];
 
 /**

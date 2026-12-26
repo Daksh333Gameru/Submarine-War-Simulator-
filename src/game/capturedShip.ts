@@ -13,7 +13,7 @@ import { createFirstPersonArmsRig } from './playerViewmodel.ts';
 
 export type ThrottleMode = 'FULL' | 'HALF' | 'STOP' | 'REV';
 const THROTTLE_VAL: Record<ThrottleMode, number> = { FULL: 1.0, HALF: 0.5, STOP: 0.0, REV: -0.4 };
-const MSL_SPEED = 72.0, BASE_RELOAD = 3.2, MSL_MAX_RANGE = 820, MSL_MAX_LIFE = 12.0, GRACE_SEC = 3.5, SIT_DUR = 0.45, EYE_H = 1.65;
+const MSL_SPEED = 72.0, BASE_RELOAD = 3.2, MSL_MAX_RANGE = 820, MSL_MAX_LIFE = 12.0, GRACE_SEC = 3.5, SIT_DUR = 0.45, EYE_H = 1.82;
 const _v = new THREE.Vector3(), _d = new THREE.Vector3(), _chairL = new THREE.Vector3(), _standL = new THREE.Vector3(), _camL = new THREE.Vector3();
 
 export interface CapturedHudState {

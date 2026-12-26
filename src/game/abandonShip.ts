@@ -5,9 +5,10 @@ import { createBoardingShipCutscene } from './boardingShipCutscene.ts';
 import { createWarshipBridge } from './warshipBridge.ts';
 import { createDeckCrewAI } from './deckCrewAI.ts';
 import { createHijackHud } from '../ui/hijackHud.ts';
+import { createDeployCutscene } from './deployCutscene.ts';
 import type { LightPool } from './lightPool.ts';
 
-export type AbandonState = 'IDLE' | 'ALERT' | 'SDV_ESCAPE' | 'BOARDING_SHIP' | 'DECK_HIJACK' | 'SURRENDER' | 'CAPTURED' | 'SURRENDERED' | 'FAILED';
+export type AbandonState = 'IDLE' | 'ALERT' | 'DEPLOY_CUTSCENE' | 'SDV_ESCAPE' | 'BOARDING_SHIP' | 'DECK_HIJACK' | 'SURRENDER' | 'CAPTURED' | 'SURRENDERED' | 'FAILED';
 
 export const HIJACK_BONUS: Record<string, number> = { easy: 150, normal: 220, hard: 320 };
 
@@ -46,6 +47,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   const sdv = createSdvEscape(deps.scene, deps.camera, deps.domElement, deps.warmup, deps.onSound, (t) => hud.showCallout(t), deps.lightPool);
   const board = createBoardingShipCutscene(deps.scene, deps.camera, deps.onSound, deps.onSplash, (t) => hud.showCallout(t));
   const deck = createDeckHijack(deps.scene, deps.camera, deps.domElement, bridge, crewAI, deps.onSound, (t) => hud.showCallout(t), deps.lightPool);
+  const deploy = createDeployCutscene({ onComplete: () => startSdv() });
   const surrender = createSurrenderCutscene(deps.scene, deps.camera, deps.submarine, deps.warmup, {
     lightPool: deps.lightPool, onSound: deps.onSound, onSplash: deps.onSplash,
     onComplete: () => { state = 'SURRENDERED'; hud.reset(); deps.onSurrendered(); },
@@ -60,6 +62,14 @@ export function createAbandonShip(deps: AbandonShipDeps) {
       if (d < bestD) { bestD = d; best = s; }
     }
     return best;
+  }
+
+  function startDeploy() {
+    if (!targetShip) targetShip = findNearestAliveShip();
+    if (!targetShip) { fail(); return; }
+    deps.onSubDestroyed(false); deps.onStopEnemyFire(); deps.onSound('stopAlarm');
+    state = 'DEPLOY_CUTSCENE'; transitionFade = 0.65;
+    deploy.start(); hud.setMode('BOARDING_SHIP');
   }
 
   function startSdv() {
@@ -109,10 +119,10 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   }
 
   const hud = createHijackHud(deps.container, {
-    onGrabGear: startSdv,
+    onGrabGear: startDeploy,
     onSurrender: startSurrender,
     onBoardShip: startBoarding,
-    onSkipBoard: startDeck,
+    onSkipBoard: () => { if (state === 'DEPLOY_CUTSCENE') deploy.skip(); else startDeck(); },
     onSkipSurrender: () => surrender.finish(),
     onSdvSteer: (x, y) => sdv.setTouchSteer(x, y),
     onSdvBoost: (on) => sdv.setTouchBoost(on),
@@ -144,6 +154,10 @@ export function createAbandonShip(deps: AbandonShipDeps) {
       hud.updateAlert(alertTimer, elapsed);
       if (alertTimer <= 0) startSurrender();
       return false; // interior renders behind alert card
+    }
+    if (state === 'DEPLOY_CUTSCENE') {
+      deploy.update(dt, deps.camera, deps.submarine.state.position, deps.submarine.state.heading || 0);
+      return true;
     }
     if (state === 'SDV_ESCAPE') {
       const res = sdv.update(dt);
@@ -182,7 +196,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   function releaseBridge() { crewAI.cleanup(); bridge.unmount(); }
 
   function cleanup(resetFlag = true) {
-    sdv.cleanup(); board.cleanup(); deck.cleanup(); surrender.cleanup(); crewAI.cleanup(); bridge.unmount(); hud.reset(); deps.onSound('stopAlarm');
+    deploy.reset(); sdv.cleanup(); board.cleanup(); deck.cleanup(); surrender.cleanup(); crewAI.cleanup(); bridge.unmount(); hud.reset(); deps.onSound('stopAlarm');
     state = 'IDLE'; alertTimer = 8.0; klaxonCd = 0; transitionFade = 0; targetShip = null;
     if (resetFlag) triggeredThisMatch = false;
   }
@@ -195,8 +209,8 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     getBridge: () => bridge,
     getCrewAI: () => crewAI,
     getState: () => state,
-    ownsCamera: () => state === 'SDV_ESCAPE' || state === 'BOARDING_SHIP' || state === 'DECK_HIJACK' || state === 'SURRENDER',
-    isBlockingDefeat: () => state === 'ALERT' || state === 'SDV_ESCAPE' || state === 'BOARDING_SHIP' || state === 'DECK_HIJACK' || state === 'SURRENDER' || state === 'CAPTURED' || state === 'SURRENDERED',
-    dispose() { cleanup(true); sdv.dispose(); board.dispose(); deck.dispose(); surrender.dispose(); crewAI.dispose(); bridge.dispose(); hud.dispose(); },
+    ownsCamera: () => state === 'DEPLOY_CUTSCENE' || state === 'SDV_ESCAPE' || state === 'BOARDING_SHIP' || state === 'DECK_HIJACK' || state === 'SURRENDER',
+    isBlockingDefeat: () => state === 'ALERT' || state === 'DEPLOY_CUTSCENE' || state === 'SDV_ESCAPE' || state === 'BOARDING_SHIP' || state === 'DECK_HIJACK' || state === 'SURRENDER' || state === 'CAPTURED' || state === 'SURRENDERED',
+    dispose() { cleanup(true); deploy.dispose(); sdv.dispose(); board.dispose(); deck.dispose(); surrender.dispose(); crewAI.dispose(); bridge.dispose(); hud.dispose(); },
   };
 }

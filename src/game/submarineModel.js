@@ -196,7 +196,28 @@ export function buildSubmarineModel(hullTextures) {
   const { tubeDoors, tubeOffsets } = attachBowTorpedoTubes(
     root, hullMat, steelMat, accentMat, hullTextures.maxAnisotropy || 4
   );
+  // 9. Permanent Aft Escape Bay / Rescue Pod housing (closed flush hatch doors)
+  const bayGroup = new THREE.Group(); bayGroup.name = 'AftEscapeBay';
+  bayGroup.position.set(0, 3.55, 2.8);
+  const bayBase = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.56, 6.2), accentMat);
+  bayBase.castShadow = true; bayBase.receiveShadow = true;
+  const bayRecess = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.14, 5.2), ventMat);
+  bayRecess.position.set(0, 0.24, 0);
+  const doorGeo = new THREE.BoxGeometry(0.98, 0.12, 5.2);
+  const bayDoorL = new THREE.Mesh(doorGeo, hullMat); bayDoorL.position.set(-0.49, 0.30, 0);
+  const bayDoorR = new THREE.Mesh(doorGeo, hullMat); bayDoorR.position.set(0.49, 0.30, 0);
+  const rimGeo = new THREE.BoxGeometry(2.68, 0.08, 0.14);
+  const rimF = new THREE.Mesh(rimGeo, steelMat); rimF.position.set(0, 0.29, -3.05);
+  const rimA = new THREE.Mesh(rimGeo, steelMat); rimA.position.set(0, 0.29, 3.05);
+  bayGroup.add(bayBase, bayRecess, bayDoorL, bayDoorR, rimF, rimA);
+  root.add(bayGroup);
+  const escapeBay = {
+    root: bayGroup,
+    setDoorOpen(u) { const o = Math.max(0, Math.min(1, u)) * 0.92; bayDoorL.position.x = -0.49 - o; bayDoorR.position.x = 0.49 + o; },
+    reset() { bayDoorL.position.x = -0.49; bayDoorR.position.x = 0.49; bayGroup.visible = true; },
+  };
+
   const propOrigin = new THREE.Object3D(); propOrigin.position.set(0, 0, 24.3); root.add(propOrigin);
 
-  return { root, propeller, bowPlanes, rudderGroup, sternPlanes, propOrigin, tubeDoors, tubeOffsets };
+  return { root, propeller, bowPlanes, rudderGroup, sternPlanes, propOrigin, tubeDoors, tubeOffsets, escapeBay };
 }

@@ -78,6 +78,10 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
         <span class="text-amber-200">GUARDS <strong data-dk-guards>4</strong></span>
         <span class="text-cyan-100"><strong data-dk-ammo>24/24</strong></span>
       </div>
+      <button type="button" data-dk-revive class="pointer-events-auto hidden fixed left-1/2 bottom-[max(7.6rem,calc(env(safe-area-inset-bottom)+7.2rem))] -translate-x-1/2 min-h-[40px] px-4 rounded-lg bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-display text-xs font-bold uppercase tracking-[0.08em] cursor-pointer shadow-lg overflow-hidden">
+        <span data-dk-revive-bar class="absolute inset-y-0 left-0 bg-white/35 pointer-events-none" style="width:0%"></span>
+        <span data-dk-revive-txt class="relative">REVIVE</span>
+      </button>
       <button type="button" data-dk-capture class="pointer-events-auto hidden fixed left-1/2 bottom-[max(4.6rem,calc(env(safe-area-inset-bottom)+4.2rem))] -translate-x-1/2 min-h-[42px] px-4 tac-panel border-cyan-300/85 text-cyan-100 font-display text-xs font-bold uppercase tracking-[0.08em] cursor-pointer shadow-[0_0_20px_rgba(34,211,238,0.28)]">
         <span class="relative">[ SIT · TAKE COMMAND ]</span>
       </button>
@@ -85,8 +89,9 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
         <div data-dk-knob class="w-10 h-10 rounded-full bg-cyan-300/45 border border-cyan-100/75 pointer-events-none"></div>
       </div>
       <div class="pointer-events-auto fixed right-[max(0.9rem,env(safe-area-inset-right))] bottom-[max(1.0rem,env(safe-area-inset-bottom))] flex items-end gap-2">
-        <button type="button" data-dk-reload class="w-12 h-12 rounded-full tac-btn text-[10px] font-display font-bold text-slate-100 cursor-pointer">R</button>
-        <button type="button" data-dk-fire class="w-20 h-20 rounded-full bg-amber-400/88 hover:bg-amber-300 border border-amber-200/80 text-slate-950 font-display text-xs font-bold uppercase tracking-wider touch-control cursor-pointer">FIRE</button>
+        <button type="button" data-dk-crouch aria-pressed="false" class="w-12 h-12 rounded-full tac-btn text-[10px] font-display font-bold text-slate-100 cursor-pointer transition-transform active:scale-95">CRCH</button>
+        <button type="button" data-dk-reload class="w-12 h-12 rounded-full tac-btn text-[10px] font-display font-bold text-slate-100 cursor-pointer transition-transform active:scale-95">R</button>
+        <button type="button" data-dk-fire class="w-20 h-20 rounded-full bg-amber-400/88 hover:bg-amber-300 border border-amber-200/80 text-slate-950 font-display text-xs font-bold uppercase tracking-wider touch-control cursor-pointer transition-transform active:scale-95">FIRE</button>
       </div>
     </div>
 
