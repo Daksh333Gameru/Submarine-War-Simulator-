@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { createEscapeArmoryBay } from '../interior/escapeArmoryBay.ts';
 
 /**
- * Builds the 3-compartment photorealistic walkable 3D submarine interior along
+ * Builds the 4-compartment photorealistic walkable 3D submarine interior along
  * canonical -Z (bow) to +Z (stern) with Sobel normal-mapped steel plating,
  * louvered naval machinery, detailed hydraulic periscope, watertight bulkheads,
- * twin V-block diesels, and shadow-receiving architecture.
+ * twin V-block diesels, and aft Armory & 4-Capsule Escape Bay.
  */
 export function buildInteriorModel(textures) {
   const root = new THREE.Group();
@@ -66,7 +67,6 @@ export function buildInteriorModel(textures) {
   addMesh(new THREE.CylinderGeometry(3.25, 3.25, 30.2, 36, 1, true), hullMat, 0, 1.55, -0.8, Math.PI / 2, 0, 0, root, false).receiveShadow = true;
   addMesh(new THREE.BoxGeometry(5.6, 0.16, 30.0), deckMat, 0, -0.08, -0.8, 0, 0, 0, root, false).receiveShadow = true;
   addMesh(new THREE.CircleGeometry(3.3, 28), steelMat, 0, 1.55, -15.8, 0, 0);
-  addMesh(new THREE.CircleGeometry(3.3, 28), steelMat, 0, 1.55, 14.2, 0, Math.PI);
 
   // Structural Hull Ribs, Overhead Caged Lamp Fixtures & Light Strips
   const ribGeo = track(new THREE.TorusGeometry(3.16, 0.115, 10, 30, Math.PI * 1.45));
@@ -130,6 +130,7 @@ export function buildInteriorModel(textures) {
   }
   addBulkhead(-6.2);
   addBulkhead(4.2);
+  addBulkhead(14.2);
 
   // 3. CENTRAL CONTROL ROOM / CIC (Z: -6.2 to +4.2) — Realistic Machined Hydraulic Periscope
   addMesh(new THREE.CylinderGeometry(0.72, 0.78, 0.12, 24), darkMetalMat, 0, 0.06, -1.4);
@@ -200,7 +201,13 @@ export function buildInteriorModel(textures) {
 
   // 5. AFT CREW QUARTERS & DETAILED DIESEL-ELECTRIC ENGINE ROOM (Z: +4.2 to +13.8)
   addMesh(new THREE.BoxGeometry(0.95, 2.35, 2.3), steelMat, -2.25, 1.18, 6.2);
-  for (const by of [0.42, 1.16, 1.9]) addMesh(new THREE.BoxGeometry(0.86, 0.14, 2.15), bunkMat, -2.18, by, 6.2);
+  for (const by of [0.42, 1.16, 1.9]) {
+    addMesh(new THREE.BoxGeometry(0.86, 0.14, 2.15), bunkMat, -2.18, by, 6.2);
+    addMesh(new THREE.BoxGeometry(0.05, 0.08, 2.15), darkMetalMat, -1.75, by + 0.08, 6.2);
+  }
+  for (const lz of [5.12, 7.28]) addMesh(new THREE.CylinderGeometry(0.03, 0.03, 2.25, 8), chromeMat, -1.76, 1.12, lz);
+  addMesh(new THREE.BoxGeometry(0.54, 1.95, 0.65), darkMetalMat, -2.24, 0.98, 7.82); // crew locker
+  addMesh(new THREE.BoxGeometry(0.54, 1.95, 0.65), darkMetalMat, 2.24, 0.98, 7.82); // crew locker
   addMesh(new THREE.BoxGeometry(0.92, 0.08, 1.95), gunmetalMat, 2.1, 0.78, 6.2);
   addMesh(new THREE.BoxGeometry(0.14, 0.76, 1.2), steelMat, 2.1, 0.38, 6.2);
 
@@ -209,23 +216,25 @@ export function buildInteriorModel(textures) {
     addMesh(new THREE.BoxGeometry(1.25, 1.55, 4.1), engineTealMat, gx, 0.8, 11.2);
     addMesh(new THREE.CylinderGeometry(0.32, 0.32, 3.85, 16), gunmetalMat, gx, 1.72, 11.2, Math.PI / 2);
     addMesh(new THREE.CylinderGeometry(0.11, 0.11, 1.4, 12), brassMat, gx - side * 0.4, 2.35, 10.6);
-    // Bolted diesel cylinder heads along engine block
     for (let cz = 9.7; cz <= 12.7; cz += 0.75) {
       addMesh(new THREE.BoxGeometry(0.46, 0.22, 0.42), darkMetalMat, gx - side * 0.22, 1.66, cz);
     }
   }
-  const driveShaft = new THREE.Group(); driveShaft.position.set(0, 0.42, 12.1);
-  addMesh(new THREE.CylinderGeometry(0.22, 0.22, 4.2, 18), chromeMat, 0, 0, 0, Math.PI / 2, 0, 0, driveShaft);
-  addMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 16), brassMat, 0, 0, -0.9, Math.PI / 2, 0, 0, driveShaft);
-  addMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 16), brassMat, 0, 0, 0.9, Math.PI / 2, 0, 0, driveShaft);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    addMesh(new THREE.BoxGeometry(0.06, 0.06, 0.32), darkMetalMat, Math.cos(a) * 0.3, Math.sin(a) * 0.3, -0.9, 0, 0, 0, driveShaft);
-  }
+  const driveShaft = new THREE.Group(); driveShaft.position.set(0, 0.42, 11.45);
+  addMesh(new THREE.CylinderGeometry(0.22, 0.22, 2.7, 18), chromeMat, 0, 0, 0, Math.PI / 2, 0, 0, driveShaft);
+  addMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 16), brassMat, 0, 0, -0.7, Math.PI / 2, 0, 0, driveShaft);
+  addMesh(new THREE.CylinderGeometry(0.38, 0.38, 0.22, 16), brassMat, 0, 0, 0.7, Math.PI / 2, 0, 0, driveShaft);
   root.add(driveShaft);
-  addMesh(new THREE.BoxGeometry(0.95, 0.06, 3.9), darkMetalMat, 0, 0.92, 12.1);
-  addMesh(new THREE.BoxGeometry(0.99, 0.07, 0.08), pipeYellowMat, 0, 0.92, 10.16);
-  addMesh(new THREE.BoxGeometry(0.99, 0.07, 0.08), pipeYellowMat, 0, 0.92, 14.04);
+  addMesh(new THREE.BoxGeometry(0.76, 0.06, 2.65), darkMetalMat, 0, 0.92, 11.45);
+  addMesh(new THREE.BoxGeometry(0.80, 0.07, 0.08), pipeYellowMat, 0, 0.92, 10.16);
+  addMesh(new THREE.BoxGeometry(0.80, 0.07, 0.08), pipeYellowMat, 0, 0.92, 12.74);
 
-  return { root, lampMat, yokeLeft, yokeRight, tubeLeds, driveShaft, dispose: () => disposables.forEach((d) => d.dispose()) };
+  // 6. AFT ARMORY & 4-CAPSULE EMERGENCY ESCAPE BAY (Z: +14.2 to +21.8)
+  const escapeBay = createEscapeArmoryBay(textures);
+  root.add(escapeBay.root);
+
+  return {
+    root, lampMat, yokeLeft, yokeRight, tubeLeds, driveShaft, escapeBay,
+    dispose: () => { escapeBay.dispose(); disposables.forEach((d) => d.dispose()); },
+  };
 }

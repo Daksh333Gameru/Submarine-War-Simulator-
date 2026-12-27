@@ -110,9 +110,22 @@ export function createInputModeManager(
     emit();
   };
 
+  const SYNTHETIC_MOUSE_GUARD_MS = 1200;
+  let lastTouchAt = -Infinity;
+
+  const isMobileCoarseOnly = () => {
+    if (typeof window === 'undefined') return false;
+    try {
+      return Boolean(window.matchMedia?.('(pointer: coarse) and (hover: none)').matches);
+    } catch { return false; }
+  };
+
+  const nowMs = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  const isSyntheticMouse = () => nowMs() - lastTouchAt < SYNTHETIC_MOUSE_GUARD_MS;
+
   const switchAutoLive = (next: ResolvedInputMode) => {
     if (pref !== 'auto' || next === resolved) return;
-    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    const now = nowMs();
     if (now - lastAutoSwitchAt < SWITCH_DEBOUNCE_MS) return;
     lastAutoSwitchAt = now;
     applyResolved(next);
@@ -125,23 +138,35 @@ export function createInputModeManager(
 
   const onPointerDown = (e: PointerEvent) => {
     if (pref !== 'auto') return;
-    if (e.pointerType === 'touch') switchAutoLive('mobile');
-    else if (e.pointerType === 'mouse' || e.pointerType === 'pen') switchAutoLive('pc');
+    if (e.pointerType === 'touch') {
+      lastTouchAt = nowMs();
+      switchAutoLive('mobile');
+    } else if (e.pointerType === 'mouse' || e.pointerType === 'pen') {
+      if (isSyntheticMouse() || isMobileCoarseOnly()) return;
+      switchAutoLive('pc');
+    }
   };
 
   const onTouchStart = () => {
+    lastTouchAt = nowMs();
     if (pref !== 'auto') return;
     switchAutoLive('mobile');
   };
 
+  const onTouchEnd = () => {
+    lastTouchAt = nowMs();
+  };
+
   const onMouseDown = () => {
     if (pref !== 'auto') return;
+    if (isSyntheticMouse() || isMobileCoarseOnly()) return;
     switchAutoLive('pc');
   };
 
   rt.listen(window, 'keydown', onKeyDown as EventListener, { capture: true });
   rt.listen(window, 'pointerdown', onPointerDown as EventListener, { passive: true, capture: true });
   rt.listen(window, 'touchstart', onTouchStart, { passive: true, capture: true });
+  rt.listen(window, 'touchend', onTouchEnd, { passive: true, capture: true });
   rt.listen(window, 'mousedown', onMouseDown, { passive: true, capture: true });
 
   // Sync initial data attribute

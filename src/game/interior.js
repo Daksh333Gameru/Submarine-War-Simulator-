@@ -39,8 +39,9 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
     new THREE.PointLight(0xdff2ff, 22, 14, 1.65),
     new THREE.PointLight(0xffdfb8, 16, 12, 1.7),
     new THREE.PointLight(0xffb870, 21, 13, 1.65),
+    new THREE.PointLight(0xffe0b2, 22, 14, 1.6),
   ];
-  [[-11.0], [-1.2], [6.2], [11.2]].forEach(([z], i) => {
+  [[-11.0], [-1.2], [6.2], [11.2], [17.8]].forEach(([z], i) => {
     compLights[i].position.set(0, 3.85, z);
     scene.add(compLights[i]);
   });
@@ -110,12 +111,13 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
 
   function applyLighting() {
     const detailed = quality !== 'low', isUltra = quality === 'ultra';
-    const cols = redAlert ? [0xff3224, 0xff3224, 0xff3224, 0xff3224] : [0xd2ecff, 0xdff2ff, 0xffdfb6, 0xffb86b];
+    const cols = redAlert ? [0xff3224, 0xff3224, 0xff3224, 0xff3224, 0xff3224] : [0xd2ecff, 0xdff2ff, 0xffdfb6, 0xffb86b, 0xffe0b2];
     hemi.color.setHex(redAlert ? 0xff4638 : 0x8db8d8);
     hemi.groundColor.setHex(redAlert ? 0x1e0608 : 0x0b1219);
     hemi.intensity = redAlert ? (detailed ? 0.24 : 0.65) : (isUltra ? 0.28 : detailed ? 0.42 : 0.96);
     model.lampMat.emissive.setHex(redAlert ? 0xff2a20 : 0xdff4ff);
     model.lampMat.emissiveIntensity = redAlert ? 2.6 : (isUltra ? 2.45 : 1.85);
+    model.escapeBay?.setAlertMode(redAlert);
     scene.fog.color.setHex(redAlert ? 0x160506 : 0x070e15);
     scene.background.setHex(redAlert ? 0x120405 : 0x050a0f);
     cicGlow.visible = detailed;
@@ -171,7 +173,7 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
       player.vz = THREE.MathUtils.damp(player.vz, (-normX * sinY - normZ * cosY) * WALK_SPEED, 11, dt);
       const prevX = player.x, prevZ = player.z, res = resolveInteriorMove(prevX, prevZ, prevX + player.vx * dt, prevZ + player.vz * dt);
       player.x = res.x; player.z = res.z;
-      player.room = player.z < -6.2 ? 'Torpedo Room' : player.z <= 4.2 ? 'Control Room' : player.z <= 8.4 ? 'Crew Quarters' : 'Engine Room';
+      player.room = player.z < -6.2 ? 'Torpedo Room' : player.z <= 4.2 ? 'Control Room' : player.z <= 8.4 ? 'Crew Quarters' : player.z <= 14.2 ? 'Engine Room' : 'Escape Bay';
       const spd = Math.hypot(player.x - prevX, player.z - prevZ) / Math.max(0.001, dt);
       if (spd > 0.2) player.bobPhase += dt * (6.2 + spd * 1.4);
       camPos.set(player.x, EYE_HEIGHT + Math.sin(player.bobPhase) * 0.032 * Math.min(1, spd / WALK_SPEED), player.z);
@@ -231,7 +233,7 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
   }
 
   return {
-    scene, camera, update, resize, setActive, setStation, resetToControlRoom, getNearbyStation, isNearPeriscope, setQuality, toggleRedAlert, setAutoRedAlert, resetRedAlert, addShake,
+    scene, camera, escapeBay: model.escapeBay, update, resize, setActive, setStation, resetToControlRoom, getNearbyStation, isNearPeriscope, setQuality, toggleRedAlert, setAutoRedAlert, resetRedAlert, addShake,
     isActive: () => active, isRedAlert: () => redAlert, getRoomName: () => player.room, getPlayerPos: () => ({ x: player.x, z: player.z }), dispose,
   };
 }

@@ -3,12 +3,12 @@ import * as THREE from 'three';
 const PLAYER_RADIUS = 0.34;
 const HULL_MAX_X = 2.56;
 const BOW_WALL_Z = -15.65;
-const AFT_WALL_Z = 14.05;
+const AFT_WALL_Z = 21.65;
 
 /**
  * Exact solid AABB colliders [minX, maxX, minZ, maxZ] matching every bulkhead,
- * doorway jamb, console, spare torpedo rack, bunk, table, generator, and shaft
- * in interiorModel.js — leaving every empty floor area fully walkable.
+ * doorway jamb, console, spare torpedo rack, bunk, table, generator, shaft,
+ * armory gun rack, and escape pod bay leaving every floor area walkable.
  */
 const SOLID_BOXES = [
   // Forward watertight bulkhead at Z = -6.2 (clear central doorway: X in [-0.76, +0.76])
@@ -18,6 +18,10 @@ const SOLID_BOXES = [
   // Aft watertight bulkhead at Z = +4.2 (clear central doorway: X in [-0.76, +0.76])
   [-3.0, -0.76, 4.02, 4.38],
   [0.76, 3.0, 4.02, 4.38],
+
+  // Escape Bay bulkhead at Z = +14.2 (clear central doorway: X in [-0.76, +0.76])
+  [-3.0, -0.76, 14.02, 14.38],
+  [0.76, 3.0, 14.02, 14.38],
 
   // Forward Torpedo Room: bow breech bank + port & starboard spare torpedo cradles
   [-1.18, 1.18, -15.8, -15.18],
@@ -30,12 +34,17 @@ const SOLID_BOXES = [
   [-2.8, -1.96, -2.9, 0.3],
   [1.94, 2.8, -2.9, 0.3],
 
-  // Aft Crew Quarters & Engine Room: bunks, mess table, twin diesel generators & drive shaft rail
+  // Aft Crew Quarters & Engine Room: bunks, mess table, twin diesel generators & clear shaft rail
   [-2.8, -1.77, 5.05, 7.35],
   [1.64, 2.8, 5.22, 7.18],
   [-2.8, -1.22, 9.15, 13.25],
   [1.22, 2.8, 9.15, 13.25],
-  [-0.48, 0.48, 10.15, 14.2],
+  [-0.38, 0.38, 10.15, 12.85],
+
+  // Escape Bay & Armory: port gun rack, starboard O2 bench, aft 4-pod launch row
+  [-2.7, -1.92, 15.5, 18.4],
+  [1.92, 2.7, 15.7, 18.1],
+  [-2.6, 2.6, 19.35, 21.8],
 ];
 
 // Circular solid obstacles [cx, cz, radius]
