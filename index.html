@@ -27,7 +27,24 @@
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body class="bg-[#062233] text-slate-100 overflow-hidden select-none touch-none">
+    <div id="sws-boot-loader" style="position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#0b3550 0%,#041724 72%);color:#e0f2fe;font-family:system-ui,-apple-system,sans-serif;transition:opacity 0.4s ease;">
+      <div style="font-size:clamp(1.25rem,4vw,2rem);font-weight:800;letter-spacing:0.14em;text-transform:uppercase;text-shadow:0 2px 18px rgba(56,189,248,0.4);">Submarine War Simulator</div>
+      <div style="margin-top:0.55rem;font-size:0.78rem;letter-spacing:0.18em;text-transform:uppercase;color:#7dd3fc;opacity:0.9;">Initializing Systems...</div>
+      <div style="margin-top:1.1rem;width:min(240px,64vw);height:4px;border-radius:999px;background:rgba(148,163,184,0.22);overflow:hidden;">
+        <div style="width:45%;height:100%;border-radius:999px;background:linear-gradient(90deg,#0284c7,#67e8f9);animation:sws-load 1.2s ease-in-out infinite;"></div>
+      </div>
+      <style>@keyframes sws-load{0%{transform:translateX(-110%)}100%{transform:translateX(230%)}}</style>
+    </div>
     <div id="root"></div>
+    <script>
+      (function(){
+        var loader = document.getElementById('sws-boot-loader'), root = document.getElementById('root'), done = false;
+        function hide(){ if(done||!loader) return; done=true; loader.style.opacity='0'; loader.style.pointerEvents='none'; setTimeout(function(){ loader.remove(); }, 450); }
+        var obs = new MutationObserver(function(){ if(root && root.children.length > 0){ obs.disconnect(); setTimeout(hide, 220); } });
+        if(root) obs.observe(root, { childList: true, subtree: true });
+        setTimeout(hide, 9000);
+      })();
+    </script>
     <script type="module" src="./src/main.tsx"></script>
   </body>
 </html>

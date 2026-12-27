@@ -103,7 +103,7 @@ export function createDeckHijack(
     crouched = false; eyeHeight = EYE_STAND; recoil = 0; recoilPitch = 0; recoilYaw = 0; spreadBloom = 0; hitFlash = 0; hitHeadshot = false; hurtFlash = 0;
     elapsed = 0; bobPhase = 0; doorAnnounced = false; sitRequested = false; muzzleLightT = 0;
     if (!camera.parent) scene.add(camera);
-    savedNear = camera.near; savedFov = camera.fov || 52; camera.near = 0.05; ads.reset(camera, ADS_HIP_FOV);
+    savedNear = camera.near; savedFov = camera.fov || 52; camera.near = 0.05; camera.far = Math.max(camera.far || 1200, 1200); ads.reset(camera, ADS_HIP_FOV);
     hideDeckRadome(ship); bridge.mount(ship); bridge.setDoorOpen(false); buildDeck();
     if (deckGroup) crewAI.spawn(deckGroup, quality);
     window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);

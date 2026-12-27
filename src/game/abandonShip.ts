@@ -16,31 +16,17 @@ export const HIJACK_BONUS: Record<string, number> = { easy: 150, normal: 220, ha
 const CRISIS_SEC = 5.0;
 
 export interface AbandonShipDeps {
-  container: HTMLElement;
-  scene: any;
-  camera: any;
-  domElement: HTMLElement;
-  submarine: any;
+  container: HTMLElement; scene: any; camera: any; domElement: HTMLElement; submarine: any;
   interior?: { scene: any; camera: any; escapeBay?: any } | null;
   warmup: { acquire: (q: string) => any };
-  getShips: () => any[];
-  getDifficulty: () => string;
-  getQuality: () => string;
-  isTutorialActive: () => boolean;
+  getShips: () => any[]; getDifficulty: () => string; getQuality: () => string; isTutorialActive: () => boolean;
   lightPool?: LightPool;
-  onSound: (kind: string, arg?: any) => void;
-  onSplash: (x: number, z: number, r: number, s: number) => void;
-  onStopEnemyFire: () => void;
-  onEnterSequence: () => void;
-  onCaptured: (hijackBonus: number) => void;
+  onSound: (kind: string, arg?: any) => void; onSplash: (x: number, z: number, r: number, s: number) => void;
+  onStopEnemyFire: () => void; onEnterSequence: () => void; onCaptured: (hijackBonus: number) => void;
   onEnterCapturedShip: (ship: any, hijackBonus: number, pose: BridgePose) => void;
-  onSubDestroyed: (isSurrender?: boolean) => void;
-  onSurrendered: () => void;
-  onExplosionLost?: () => void;
-  onFailed: () => void;
-  onCutsceneStart?: () => void;
-  onCutsceneSkipReq?: (fallback: () => void) => void;
-  onPhaseChange?: (phase: AbandonState) => void;
+  onSubDestroyed: (isSurrender?: boolean) => void; onSurrendered: () => void;
+  onExplosionLost?: () => void; onFailed: () => void; onCutsceneStart?: () => void;
+  onCutsceneSkipReq?: (fallback: () => void) => void; onPhaseChange?: (phase: AbandonState) => void;
 }
 
 /**
@@ -122,14 +108,25 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     deps.onCutsceneStart?.(); deps.onPhaseChange?.(state);
   }
 
+  let deckTransitioning = false;
   function startDeck() {
-    if (state !== 'BOARDING_SHIP') return;
+    if (deckTransitioning || state === 'DECK_HIJACK') return;
+    if (state !== 'BOARDING_SHIP' && state !== 'SDV_ESCAPE') return;
     if (!targetShip || !targetShip.alive) targetShip = findNearestAliveShip();
     if (!targetShip) { fail(); return; }
-    sdv.cleanup(); board.cleanup(); deps.onStopEnemyFire(); deps.onSound('stopAllCutscene', 150);
+    deckTransitioning = true;
+    try { sdv.cleanup(); } catch (e) { console.error('[AbandonShip] sdv.cleanup:', e); }
+    try { board.cleanup(); } catch (e) { console.error('[AbandonShip] board.cleanup:', e); }
+    deps.onStopEnemyFire(); deps.onSound('stopAllCutscene', 150);
     state = 'DECK_HIJACK'; transitionFade = 0.7;
-    deck.start(targetShip, deps.getDifficulty(), deps.getQuality());
-    hud.setMode('DECK_HIJACK'); hud.updateDeck(deck.getInitialHud());
+    hud.setSkipLabel(''); hud.updateSurrender('', 0); hud.setMode('DECK_HIJACK');
+    try {
+      deck.start(targetShip, deps.getDifficulty(), deps.getQuality());
+      hud.updateDeck(deck.getInitialHud());
+    } catch (e) {
+      console.error('[AbandonShip] deck.start failed:', e);
+    }
+    deckTransitioning = false;
     deps.onSound('spray'); deps.onPhaseChange?.(state);
   }
 
@@ -205,9 +202,14 @@ export function createAbandonShip(deps: AbandonShipDeps) {
       if (res.outcome === 'fail') fail();
       return true;
     }
-    if (state === 'BOARDING_SHIP') { if (board.update(dt)) startDeck(); return true; }
+    if (state === 'BOARDING_SHIP') {
+      try { if (board.update(dt)) startDeck(); } catch (e) { console.error('[AbandonShip] board.update:', e); startDeck(); }
+      return true;
+    }
     if (state === 'DECK_HIJACK') {
-      const res = deck.update(dt); hud.updateDeck(res.hud);
+      let res: ReturnType<typeof deck.update>;
+      try { res = deck.update(dt); } catch (e) { console.error('[AbandonShip] deck.update:', e); return true; }
+      hud.updateDeck(res.hud);
       if (res.outcome === 'fail') fail();
       else if (res.outcome === 'captured') {
         const bonus = HIJACK_BONUS[deps.getDifficulty()] || 220, captured = targetShip, pose = deck.getBridgePose();
@@ -229,7 +231,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   function releaseBridge() { crewAI.cleanup(); bridge.unmount(); }
 
   function cleanup(resetFlag = true) {
-    fireCrisis?.stop(); explosion.cleanup(); deploy.reset(); sdv.cleanup(); board.cleanup(); deck.cleanup();
+    deckTransitioning = false; fireCrisis?.stop(); explosion.cleanup(); deploy.reset(); sdv.cleanup(); board.cleanup(); deck.cleanup();
     surrender.cleanup(); crewAI.cleanup(); bridge.unmount(); hud.reset(); deps.onSound('stopAllCutscene', 150);
     state = 'IDLE'; alertTimer = CRISIS_SEC; klaxonCd = 0; transitionFade = 0; expBeat = 1; targetShip = null;
     if (resetFlag) triggeredThisMatch = false;

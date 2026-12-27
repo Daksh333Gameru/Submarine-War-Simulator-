@@ -56,7 +56,7 @@ export function createSdvEscape(
     streaks = new THREE.InstancedMesh(stGeo, stMat, STREAK_COUNT); streaks.frustumCulled = false; camera.add(streaks);
     const bGeo = new THREE.SphereGeometry(0.055, 5, 4), bMat = new THREE.MeshBasicMaterial({ color: 0xcffafe, transparent: true, opacity: 0.35, depthWrite: false });
     bubbles = new THREE.InstancedMesh(bGeo, bMat, BUBBLE_COUNT); bubbles.frustumCulled = false; scene.add(bubbles);
-    const dGeo = new THREE.DodecahedronGeometry(0.95, 0), dMat = new THREE.MeshStandardMaterial({ color: 0x3b4956, roughness: 0.72, metalness: 0.58 });
+    const dGeo = new THREE.BoxGeometry(0.85, 0.08, 0.48), dMat = new THREE.MeshStandardMaterial({ color: 0x3b4956, roughness: 0.72, metalness: 0.58 });
     debris = new THREE.InstancedMesh(dGeo, dMat, DEBRIS_COUNT); debris.frustumCulled = false; scene.add(debris);
     const rGeo = new THREE.RingGeometry(4.5, 4.95, 28); rGeo.rotateX(-Math.PI / 2); ringMesh = new THREE.Mesh(rGeo, ringMat); ringMesh.position.set(0, -999, 0); scene.add(ringMesh);
     // Grounded naval boarding ladder sonar beacon near warship hull

@@ -184,10 +184,10 @@ export function initSubmarineGame(container) {
   mp = createMpCoordinator({
     container, scene, onFireTorpedo: fireTorpedo, onSonarPing: () => audio.threat?.playSonarPing?.(), onSquelch: () => audio.ui?.playClick?.(),
     onPhaseSync: (p) => { if (p === 'SDV_ESCAPE' || p === 'SURRENDER') { subAbandoned = true; clearAllActiveProjectiles(); } },
-    onReturnToMenu: () => resetToMenuShowcase(true), onLaunchMatch: (diff) => startMission(diff, true, true), onModalChange: syncModalInput,
+    onReturnToMenu: () => resetToMenuShowcase(true), onLaunchMatch: (diff) => startMission(diff, false, true), onModalChange: syncModalInput,
     onSkipApproved: () => abandonShip.skipCurrentCutscene(), onSkipLabel: (label) => abandonShip.setSkipLabel(label),
   });
-  menu = createMainMenu(container, { initialMuted: audio.isMuted(), initialCoins: getCoins(), onPlay: (diff) => startMission(diff, true, false), onOpenMultiplayer: () => mp.openLobby(), onOpenCrewShop: () => crewShop.open(), onOpenSettings: () => settingsModal.open(false), onToggleMute: toggleMute });
+  menu = createMainMenu(container, { initialMuted: audio.isMuted(), initialCoins: getCoins(), onPlay: (diff) => startMission(diff, false, false), onOpenMultiplayer: () => mp.openLobby(), onOpenCrewShop: () => crewShop.open(), onOpenSettings: () => settingsModal.open(false), onToggleMute: toggleMute });
   const urlRoom = new URLSearchParams(window.location.search).get('room'); if (urlRoom) mp.openLobby(urlRoom);
   settingsModal = createSettingsModal(container, { initialQuality: quality, initialControlPref: inputMode.getPref(), initialMouseSens: inputMode.getSensitivity(), initialMuted: audio.isMuted(), onSetQuality: setQuality, onSetControlPref: setControlPref, onSetMouseSens: (v) => inputMode.setSensitivity(v), onToggleMute: toggleMute, onReturnToMenu: requestExitMatch, onReplayTutorial: () => { if (isInMenu()) startMission(difficulty, false, false); tutorial.replay(); }, onOpenChange: syncModalInput });
   victoryModal = createVictoryModal(container, { onPlayAgain: () => startMission(difficulty, false, false), onOpenCrewShop: () => crewShop.open(), onMainMenu: () => resetToMenuShowcase(false), onOpenChange: syncModalInput }); defeatModal = createDefeatModal(container, { onTryAgain: () => startMission(difficulty, false, false), onOpenCrewShop: () => crewShop.open(), onMainMenu: () => resetToMenuShowcase(false), onOpenChange: syncModalInput });

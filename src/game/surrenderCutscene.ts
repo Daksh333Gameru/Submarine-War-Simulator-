@@ -140,9 +140,9 @@ export function createSurrenderCutscene(
       wheelGrp.rotation.y = wU * Math.PI * 2.5; hatchPivot.rotation.z = lU * 2.05;
       if (!didHatch && time > 0.18) { didHatch = true; opts.onSound?.('hatch'); opts.onSound?.('escapeBay'); }
       for (let i = 0; i < steamList.length; i++) {
-        const st = steamList[i], sp = (time * 1.1 + st.phase) % 1, sc = 1.2 + sp * 2.6;
-        st.sp.position.set(hatchWorld.x + Math.sin(i * 3.1) * 0.55, hatchWorld.y + sp * 2.8, hatchWorld.z + Math.cos(i * 2.4) * 0.55);
-        st.sp.scale.set(sc, sc, 1); st.mat.opacity = lU * Math.sin(sp * Math.PI) * 0.34;
+        const st = steamList[i], sp = (time * 1.1 + st.phase) % 1, sc = 0.95 + sp * 1.8;
+        st.sp.position.set(hatchWorld.x + Math.sin(i * 3.1) * 0.45, hatchWorld.y + sp * 2.4, hatchWorld.z + Math.cos(i * 2.4) * 0.45);
+        st.sp.scale.set(sc, sc, 1); st.mat.opacity = lU * Math.sin(sp * Math.PI) * 0.18;
       }
       const dropU = THREE.MathUtils.clamp((time - 0.55) / 0.85, 0, 1);
       if (dropU < 1) {

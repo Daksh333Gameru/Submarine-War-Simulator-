@@ -56,9 +56,25 @@ export function createSubExplosionCutscene(
   intWash.position.set(0, 2.2, -2.0); intWash.frustumCulled = false; intRoot.add(intWash);
   (opts.interiorScene || scene).add(intRoot);
 
-  // Beat 2: Towering fireball, thick dark smoke & foaming water-eruption sprites
+  const makeSoftFireballTex = () => {
+    const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
+    const cx = cv.getContext('2d');
+    if (cx) {
+      const g = cx.createRadialGradient(64, 64, 2, 64, 64, 54);
+      g.addColorStop(0.0, 'rgba(255,252,225,0.95)');
+      g.addColorStop(0.26, 'rgba(255,190,74,0.82)');
+      g.addColorStop(0.58, 'rgba(235,78,16,0.38)');
+      g.addColorStop(0.84, 'rgba(120,20,0,0.06)');
+      g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+      cx.fillStyle = g; cx.fillRect(0, 0, 128, 128);
+    }
+    const tx = new THREE.CanvasTexture(cv); tx.needsUpdate = true; return tx;
+  };
+  const fireballTex = makeSoftFireballTex();
+
+  // Beat 2: Towering soft radial fireball, thick dark smoke & foaming water-eruption sprites
   const fireSprites = Array.from({ length: FIRE_N }, (_, i) => {
-    const mat = new THREE.SpriteMaterial({ map: sprites.flame, color: i % 3 === 0 ? 0xfff3c4 : 0xff6e14, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = new THREE.SpriteMaterial({ map: fireballTex, color: i % 3 === 0 ? 0xfff3c4 : 0xff7418, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     const sp = new THREE.Sprite(mat); sp.frustumCulled = false; root.add(sp);
     return { sp, mat, ang: (i / FIRE_N) * Math.PI * 2 + (i % 3) * 0.4, spd: 2.5 + (i % 5) * 1.65, up: 4.5 + (i % 4) * 2.6, base: 5.2 + (i % 4) * 2.4 };
   });
@@ -209,7 +225,7 @@ export function createSubExplosionCutscene(
     wreckSplit.dispose();
     intFlames.forEach((f) => f.mat.dispose()); intSteam.forEach((s) => s.mat.dispose()); intWash.geometry.dispose(); intWashMat.dispose();
     fireSprites.forEach((f) => f.mat.dispose()); smokeSprites.forEach((s) => s.mat.dispose()); foamSprites.forEach((f) => f.mat.dispose());
-    debrisGeo.dispose(); debrisMat.dispose(); debris.dispose(); sprites.dispose();
+    debrisGeo.dispose(); debrisMat.dispose(); debris.dispose(); fireballTex.dispose(); sprites.dispose();
   }
 
   return { start, update, finish, cleanup, isActive: () => active, dispose };

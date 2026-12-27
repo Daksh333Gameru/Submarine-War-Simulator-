@@ -129,22 +129,22 @@ export function createHandlebarRig(): HandlebarRig {
   const gripMat = track(new THREE.MeshStandardMaterial({ color: 0x0f161e, roughness: 0.88, metalness: 0.08 }));
   const hoodMat = track(new THREE.MeshStandardMaterial({ color: 0xc97b18, roughness: 0.48, metalness: 0.25 }));
 
-  const hood = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.18, 0.34)), hoodMat);
-  hood.position.set(0, -0.285, -0.66);
-  const cross = new THREE.Mesh(track(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 8)), metalMat);
-  cross.rotation.z = Math.PI / 2; cross.position.set(0, -0.205, -0.50);
-  const gripGeo = track(new THREE.CylinderGeometry(0.032, 0.032, 0.18, 8));
+  const hood = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.16, 0.34)), hoodMat);
+  hood.position.set(0, -0.32, -0.66);
+  const cross = new THREE.Mesh(track(new THREE.CylinderGeometry(0.020, 0.020, 0.72, 8)), metalMat);
+  cross.rotation.z = Math.PI / 2; cross.position.set(0, -0.245, -0.50);
+  const gripGeo = track(new THREE.CylinderGeometry(0.030, 0.030, 0.18, 8));
   gripGeo.rotateZ(Math.PI / 2);
-  const gripL = new THREE.Mesh(gripGeo, gripMat); gripL.position.set(-0.32, -0.205, -0.47);
-  const gripR = new THREE.Mesh(gripGeo, gripMat); gripR.position.set(0.32, -0.205, -0.47);
-  const stemL = new THREE.Mesh(track(new THREE.CylinderGeometry(0.018, 0.018, 0.18, 6)), metalMat);
-  stemL.position.set(-0.14, -0.255, -0.58); stemL.rotation.x = 0.85;
+  const gripL = new THREE.Mesh(gripGeo, gripMat); gripL.position.set(-0.32, -0.245, -0.47);
+  const gripR = new THREE.Mesh(gripGeo, gripMat); gripR.position.set(0.32, -0.245, -0.47);
+  const stemL = new THREE.Mesh(track(new THREE.CylinderGeometry(0.018, 0.018, 0.16, 6)), metalMat);
+  stemL.position.set(-0.14, -0.285, -0.58); stemL.rotation.x = 0.85;
   const stemR = stemL.clone(); stemR.position.x = 0.14;
 
   const lensMat = track(new THREE.MeshBasicMaterial({ color: 0xdffbff }));
-  const noseLamp = new THREE.Mesh(track(new THREE.CircleGeometry(0.052, 12)), lensMat);
-  noseLamp.position.set(0, -0.275, -0.832); noseLamp.rotation.y = Math.PI;
-  const lampRing = new THREE.Mesh(track(new THREE.RingGeometry(0.052, 0.068, 12)), metalMat);
+  const noseLamp = new THREE.Mesh(track(new THREE.CircleGeometry(0.048, 12)), lensMat);
+  noseLamp.position.set(0, -0.305, -0.832); noseLamp.rotation.y = Math.PI;
+  const lampRing = new THREE.Mesh(track(new THREE.RingGeometry(0.048, 0.062, 12)), metalMat);
   lampRing.position.copy(noseLamp.position); lampRing.rotation.copy(noseLamp.rotation);
 
   const canvas = document.createElement('canvas');
@@ -153,12 +153,12 @@ export function createHandlebarRig(): HandlebarRig {
   const dialTex = track(new THREE.CanvasTexture(canvas));
   dialTex.colorSpace = THREE.SRGBColorSpace;
   const dialMat = track(new THREE.MeshBasicMaterial({ map: dialTex }));
-  // Raised cleanly ABOVE the black handlebar rod so distance readout ("70m") is never clipped
-  const dialStem = new THREE.Mesh(track(new THREE.BoxGeometry(0.026, 0.09, 0.022)), metalMat);
-  dialStem.position.set(0, -0.16, -0.51);
-  const dial = new THREE.Mesh(track(new THREE.CircleGeometry(0.078, 16)), dialMat);
-  dial.position.set(0, -0.102, -0.505); dial.rotation.x = -0.34;
-  const bezel = new THREE.Mesh(track(new THREE.RingGeometry(0.076, 0.092, 16)), metalMat);
+  // Compact compass badge positioned low so forward underwater view stays wide open
+  const dialStem = new THREE.Mesh(track(new THREE.BoxGeometry(0.022, 0.065, 0.020)), metalMat);
+  dialStem.position.set(0, -0.205, -0.51);
+  const dial = new THREE.Mesh(track(new THREE.CircleGeometry(0.056, 16)), dialMat);
+  dial.position.set(0, -0.162, -0.505); dial.rotation.x = -0.34;
+  const bezel = new THREE.Mesh(track(new THREE.RingGeometry(0.055, 0.066, 16)), metalMat);
   bezel.position.copy(dial.position); bezel.rotation.copy(dial.rotation);
 
   const arms = createFirstPersonArmsRig('sdv');

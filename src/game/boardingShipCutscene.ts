@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFirstPersonArmsRig } from './playerViewmodel.ts';
+import { acquireCutsceneSprites } from '../cutscenes/cutsceneSprites.ts';
 
 const DURATION = 2.55;
 const _pos = new THREE.Vector3();
@@ -18,12 +19,13 @@ export function createBoardingShipCutscene(
   onSplash?: (x: number, z: number, r: number, s: number) => void,
   onCallout?: (text: string) => void
 ) {
+  const sprites = acquireCutsceneSprites();
   let active = false, time = 0, ship: any = null, rungIdx = 0, didVault = false, savedNear = 0.5;
   let ladderGroup: THREE.Group | null = null;
   let handsRig: ReturnType<typeof createFirstPersonArmsRig> | null = null;
-  let splashMesh: THREE.InstancedMesh | null = null;
+  let splashSprites: THREE.Sprite[] = [];
   const disposables: any[] = [];
-  const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
+  const _v = new THREE.Vector3();
 
   function buildTemporary() {
     const steelMat = new THREE.MeshStandardMaterial({ color: 0x2a3745, roughness: 0.45, metalness: 0.72 });
@@ -47,13 +49,14 @@ export function createBoardingShipCutscene(
     handsRig = createFirstPersonArmsRig('ladder');
     camera.add(handsRig.root);
 
-    const spGeo = new THREE.SphereGeometry(0.11, 5, 4);
-    const spMat = new THREE.MeshBasicMaterial({ color: 0xe0f6ff, transparent: true, opacity: 0.45, depthWrite: false });
-    splashMesh = new THREE.InstancedMesh(spGeo, spMat, 22);
-    splashMesh.frustumCulled = false;
-    scene.add(splashMesh);
+    const spMat = new THREE.SpriteMaterial({ map: sprites.foam, color: 0xdff4ff, transparent: true, opacity: 0.28, depthWrite: false });
+    splashSprites = [];
+    for (let i = 0; i < 18; i++) {
+      const sp = new THREE.Sprite(spMat); sp.scale.set(0.55, 0.55, 1); sp.frustumCulled = false;
+      scene.add(sp); splashSprites.push(sp);
+    }
 
-    disposables.push(steelMat, railMat, rungGeo, railGeo, spGeo, spMat);
+    disposables.push(steelMat, railMat, rungGeo, railGeo, spMat);
   }
 
   function start(targetShip: any) {
@@ -120,18 +123,17 @@ export function createBoardingShipCutscene(
     camera.position.copy(_pos);
     camera.lookAt(_look);
 
-    // Spray foam droplets along hull side
-    if (splashMesh) {
-      _q.identity();
-      for (let i = 0; i < 22; i++) {
-        const p = (time * 1.6 + i / 22) % 1;
+    // Soft feathered spray droplets along hull side
+    if (splashSprites.length > 0) {
+      for (let i = 0; i < splashSprites.length; i++) {
+        const sp = splashSprites[i];
         if (time < 1.35) {
-          _v.set(4.15 + Math.sin(i * 3.1) * 0.5, 0.1 + p * 1.85, 16.0 + (i % 7) * 0.5).applyMatrix4(mw);
-          _s.setScalar((1 - p) * 1.25);
-        } else { _v.set(0, -999, 0); _s.setScalar(0.001); }
-        _m4.compose(_v, _q, _s); splashMesh.setMatrixAt(i, _m4);
+          const p = (time * 1.45 + i / splashSprites.length) % 1;
+          _v.set(4.15 + Math.sin(i * 3.1) * 0.45, 0.1 + p * 1.8, 16.0 + (i % 6) * 0.55).applyMatrix4(mw);
+          sp.position.copy(_v); sp.visible = true;
+          const sc = 0.35 + (1 - p) * 0.45; sp.scale.set(sc, sc, 1);
+        } else sp.visible = false;
       }
-      splashMesh.instanceMatrix.needsUpdate = true;
     }
 
     return time >= DURATION;
@@ -139,15 +141,13 @@ export function createBoardingShipCutscene(
 
   function cleanup() {
     active = false; time = 0; rungIdx = 0; didVault = false;
-    if (handsRig) { camera.remove(handsRig.root); handsRig.dispose(); handsRig = null; }
-    if (ladderGroup && ship?.parts?.root) ship.parts.root.remove(ladderGroup);
-    ladderGroup = null;
-    if (splashMesh) { scene.remove(splashMesh); splashMesh.dispose(); splashMesh = null; }
-    for (const d of disposables) d.dispose();
-    disposables.length = 0;
+    try { if (handsRig) { camera.remove(handsRig.root); handsRig.dispose(); } } catch { /* ignore */ } handsRig = null;
+    if (ladderGroup && ship?.parts?.root) ship.parts.root.remove(ladderGroup); ladderGroup = null;
+    for (const sp of splashSprites) scene.remove(sp); splashSprites.length = 0;
+    for (const d of disposables) try { d.dispose(); } catch { /* ignore */ } disposables.length = 0;
     if (ship) { camera.near = savedNear || 0.5; camera.updateProjectionMatrix(); }
     ship = null;
   }
 
-  return { start, update, cleanup, isActive: () => active, dispose: cleanup };
+  return { start, update, cleanup, isActive: () => active, dispose: () => { cleanup(); sprites.dispose(); } };
 }

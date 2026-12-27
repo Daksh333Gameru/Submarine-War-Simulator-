@@ -148,32 +148,33 @@ export function createDeployCutscene(
       const u = (elapsed - BEAT_1_END) / (TOTAL_DUR - BEAT_1_END); intGroup.visible = false; launchGroup.visible = true;
       if (scene.fog) { (scene.fog as THREE.FogExp2).color.copy(_uwColor); (scene.fog as THREE.FogExp2).density = 0.011; }
       if (scene.background instanceof THREE.Color) scene.background.copy(_uwColor);
-      const subY = Math.min(-7.2, sub?.parts?.root ? sub.parts.root.position.y : subPos.y);
+      const subY = Math.min(-7.6, sub?.parts?.root ? sub.parts.root.position.y : subPos.y);
       if (sub?.parts?.root) sub.parts.root.position.y = subY;
       sub?.parts?.escapeBay?.setDoorOpen?.(Math.min(1, u * 3.5));
       const fwdX = -Math.sin(subHeading), fwdZ = -Math.cos(subHeading), rX = Math.cos(subHeading), rZ = -Math.sin(subHeading);
       const bayX = subPos.x - fwdX * 2.8, bayZ = subPos.z - fwdZ * 2.8;
       if (lightPool) { lightPool.alarmGlow.intensity = 0; lightPool.sdvLamp.position.set(bayX + rX * 6, subY + 5, bayZ + rZ * 6); lightPool.sdvLamp.intensity = 6.0; }
       for (let i = 0; i < 4; i++) {
-        const cap = extCapsules[i], delay = i * 0.07, lu = Math.max(0, Math.min(1, (u - delay) / (1 - delay))), ease = Math.pow(lu, 0.85);
-        const aftDist = 2.0 + ease * (72 + i * 14), sideSpread = (i - 1.5) * (1.2 + ease * 14.5);
-        const clampedY = Math.min(-2.1, subY + 3.8 + Math.sin(ease * Math.PI * 0.72) * 14.0 - ease * 1.5);
+        const cap = extCapsules[i], delay = i * 0.11, lu = Math.max(0, Math.min(1, (u - delay) / (1 - delay))), ease = Math.pow(lu, 0.88);
+        const aftDist = 2.0 + ease * (68 + (i % 2) * 18 + i * 9);
+        const sideSpread = (i - 1.5) * (1.5 + ease * (11.0 + (i % 2) * 5.5)) + Math.sin(ease * Math.PI + i * 1.4) * 2.8;
+        const clampedY = Math.min(-3.0, subY + 3.6 + Math.sin(ease * Math.PI * 0.78) * (7.5 + (i % 2) * 3.0) - ease * 1.2);
         cap.root.position.set(bayX - fwdX * aftDist + rX * sideSpread, clampedY, bayZ - fwdZ * aftDist + rZ * sideSpread);
-        cap.root.rotation.set(Math.PI * 0.44 + ease * 0.14, subHeading + Math.PI + (i - 1.5) * 0.14, 0);
+        cap.root.rotation.set(Math.PI * 0.44 + ease * 0.14, subHeading + Math.PI + (i - 1.5) * 0.18 + Math.cos(ease * Math.PI) * 0.12, 0);
         cap.thrustMat.opacity = lu > 0 ? 0.82 * (1 - lu * 0.3) : 0; cap.thrustPlume.scale.set(1, 0.9 + Math.sin(elapsed * 40 + i) * 0.25, 1);
       }
       for (let i = 0; i < burstSprites.length; i++) {
         const bs = burstSprites[i], p = Math.min(1, u * 2.2), sc = 1.6 + p * 4.2;
-        bs.sp.position.set(bayX + rX * (bs.ox + Math.cos(bs.ang) * p * 5.2), Math.min(-1.5, subY + 3.6 + p * 4.5), bayZ + rZ * (bs.ox + Math.sin(bs.ang) * p * 5.2));
-        bs.sp.scale.set(sc, sc, 1); bs.mat.opacity = Math.max(0, (1 - p) * 0.58);
+        bs.sp.position.set(bayX + rX * (bs.ox + Math.cos(bs.ang) * p * 5.2), Math.min(-2.8, subY + 3.6 + p * 3.8), bayZ + rZ * (bs.ox + Math.sin(bs.ang) * p * 5.2));
+        bs.sp.scale.set(sc, sc, 1); bs.mat.opacity = Math.max(0, (1 - p) * 0.50);
       }
       for (let i = 0; i < bubbleSprites.length; i++) {
-        const b = bubbleSprites[i], p = (elapsed * 1.9 + b.phase) % 1, pod = extCapsules[b.podIdx].root.position, sc = 0.28 + p * 0.55;
-        b.sp.position.set(pod.x + fwdX * (1.2 + p * 12.0) + Math.sin(i * 4.1) * 0.65, Math.min(-1.2, pod.y - 0.5 + p * 1.6), pod.z + fwdZ * (1.2 + p * 12.0) + Math.cos(i * 3.7) * 0.65);
-        b.sp.scale.set(sc, sc, 1); b.mat.opacity = (1 - p) * 0.44;
+        const b = bubbleSprites[i], p = (elapsed * 1.9 + b.phase) % 1, pod = extCapsules[b.podIdx].root.position, sc = 0.26 + p * 0.48;
+        b.sp.position.set(pod.x + fwdX * (1.2 + p * 12.0) + Math.sin(i * 4.1) * 0.65, Math.min(-2.4, pod.y - 0.5 + p * 1.4), pod.z + fwdZ * (1.2 + p * 12.0) + Math.cos(i * 3.7) * 0.65);
+        b.sp.scale.set(sc, sc, 1); b.mat.opacity = (1 - p) * 0.38;
       }
-      _pos.set(bayX + rX * (22 + u * 26) - fwdX * (14 + u * 18), Math.min(-3.4, subY + 4.4 + u * 1.2), bayZ + rZ * (22 + u * 26) - fwdZ * (14 + u * 18));
-      _look.set(bayX - fwdX * (12 + u * 48), Math.min(-3.0, subY + 4.0 + u * 3.2), bayZ - fwdZ * (12 + u * 48));
+      _pos.set(bayX + rX * (22 + u * 24) - fwdX * (14 + u * 18), Math.min(-4.6, subY + 3.4 + u * 0.8), bayZ + rZ * (22 + u * 24) - fwdZ * (14 + u * 18));
+      _look.set(bayX - fwdX * (12 + u * 44), Math.min(-4.2, subY + 3.4 + u * 1.8), bayZ - fwdZ * (12 + u * 44));
       camera.position.copy(_pos); camera.lookAt(_look); camera.fov = 54; camera.updateProjectionMatrix();
     }
     return { active: true, beat, progress: elapsed / TOTAL_DUR, elapsed };
