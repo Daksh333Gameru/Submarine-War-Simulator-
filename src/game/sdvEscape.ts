@@ -4,6 +4,7 @@ import { createSdvCrewAi } from './sdvCrewAi.ts';
 import { getMultiplayerState } from '../net/squadNet.ts';
 import { createSoftLightShafts, type SoftLightShafts } from '../graphics/underwaterFx.ts';
 import type { LightPool } from './lightPool.ts';
+import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 
 const O2_BY_DIFF: Record<string, number> = { easy: 34, normal: 28, hard: 23 };
 const BOARD_DIST_M = 14.5, BUBBLE_COUNT = 54, DEBRIS_COUNT = 3, STREAK_COUNT = 36;
@@ -34,10 +35,11 @@ export function createSdvEscape(
   const debrisData = Array.from({ length: DEBRIS_COUNT }, () => ({ x: 0, y: -2, z: 0, vy: -3.2, spin: 1.2 }));
   const streakData = Array.from({ length: STREAK_COUNT }, () => ({ x: (Math.random() - 0.5) * 18, y: (Math.random() - 0.5) * 9, z: -Math.random() * 24 }));
   const keys = Object.create(null) as Record<string, boolean>;
-  const onKeyDown = (e: KeyboardEvent) => { if (active) keys[e.code] = true; }, onKeyUp = (e: KeyboardEvent) => { keys[e.code] = false; };
+  const onKeyDown = (e: KeyboardEvent) => { if (active && !isTypingTarget(e.target)) keys[e.code] = true; }, onKeyUp = (e: KeyboardEvent) => { keys[e.code] = false; };
   const onBlur = () => { dragId = null; boostTouch = false; steerX = 0; steerY = 0; for (const k of Object.keys(keys)) keys[k] = false; };
-  const onPtrDown = (e: PointerEvent) => { if (!active || dragId !== null || e.target !== domEl) return; if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; };
-  const onPtrMove = (e: PointerEvent) => { if (!active || dragId !== e.pointerId) return; if (e.cancelable) e.preventDefault(); yaw -= THREE.MathUtils.clamp(e.clientX - lastX, -48, 48) * 0.0052; pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.clientY - lastY, -48, 48) * 0.0038, -0.55, 0.48); lastX = e.clientX; lastY = e.clientY; };
+  const onPtrDown = (e: PointerEvent) => { if (!active || dragId !== null || e.target !== domEl) return; if (e.pointerType === 'mouse' && document.pointerLockElement === domEl) return; if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; };
+  const onPtrMove = (e: PointerEvent) => { if (!active || dragId !== e.pointerId) return; if (e.cancelable) e.preventDefault(); const m = e.pointerType === 'touch' ? 1 : getMouseSensitivity(); yaw -= THREE.MathUtils.clamp(e.clientX - lastX, -48, 48) * 0.0052 * m; pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.clientY - lastY, -48, 48) * 0.0038 * m, -0.55, 0.48); lastX = e.clientX; lastY = e.clientY; };
+  const onMouseMoveLock = (e: MouseEvent) => { if (!active || document.pointerLockElement !== domEl) return; const m = getMouseSensitivity(); yaw -= THREE.MathUtils.clamp(e.movementX, -48, 48) * 0.0032 * m; pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.movementY, -48, 48) * 0.0026 * m, -0.55, 0.48); };
   const onPtrUp = (e: PointerEvent) => { if (dragId === e.pointerId) dragId = null; };
 
   function buildTemporary(_quality: string) {
@@ -99,7 +101,7 @@ export function createSdvEscape(
     _shipPos.set(ship.x, -4.0, ship.z); crewAi.launch(pos, yaw, _shipPos, mp.active ? Math.max(0, 3 - Math.max(0, mp.players.length - 1)) : 3);
     pulseTimer = 1.2 + Math.random() * 1.1;
     window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);
-    domEl.addEventListener('pointerdown', onPtrDown, { passive: false }); window.addEventListener('pointermove', onPtrMove, { passive: false });
+    domEl.addEventListener('pointerdown', onPtrDown, { passive: false }); window.addEventListener('pointermove', onPtrMove, { passive: false }); window.addEventListener('mousemove', onMouseMoveLock);
     window.addEventListener('pointerup', onPtrUp); window.addEventListener('pointercancel', onPtrUp);
     if (onCallout) onCallout('Helm: Flanking you — stay sharp, Captain!');
     if (onSound) onSound('hatch');
@@ -108,7 +110,8 @@ export function createSdvEscape(
   function update(rawDt: number): { outcome: 'ongoing' | 'board' | 'fail'; hud: SdvHudState } {
     const dt = Math.min(0.05, Math.max(0.001, rawDt)); elapsed += dt;
     const moveX = THREE.MathUtils.clamp(steerX || ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)), -1, 1);
-    const moveY = THREE.MathUtils.clamp(steerY || ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)), -1, 1);
+    const keyVert = (keys.Space ? 1 : 0) - (keys.KeyC ? 1 : 0);
+    const moveY = THREE.MathUtils.clamp(steerY || keyVert || ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)), -1, 1);
     const boosting = boostTouch || Boolean(keys.ShiftLeft || keys.ShiftRight);
     yaw -= moveX * 1.45 * dt;
     const speed = boosting ? 14.8 : 9.4;
@@ -204,7 +207,7 @@ export function createSdvEscape(
   function cleanup() {
     if (active) {
       window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); window.removeEventListener('blur', onBlur);
-      domEl.removeEventListener('pointerdown', onPtrDown); window.removeEventListener('pointermove', onPtrMove);
+      domEl.removeEventListener('pointerdown', onPtrDown); window.removeEventListener('pointermove', onPtrMove); window.removeEventListener('mousemove', onMouseMoveLock);
       window.removeEventListener('pointerup', onPtrUp); window.removeEventListener('pointercancel', onPtrUp);
     }
     if (lightPool) lightPool.sdvLamp.intensity = 0;

@@ -86,7 +86,7 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
   const evadeBtn = q('[data-cs-evade]'), zoomBtn = q('[data-cs-zoom]'), nextBtn = q('[data-cs-next]');
   const thrBtns = Array.from(root.querySelectorAll('[data-cs-thr]')) as HTMLButtonElement[];
 
-  let leftHeld = false, rightHeld = false, lastSeated: boolean | null = null;
+  let leftHeld = false, rightHeld = false, lastSeated: boolean | null = null, isPcMode = false;
   const syncRudder = () => cb.onRudder((leftHeld ? 1 : 0) - (rightHeld ? 1 : 0));
   const leftHold = bindHoldButton(q('[data-cs-left-btn]'), (on) => { leftHeld = on; syncRudder(); });
   const rightHold = bindHoldButton(q('[data-cs-right-btn]'), (on) => { rightHeld = on; syncRudder(); });
@@ -104,6 +104,10 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
   }
 
   return {
+    setControlMode(mode: string) {
+      isPcMode = mode === 'pc' || mode === 'keyboard';
+      if (isPcMode) { walkJoy.reset(); leftHold.reset(); rightHold.reset(); }
+    },
     setVisible(on: boolean) {
       root.classList.toggle('hidden', !on);
       if (!on) { lastSeated = null; walkJoy.reset(); leftHold.reset(); rightHold.reset(); crewHud.close(); }
@@ -123,11 +127,11 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
       rldEl.textContent = h.reloadLeft > 0 ? `${h.reloadLeft.toFixed(1)}s` : 'RDY';
       rldEl.className = h.reloadLeft > 0 ? 'text-amber-300' : 'text-emerald-300';
       standBtn.classList.toggle('hidden', !h.seated);
-      helmEl.classList.toggle('hidden', !h.seated);
+      helmEl.classList.toggle('hidden', !h.seated || isPcMode);
       weaponsEl.classList.toggle('hidden', !h.seated);
       retWrap.classList.toggle('hidden', !h.seated);
       frameEl.classList.toggle('hidden', !h.seated);
-      walkPad.classList.toggle('hidden', h.seated);
+      walkPad.classList.toggle('hidden', h.seated || isPcMode);
       sitBtn.classList.toggle('hidden', h.seated || !h.nearChair);
       evadeBtn.style.borderColor = h.evadeActive ? '#22d3ee' : '';
       evadeBtn.style.backgroundColor = h.evadeActive ? 'rgba(6,182,212,0.28)' : '';

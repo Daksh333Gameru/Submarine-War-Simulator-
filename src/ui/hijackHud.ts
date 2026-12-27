@@ -124,6 +124,17 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   const dkCap = q('[data-dk-capture]'), dkCrouch = q('[data-dk-crouch]');
   const surrEl = q('[data-ab-surr]'), surrSub = q('[data-surr-sub]'), boardEl = q('[data-ab-board]');
   const boardSkipBtn = q('[data-board-skip]'), surrSkipBtn = q('[data-surr-skip]');
+  const sdvPadEl = q('[data-sdv-pad]'), sdvBoostEl = q('[data-sdv-boost]'), dkPadEl = q('[data-dk-pad]'), dkFireEl = q('[data-dk-fire]'), dkReloadEl = q('[data-dk-reload]');
+  let isPcMode = typeof document !== 'undefined' && document.documentElement?.dataset.inputMode === 'pc';
+  const syncInputUi = () => {
+    sdvPadEl.classList.toggle('hidden', isPcMode); sdvBoostEl.classList.toggle('hidden', isPcMode);
+    dkPadEl.classList.toggle('hidden', isPcMode); dkFireEl.classList.toggle('hidden', isPcMode);
+    dkCrouch.classList.toggle('hidden', isPcMode); dkReloadEl.classList.toggle('hidden', isPcMode);
+    grabBtn.textContent = isPcMode ? '[2] GRAB GEAR & EXIT' : 'GRAB GEAR & EXIT';
+    surrBtn.textContent = isPcMode ? '[1] SURRENDER' : 'SURRENDER';
+    sdvBoard.textContent = isPcMode ? '[E] BOARD SHIP' : 'Board Ship';
+  };
+  rt.listen(window, 'pelagic:inputmode', ((e: CustomEvent) => { isPcMode = e.detail === 'pc'; if (isPcMode) resetInputs(); syncInputUi(); }) as EventListener);
 
   const sdvJoy = bindJoystickPad(q('[data-sdv-pad]'), q('[data-sdv-knob]'), (x, y) => cb.onSdvSteer(x, y));
   const dkJoy = bindJoystickPad(q('[data-dk-pad]'), q('[data-dk-knob]'), (x, y) => cb.onDeckMove(x, y));
@@ -165,10 +176,11 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     redEl.classList.toggle('hidden', mode !== 'ALERT');
     if (mode !== 'SURRENDER') { surrSub.classList.add('hidden'); flashEl.style.opacity = '0'; }
     if (mode === 'ALERT') { grabBtn.disabled = false; surrBtn.disabled = false; alertBarEl.style.width = '100%'; alertTimerEl.textContent = '5.0s'; }
+    syncInputUi();
   }
 
   return {
-    setMode,
+    setMode, setControlMode(mode: string) { isPcMode = mode === 'pc' || mode === 'keyboard'; if (isPcMode) resetInputs(); syncInputUi(); },
     setFade: (v: number) => { flashEl.style.opacity = String(Math.max(0, Math.min(1, v))); },
     setBlastFlash: (v: number) => { blastEl.style.opacity = String(Math.max(0, Math.min(1, v))); },
     lockAlert: () => { grabBtn.disabled = true; surrBtn.disabled = true; },

@@ -7,6 +7,7 @@ import { BRIDGE_DECK_Y, BRIDGE_Z_FWD, type createWarshipBridge } from './warship
 import type { createDeckCrewAI } from './deckCrewAI.ts';
 import type { BridgePose } from './deckHijack.ts';
 import { createFirstPersonArmsRig } from './playerViewmodel.ts';
+import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 
 export type ThrottleMode = 'FULL' | 'HALF' | 'STOP' | 'REV';
 const THROTTLE_VAL: Record<ThrottleMode, number> = { FULL: 1.0, HALF: 0.5, STOP: 0.0, REV: -0.4 };
@@ -66,25 +67,20 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
     return seated;
   };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!active) return; keys[e.code] = true;
+    if (!active || isTypingTarget(e.target)) return; keys[e.code] = true;
     if (e.code === 'Space' && seated) { e.preventDefault(); fire(); }
-    else if ((e.code === 'KeyZ' || e.code === 'KeyQ') && seated) { zoomed = !zoomed; cb.bridge.setOpticView(zoomed); }
-    else if (e.code === 'Tab' && seated) { e.preventDefault(); cycleNextTarget(); }
+    else if ((e.code === 'KeyZ' || e.code === 'KeyQ' || e.code === 'KeyV') && seated) { zoomed = !zoomed; cb.bridge.setOpticView(zoomed); }
+    else if (e.code === 'Tab' && seated) { e.preventDefault(); }
+    else if ((e.code === 'KeyW' || e.code === 'ArrowUp') && seated && !e.repeat) { const o: ThrottleMode[] = ['REV', 'STOP', 'HALF', 'FULL']; const i = o.indexOf(throttleMode); if (i < 3) throttleMode = o[i + 1]; }
+    else if ((e.code === 'KeyS' || e.code === 'ArrowDown') && seated && !e.repeat) { const o: ThrottleMode[] = ['REV', 'STOP', 'HALF', 'FULL']; const i = o.indexOf(throttleMode); if (i > 0) throttleMode = o[i - 1]; }
     else if (e.code === 'KeyE' || e.code === 'KeyF') { if (seated) toggleStand(false); else if (cb.bridge.isNearChair(px, pz)) toggleStand(true); }
   };
   const onKeyUp = (e: KeyboardEvent) => { keys[e.code] = false; };
   const onBlur = () => { dragId = null; touchRudder = 0; moveX = 0; moveY = 0; for (const k of Object.keys(keys)) keys[k] = false; };
-  const onPtrDown = (e: PointerEvent) => {
-    if (!active || dragId !== null || e.target !== domEl) return;
-    if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; ptrDownT = performance.now(); ptrMoveDist = 0;
-  };
-  const onPtrMove = (e: PointerEvent) => {
-    if (!active || dragId !== e.pointerId) return; if (e.cancelable) e.preventDefault();
-    const dx = THREE.MathUtils.clamp(e.clientX - lastX, -48, 48), dy = THREE.MathUtils.clamp(e.clientY - lastY, -48, 48);
-    ptrMoveDist += Math.hypot(dx, dy); lastX = e.clientX; lastY = e.clientY; const s = zoomed ? 0.0020 : 0.0044;
-    tgtYaw = seated ? THREE.MathUtils.clamp(tgtYaw - dx * s, -1.65, 1.65) : tgtYaw - dx * s;
-    tgtPitch = THREE.MathUtils.clamp(tgtPitch - dy * s * 0.72, -0.45, 0.42);
-  };
+  const onMouseDown = (e: MouseEvent) => { if (!active || e.target !== domEl) return; if (e.button === 2 && seated) { zoomed = !zoomed; cb.bridge.setOpticView(zoomed); } else if (e.button === 0 && seated && document.pointerLockElement === domEl) fire(); };
+  const onMouseMoveLock = (e: MouseEvent) => { if (!active || document.pointerLockElement !== domEl) return; const s = (zoomed ? 0.0014 : 0.0028) * getMouseSensitivity(); tgtYaw = seated ? THREE.MathUtils.clamp(tgtYaw - THREE.MathUtils.clamp(e.movementX, -48, 48) * s, -1.65, 1.65) : tgtYaw - THREE.MathUtils.clamp(e.movementX, -48, 48) * s; tgtPitch = THREE.MathUtils.clamp(tgtPitch - THREE.MathUtils.clamp(e.movementY, -48, 48) * s * 0.72, -0.45, 0.42); };
+  const onPtrDown = (e: PointerEvent) => { if (!active || dragId !== null || e.target !== domEl || (e.pointerType === 'mouse' && document.pointerLockElement === domEl)) return; if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; ptrDownT = performance.now(); ptrMoveDist = 0; };
+  const onPtrMove = (e: PointerEvent) => { if (!active || dragId !== e.pointerId) return; if (e.cancelable) e.preventDefault(); const dx = THREE.MathUtils.clamp(e.clientX - lastX, -48, 48), dy = THREE.MathUtils.clamp(e.clientY - lastY, -48, 48); ptrMoveDist += Math.hypot(dx, dy); lastX = e.clientX; lastY = e.clientY; const s = (zoomed ? 0.0020 : 0.0044) * (e.pointerType === 'touch' ? 1 : getMouseSensitivity()); tgtYaw = seated ? THREE.MathUtils.clamp(tgtYaw - dx * s, -1.65, 1.65) : tgtYaw - dx * s; tgtPitch = THREE.MathUtils.clamp(tgtPitch - dy * s * 0.72, -0.45, 0.42); };
   const onPtrUp = (e: PointerEvent) => {
     if (dragId !== e.pointerId) return; dragId = null;
     if (seated && ptrMoveDist < 12 && performance.now() - ptrDownT < 220) {
@@ -114,6 +110,7 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
     }
     rt.listen(window, 'keydown', onKeyDown as EventListener); rt.listen(window, 'keyup', onKeyUp as EventListener); rt.listen(window, 'blur', onBlur);
     rt.listen(domEl, 'pointerdown', onPtrDown as EventListener, { passive: false }); rt.listen(window, 'pointermove', onPtrMove as EventListener, { passive: false });
+    rt.listen(domEl, 'mousedown', onMouseDown as EventListener); rt.listen(window, 'mousemove', onMouseMoveLock as EventListener);
     rt.listen(window, 'pointerup', onPtrUp as EventListener); rt.listen(window, 'pointercancel', onPtrUp as EventListener);
     say('Helm: Captured warship online! All stations ready.', 3.4);
   }

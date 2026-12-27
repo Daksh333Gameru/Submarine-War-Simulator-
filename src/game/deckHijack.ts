@@ -7,6 +7,7 @@ import type { createDeckCrewAI } from './deckCrewAI.ts';
 import { BRIDGE_DECK_Y, CHAIR_POS, type createWarshipBridge } from './warshipBridge.ts';
 import type { LightPool } from './lightPool.ts';
 import { updateSoldierAnim } from '../models/soldierAnim.ts';
+import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 
 const DECK_Y = BRIDGE_DECK_Y, EYE_STAND = 1.65, EYE_CROUCH = 1.05, MAG_SIZE = 24, RELOAD_SEC = 1.2;
 const COVER_SPOTS: readonly CoverSpot[] = [
@@ -35,43 +36,37 @@ export function createDeckHijack(
   let active = false, ship: any = null, difficulty: 'easy' | 'normal' | 'hard' = 'normal', elapsed = 0, savedNear = 0.5;
   let px = 0, pz = 18.2, yaw = 0, pitch = -0.02, hp = 100, ammo = MAG_SIZE, reloadTimer = 0, fireCd = 0;
   let crouched = false, eyeHeight = EYE_STAND, recoil = 0, recoilPitch = 0, recoilYaw = 0, spreadBloom = 0, hitFlash = 0, hitHeadshot = false, hurtFlash = 0;
-  let moveX = 0, moveY = 0, fireTouch = false, fireMouse = false, sitRequested = false, doorAnnounced = false;
+  let moveX = 0, moveY = 0, fireTouch = false, fireMouse = false, fireKey = false, adsZoom = false, sitRequested = false, doorAnnounced = false;
   let dragId: number | null = null, lastX = 0, lastY = 0, bobPhase = 0, reloadStage = 0, muzzleLightT = 0;
   let deckGroup: THREE.Group | null = null, smg: SmgViewmodel | null = null, fxPool: ReturnType<typeof createBulletFx> | null = null, crateMesh: THREE.InstancedMesh | null = null;
   const hiddenObstacles: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
   const guards: GuardActor[] = [], guardAis: GuardAiActor[] = [], disposables: any[] = [], keys = Object.create(null) as Record<string, boolean>;
-
   const toggleCrouch = () => { if (active) crouched = !crouched; };
   const onKeyDown = (e: KeyboardEvent) => {
-    if (!active) return; keys[e.code] = true;
+    if (!active || isTypingTarget(e.target)) return; keys[e.code] = true;
     if (e.code === 'KeyR') triggerReload();
     else if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') { if (!e.repeat) toggleCrouch(); }
-    else if (e.code === 'KeyE' || e.code === 'KeyF') sitRequested = true;
+    else if (e.code === 'KeyE') sitRequested = true;
+    else if (e.code === 'KeyF') fireKey = true;
+    else if (e.code === 'KeyV' && !e.repeat) adsZoom = !adsZoom;
   };
-  const onKeyUp = (e: KeyboardEvent) => { keys[e.code] = false; };
+  const onKeyUp = (e: KeyboardEvent) => { keys[e.code] = false; if (e.code === 'KeyF') fireKey = false; };
   const onMouseDown = (e: MouseEvent) => {
-    if (!active || e.target !== domEl || e.button !== 0) return; fireMouse = true;
+    if (!active || e.target !== domEl) return;
+    if (e.button === 2) { adsZoom = true; return; }
+    if (e.button !== 0) return; fireMouse = true;
     if (document.pointerLockElement !== domEl && domEl.requestPointerLock) { try { domEl.requestPointerLock(); } catch { /* drag fallback */ } }
   };
-  const onMouseUp = () => { fireMouse = false; };
+  const onMouseUp = (e: MouseEvent) => { if (e.button === 2) adsZoom = false; else fireMouse = false; };
   const onMouseMove = (e: MouseEvent) => {
     if (!active || document.pointerLockElement !== domEl) return;
-    yaw -= THREE.MathUtils.clamp(e.movementX, -48, 48) * 0.0028;
-    pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.movementY, -48, 48) * 0.0024, -0.58, 0.52);
+    const m = getMouseSensitivity() * (adsZoom ? 0.55 : 1.0);
+    yaw -= THREE.MathUtils.clamp(e.movementX, -48, 48) * 0.0028 * m;
+    pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.movementY, -48, 48) * 0.0024 * m, -0.58, 0.52);
   };
-  const onBlur = () => { dragId = null; fireMouse = false; fireTouch = false; moveX = 0; moveY = 0; for (const k of Object.keys(keys)) keys[k] = false; };
-  const onPtrDown = (e: PointerEvent) => {
-    if (!active || dragId !== null || e.target !== domEl) return;
-    if (e.pointerType === 'mouse' && document.pointerLockElement === domEl) return;
-    if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY;
-  };
-  const onPtrMove = (e: PointerEvent) => {
-    if (!active || dragId !== e.pointerId) return;
-    if (e.cancelable) e.preventDefault();
-    yaw -= THREE.MathUtils.clamp(e.clientX - lastX, -44, 44) * 0.0056;
-    pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.clientY - lastY, -44, 44) * 0.0044, -0.58, 0.52);
-    lastX = e.clientX; lastY = e.clientY;
-  };
+  const onBlur = () => { dragId = null; fireMouse = false; fireKey = false; adsZoom = false; fireTouch = false; moveX = 0; moveY = 0; for (const k of Object.keys(keys)) keys[k] = false; };
+  const onPtrDown = (e: PointerEvent) => { if (!active || dragId !== null || e.target !== domEl || (e.pointerType === 'mouse' && document.pointerLockElement === domEl)) return; if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; };
+  const onPtrMove = (e: PointerEvent) => { if (!active || dragId !== e.pointerId) return; if (e.cancelable) e.preventDefault(); const m = e.pointerType === 'touch' ? 1 : getMouseSensitivity() * (adsZoom ? 0.55 : 1.0); yaw -= THREE.MathUtils.clamp(e.clientX - lastX, -44, 44) * 0.0056 * m; pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.clientY - lastY, -44, 44) * 0.0044 * m, -0.58, 0.52); lastX = e.clientX; lastY = e.clientY; };
   const onPtrUp = (e: PointerEvent) => { if (dragId === e.pointerId) dragId = null; };
   function triggerReload() { if (active && reloadTimer <= 0 && ammo < MAG_SIZE) { reloadTimer = RELOAD_SEC; reloadStage = 0; onSound?.('reload', 0); } }
 
@@ -174,9 +169,9 @@ export function createDeckHijack(
     recoil = Math.max(0, recoil - dt * 10.5); recoilPitch = THREE.MathUtils.damp(recoilPitch, 0, 8.0, dt); recoilYaw = THREE.MathUtils.damp(recoilYaw, 0, 9.0, dt); spreadBloom = THREE.MathUtils.damp(spreadBloom, 0, 5.2, dt);
     ship.parts.root.updateMatrixWorld(true); _v3.set(px, DECK_Y + eyeHeight + bobY, pz).applyMatrix4(ship.parts.root.matrixWorld);
     camera.position.copy(_v3); camera.rotation.order = 'YXZ'; camera.rotation.set(pitch + recoilPitch + recoil * 0.014, ship.heading + yaw + recoilYaw, ship.parts.root.rotation.z * 0.35);
-    if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); }
+    const tgtFov = adsZoom ? 40 : 62; if (Math.abs(camera.fov - tgtFov) > 0.08) { camera.fov = THREE.MathUtils.damp(camera.fov, tgtFov, 14, dt); camera.updateProjectionMatrix(); }
     if (reloadTimer > 0) { reloadTimer -= dt; if (reloadStage === 0 && reloadTimer <= RELOAD_SEC * 0.52) { reloadStage = 1; onSound?.('reload', 1); } if (reloadTimer <= 0) { ammo = MAG_SIZE; reloadTimer = 0; reloadStage = 0; onSound?.('reload', 2); } }
-    if (fireCd > 0) fireCd -= dt; if (fireTouch || fireMouse) tryShoot();
+    if (fireCd > 0) fireCd -= dt; if (fireTouch || fireMouse || fireKey) tryShoot();
     if (smg) { smg.root.visible = !bridge.isInsideBridge(px, pz); smg.setRecoil(recoil, reloadTimer > 0 ? 1 - reloadTimer / RELOAD_SEC : 0, bobX, bobY - (crouched ? 0.04 : 0), muzzleLightT > 0); }
     const cfg = DIFF_CFG[difficulty]; let guardsAlive = 0;
     for (let i = 0; i < guards.length; i++) {

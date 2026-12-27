@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getWaveHeight } from './ocean.js';
+import { getMouseSensitivity } from '../input/inputMode.ts';
 
 const PERISCOPE_DEPTH_LIMIT = 8.0;
 const BASE_FOV = 38.0; // ~1.5x optical zoom
@@ -59,28 +60,24 @@ export function createPeriscopeSystem(domElement) {
   const onPointerMove = (e) => {
     if (!active || e.pointerId !== dragId) return;
     e.preventDefault();
-    const dx = THREE.MathUtils.clamp(e.clientX - lastX, -64, 64);
-    const dy = THREE.MathUtils.clamp(e.clientY - lastY, -64, 64);
-    lastX = e.clientX;
-    lastY = e.clientY;
-    const zoomScale = zoomed ? 0.28 : 0.72;
-    const sens = (e.pointerType === 'touch' ? 0.0046 : 0.0036) * zoomScale;
-    relYaw -= dx * sens;
-    pitch = THREE.MathUtils.clamp(pitch - dy * sens * 0.7, -0.34, 0.36);
+    const dx = THREE.MathUtils.clamp(e.clientX - lastX, -64, 64), dy = THREE.MathUtils.clamp(e.clientY - lastY, -64, 64);
+    lastX = e.clientX; lastY = e.clientY;
+    const zoomScale = zoomed ? 0.28 : 0.72, sens = (e.pointerType === 'touch' ? 0.0046 : 0.0036 * getMouseSensitivity()) * zoomScale;
+    relYaw -= dx * sens; pitch = THREE.MathUtils.clamp(pitch - dy * sens * 0.7, -0.34, 0.36);
   };
-
-  const onPointerUp = (e) => {
-    if (e.pointerId !== dragId) return;
-    try { domElement.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-    dragId = null;
+  const onMouseMoveLock = (e) => {
+    if (!active || document.pointerLockElement !== domElement) return;
+    const sens = 0.0028 * getMouseSensitivity() * (zoomed ? 0.32 : 0.85);
+    relYaw -= THREE.MathUtils.clamp(e.movementX, -64, 64) * sens; pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.movementY, -64, 64) * sens * 0.7, -0.34, 0.36);
   };
-
+  const onWheel = (e) => { if (!active) return; e.preventDefault(); if (e.deltaY < -6) zoomed = true; else if (e.deltaY > 6) zoomed = false; };
+  const onPointerUp = (e) => { if (e.pointerId !== dragId) return; try { domElement.releasePointerCapture(e.pointerId); } catch { /* ignore */ } dragId = null; };
   const onBlur = () => { dragId = null; };
   domElement.addEventListener('pointerdown', onPointerDown, { passive: false });
+  domElement.addEventListener('wheel', onWheel, { passive: false });
+  window.addEventListener('mousemove', onMouseMoveLock);
   window.addEventListener('pointermove', onPointerMove, { passive: false });
-  window.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('pointercancel', onPointerUp);
-  window.addEventListener('blur', onBlur);
+  window.addEventListener('pointerup', onPointerUp); window.addEventListener('pointercancel', onPointerUp); window.addEventListener('blur', onBlur);
 
   function setActive(nextActive, subState, subRoot) {
     active = Boolean(nextActive);
@@ -213,6 +210,8 @@ export function createPeriscopeSystem(domElement) {
   function dispose() {
     restoreHiddenMeshes();
     domElement.removeEventListener('pointerdown', onPointerDown);
+    domElement.removeEventListener('wheel', onWheel);
+    window.removeEventListener('mousemove', onMouseMoveLock);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);

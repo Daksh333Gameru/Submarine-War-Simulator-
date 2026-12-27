@@ -52,7 +52,7 @@ export function createInputController(actions = {}) {
       state.throttleDelta = wFwd || arrFwd;
       if (!state.touchRudderActive) state.rudder = adStrafe || arrTurn;
       const dive = keys.KeyQ || keys.ShiftLeft || keys.ShiftRight || keys.PageDown ? 1 : 0;
-      const rise = keys.KeyR || keys.PageUp ? 1 : 0;
+      const rise = keys.KeyE || keys.KeyR || keys.PageUp ? 1 : 0;
       state.depthDelta = dive - rise;
       return;
     }
@@ -65,13 +65,14 @@ export function createInputController(actions = {}) {
   }
 
   function onKeyDown(e) {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
     const code = e.code;
 
     if (
       code === 'ArrowUp' || code === 'ArrowDown' ||
       code === 'ArrowLeft' || code === 'ArrowRight' ||
-      code === 'Space' || code === 'PageUp' || code === 'PageDown'
+      code === 'Space' || code === 'Tab' || code === 'PageUp' || code === 'PageDown'
     ) {
       e.preventDefault();
     }

@@ -4,24 +4,21 @@ const ICON_CLOSE = '<svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none
 const ICON_WARN = '<svg class="w-5 h-5 shrink-0 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
 
 const GFX_LABELS = { low: 'Low', high: 'High', ultra: 'Ultra' };
-const CTRL_LABELS = { auto: 'Auto', touch: 'Touch', keyboard: 'Keyboard' };
-const OPT_KEYS = [
-  'graphics:low', 'graphics:high', 'graphics:ultra',
-  'controls:auto', 'controls:touch', 'controls:keyboard',
-];
+const CTRL_LABELS = { auto: 'Auto', pc: 'PC (KB & Mouse)', mobile: 'Mobile (Touch)' };
+const OPT_KEYS = ['graphics:low', 'graphics:high', 'graphics:ultra', 'controls:auto', 'controls:pc', 'controls:mobile'];
 
 /**
  * Centered Settings & In-Game Pause modal with Graphics (Low / High / Ultra + Ultra warning),
- * Controls (Auto / Touch / Keyboard), Sound, and Tutorial selectors.
+ * Controls (Auto / PC / Mobile), Mouse Sensitivity, Sound, and Tutorial selectors.
  */
 export function createSettingsModal(parentEl, options) {
   const {
-    initialQuality, bootQuality = initialQuality, initialControlPref = 'auto', initialMuted,
-    onSetQuality, onSetControlPref, onToggleMute, onReturnToMenu, onReplayTutorial, onOpenChange,
+    initialQuality, initialControlPref = 'auto', initialMouseSens = 1.0, initialMuted,
+    onSetQuality, onSetControlPref, onSetMouseSens, onToggleMute, onReturnToMenu, onReplayTutorial, onOpenChange,
   } = options;
 
   let isOpen = false, inGameContext = false, warnOpen = false, openMenuKey = null, closeTimer = 0;
-  let currentQuality = initialQuality, currentControl = initialControlPref;
+  let currentQuality = initialQuality, currentControl = initialControlPref, currentSens = Number(initialMouseSens) || 1.0;
   let currentMuted = Boolean(initialMuted);
 
   const optHtml = (group, val, label, cls = 'text-slate-100') =>
@@ -54,8 +51,15 @@ export function createSettingsModal(parentEl, options) {
             <div class="relative w-[138px] sm:w-[154px]">
               <button type="button" data-select-trigger="controls" aria-haspopup="listbox" aria-expanded="false" class="w-full min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] text-slate-100 font-telemetry text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"><span data-ctrl-label>Auto</span>${ICON_CHEVRON}</button>
               <div data-select-menu="controls" role="listbox" class="hidden absolute right-0 top-[calc(100%+4px)] z-30 w-full rounded-[4px] bg-[#061826] border border-cyan-300/40 shadow-2xl p-1 space-y-0.5">
-                ${optHtml('controls', 'auto', 'Auto')}${optHtml('controls', 'touch', 'Touch')}${optHtml('controls', 'keyboard', 'Keyboard')}
+                ${optHtml('controls', 'auto', 'Auto')}${optHtml('controls', 'pc', 'PC (KB & Mouse)')}${optHtml('controls', 'mobile', 'Mobile (Touch)')}
               </div>
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-3 py-1.5">
+            <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Mouse Sens</span>
+            <div class="flex items-center gap-2 w-[138px] sm:w-[154px]">
+              <input type="range" data-sens-slider min="0.3" max="2.5" step="0.05" value="${currentSens.toFixed(2)}" aria-label="Mouse Sensitivity" class="w-full accent-cyan-400 cursor-pointer" />
+              <span data-sens-val class="font-telemetry text-[10px] text-cyan-200 w-9 text-right shrink-0">${currentSens.toFixed(2)}×</span>
             </div>
           </div>
           <div class="flex items-center justify-between gap-3 py-1.5">
@@ -95,7 +99,7 @@ export function createSettingsModal(parentEl, options) {
     card: q('[data-settings-card]'), mainView: q('[data-settings-main]'), warnView: q('[data-ultra-warn]'),
     title: q('[data-settings-title]'), closeBtn: q('[data-settings-close]'), resumeBtn: q('[data-btn-resume]'),
     mainMenuBtn: q('[data-btn-main-menu]'), muteBtn: q('[data-set-mute]'), replayTutBtn: q('[data-btn-replay-tut]'),
-    gfxLabel: q('[data-gfx-label]'), ctrlLabel: q('[data-ctrl-label]'),
+    gfxLabel: q('[data-gfx-label]'), ctrlLabel: q('[data-ctrl-label]'), sensSlider: q('[data-sens-slider]'), sensVal: q('[data-sens-val]'),
     ultraCancel: q('[data-ultra-cancel]'), ultraConfirm: q('[data-ultra-confirm]'),
     triggers: qa('[data-select-trigger]'), menus: qa('[data-select-menu]'), opts: qa('[data-select-opt]'),
   };
@@ -209,22 +213,26 @@ export function createSettingsModal(parentEl, options) {
   const onReplayClick = () => { close(true); if (onReplayTutorial) onReplayTutorial(); }, onUltraCancelClick = () => showUltraWarning(false);
   const onUltraConfirmClick = () => { currentQuality = onSetQuality('ultra'); syncUI(); showUltraWarning(false); };
   const onTriggerClick = (e) => toggleDropdown(e.currentTarget.getAttribute('data-select-trigger'));
+  const onSensInput = (e) => { const v = parseFloat(e.currentTarget.value); currentSens = onSetMouseSens ? onSetMouseSens(v) : v; els.sensVal.textContent = `${currentSens.toFixed(2)}×`; };
   const clickPairs = [[els.closeBtn, onCloseClick], [els.resumeBtn, onCloseClick], [els.mainMenuBtn, onMainMenuClick], [els.muteBtn, onMuteClick], [els.replayTutBtn, onReplayClick], [els.ultraCancel, onUltraCancelClick], [els.ultraConfirm, onUltraConfirmClick]];
   root.addEventListener('pointerdown', onBackdropPointerDown);
   clickPairs.forEach(([el, fn]) => el.addEventListener('click', fn));
   els.triggers.forEach((t) => t.addEventListener('click', onTriggerClick));
   els.opts.forEach((o) => o.addEventListener('click', onOptionClick));
+  if (els.sensSlider) els.sensSlider.addEventListener('input', onSensInput);
   window.addEventListener('keydown', onKeyDown, true);
   syncUI();
   return {
     open, close, isOpen: () => isOpen,
     syncQuality: (v) => { currentQuality = v; syncUI(); }, syncControlPref: (v) => { currentControl = v; syncUI(); },
+    syncMouseSens: (v) => { currentSens = Number(v) || 1.0; syncUI(); },
     syncMuted: (v) => { currentMuted = Boolean(v); syncUI(); },
     dispose: () => {
       clearTimeout(closeTimer); root.removeEventListener('pointerdown', onBackdropPointerDown);
       clickPairs.forEach(([el, fn]) => el.removeEventListener('click', fn));
       els.triggers.forEach((t) => t.removeEventListener('click', onTriggerClick));
       els.opts.forEach((o) => o.removeEventListener('click', onOptionClick));
+      if (els.sensSlider) els.sensSlider.removeEventListener('input', onSensInput);
       window.removeEventListener('keydown', onKeyDown, true); root.remove();
     },
   };

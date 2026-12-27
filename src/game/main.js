@@ -36,13 +36,12 @@ import { claimAnimationLoop } from './resourceTracker.ts'; import { createCaptur
 import { safeStorage } from '../utils/safeStorage.js'; import { portalHooks } from '../utils/portalHooks.js';
 import { applyMaterialQuality, getEffectiveDpr, getGraphicsPreset, getSavedQuality, normalizeQuality, STORAGE_GFX_KEY } from '../graphics/graphicsPresets.ts';
 import { createProceduralPbr } from '../graphics/proceduralPbr.ts'; import { getOceanTextures } from '../graphics/oceanTextures.ts'; import { createWaterSplashFx } from '../graphics/waterSplashFx.ts';
-const STORAGE_CTRL_KEY = 'pelagic_cmd_ctrl', normCtrl = (c) => (c === 'touch' ? 'touch' : c === 'keyboard' ? 'keyboard' : 'auto');
+import { createInputModeManager } from '../input/inputMode.ts'; import { createPcControls } from '../input/pcControls.ts'; import { createPcHintsOverlay } from '../ui/pcHintsOverlay.ts';
 
 export function initSubmarineGame(container) {
   const probe = detectSoftwareWebGL(); if (!probe.supported) return null;
   const isSoftwareGl = probe.isSoftware;
-  let quality = getSavedQuality(), controlPref = normCtrl(safeStorage.getItem(STORAGE_CTRL_KEY));
-  let difficulty = 'normal', station = 'walk', disposed = false, contextLost = false, tabBlurred = false, frameId = 0, elapsed = 0;
+  let quality = getSavedQuality(), difficulty = 'normal', station = 'walk', disposed = false, contextLost = false, tabBlurred = false, frameId = 0, elapsed = 0;
 
   const gfx = createRenderSetup(container, quality, isSoftwareGl), { renderer, scene, camera, lights } = gfx;
   const lightPool = createLightPool(scene), audio = createAudioEngine(), uiPolish = createUiPolish(container, audio), mission = createMissionTracker();
@@ -116,8 +115,11 @@ export function initSubmarineGame(container) {
   const capturedShip = createCapturedShip(scene, camera, renderer.domElement, { getShips: () => weapons.getShips(), convertToFriendly: (sh) => weapons.convertToFriendly(sh), bridge: abandonShip.getBridge(), crewAI: abandonShip.getCrewAI(), onLaunchSound: () => audio.playSupersonicLaunch(), onHurtSound: () => audio.playAlertCue('hullHit'), onHitEnemy: (e, p) => { weapons.sinkShip(e); weapons.spawnShipExplosion(p, p.distanceTo(camera.position), true); }, onMissBlast: (p) => weapons.spawnShipExplosion(p, p.distanceTo(camera.position), false) });
   const capturedHud = createCapturedHud(container, { onFire: () => capturedShip.fire(), onZoom: () => capturedShip.toggleZoom(), onNextTarget: () => capturedShip.cycleNextTarget(), onThrottle: (m) => capturedShip.setThrottle(m), onRudder: (d) => capturedShip.setTouchRudder(d), onEvade: () => capturedShip.toggleEvade(), onToggleStand: (s) => capturedShip.toggleStand(s), onWalkMove: (x, y) => capturedShip.setTouchMove(x, y), onTaskChange: (r, m, a) => { capturedShip.setTask(r, m, a); audio.playAlertCue('radio'); } });
   const currentDpr = () => getEffectiveDpr(quality, isSoftwareGl);
-  const applyControlMode = () => { const mode = controlPref === 'auto' ? (viewport && viewport.isTouchDevice() ? 'touch' : 'keyboard') : controlPref; if (hud) hud.setControlMode(mode); if (interiorHud) interiorHud.setControlMode(mode); if (periscopeHud) periscopeHud.setControlMode(mode); return mode; };
-  const setControlPref = (p) => { controlPref = normCtrl(p); safeStorage.setItem(STORAGE_CTRL_KEY, controlPref); applyControlMode(); if (settingsModal) settingsModal.syncControlPref(controlPref); return controlPref; };
+  const pcHints = createPcHintsOverlay(container);
+  const getPcStage = () => { if (isInMenu()) return 'menu'; if (isCutsceneNow()) return 'cutscene'; if (capturedShip.isActive()) return 'captured_ship'; const s = abandonShip ? abandonShip.getState() : 'IDLE'; if (s === 'ALERT') return 'abandon_alert'; if (s === 'SDV_ESCAPE') return 'sdv_escape'; if (s === 'DECK_HIJACK') return 'deck_hijack'; if (s === 'EXPLOSION') return 'cutscene'; return station === 'periscope' ? 'periscope' : station === 'helm' ? 'helm' : 'walk'; };
+  const applyControlMode = (resolved) => { const r = resolved || inputMode.getResolved(), uiMode = r === 'mobile' ? 'touch' : 'keyboard'; if (hud) hud.setControlMode(uiMode); if (interiorHud) interiorHud.setControlMode(uiMode); if (periscopeHud) periscopeHud.setControlMode(uiMode); if (capturedHud) capturedHud.setControlMode(r); pcHints.setMode(r); return r; };
+  const inputMode = createInputModeManager((resolved) => applyControlMode(resolved));
+  const setControlPref = (p) => { const next = inputMode.setPref(p); if (settingsModal) settingsModal.syncControlPref(next); return next; };
   function setQuality(nextQuality) {
     quality = normalizeQuality(nextQuality); const preset = getGraphicsPreset(quality), detailed = preset.useDetailMaps, dpr = currentDpr();
     safeStorage.setItem(STORAGE_GFX_KEY, quality); renderer.setPixelRatio(dpr); gfx.applyGraphicsPreset(preset); applyMaterialQuality(scene, preset);
@@ -169,14 +171,15 @@ export function initSubmarineGame(container) {
     onExitStation: () => setStation('walk'), onToggleZoom: () => periscope.toggleZoom(),
     onEscape: () => { if (crewHud && crewHud.isHelmMenuOpen()) crewHud.setHelmMenuOpen(false); else if (station !== 'walk') setStation('walk'); else openPause(); },
     onToggleHud: () => hud && hud.toggleVisible(), onToggleFullscreen: () => {},
-    onToggleMute: () => toggleMute(), onTogglePause: openPause, onFireTorpedo: fireTorpedo,
+    onToggleMute: () => toggleMute(), onFireTorpedo: fireTorpedo,
   });
+  const pcControls = createPcControls({ canvas: renderer.domElement, getStage: getPcStage, getInputMode: () => inputMode.getResolved(), isOverlayOpen: () => isInMenu() || isModalOpen() || isExitOpen() || isShopOpen() || isVictoryOpen() || isDefeatOpen(), onTogglePause: openPause, onTogglePeriscope: () => setStation(station === 'periscope' ? 'walk' : 'periscope'), onExitPeriscope: () => setStation('walk'), onFirePeriscope: fireTorpedo, onTogglePeriscopeZoom: () => periscope.toggleZoom(), onHelmQuickOrder: (sl) => { if (sl === 1) inputController.setThrottle(0); else if (sl === 2) inputController.setThrottle(0.5); else if (sl === 3) inputController.setThrottle(1); else crewAI.issueHelmOrder('evade_toggle', inputController, submarine.state, periscope.getLastLockedTarget()); }, onBridgeQuickOrder: (sl) => { if (sl === 1) capturedShip.toggleEvade(); else if (sl === 2) capturedShip.setTask('helm', 'chase', 'Helm: Intercept course!'); else if (sl === 3) capturedShip.setTask('sonar', 'earlyWarn', 'Sonar: Early warning sweep!'); else capturedShip.setTask('weapons', 'autoFire', 'Weapons: Auto-fire on lock!'); audio.playAlertCue('radio'); }, onToggleHintsCard: () => pcHints.toggleCard(), onSkipCutsceneFallback: () => { if (cutscene.isActive()) cutscene.finish(true); else abandonShip.skipCurrentCutscene(); }, onPointerLockChange: (locked) => pcHints.setPointerLocked(locked) });
   const requestExitMatch = () => { if (!isInMenu() && !isVictoryOpen() && !isDefeatOpen() && exitModal) exitModal.open(); };
   hud = createHud(container, { inputController, maxDepthM: submarine.MAX_DEPTH_M, onToggleRedAlert: () => interior.toggleRedAlert(), onOpenSettings: openPause, onRequestExit: requestExitMatch, onExitHelm: () => setStation('walk'), onHudVisibilityChange: (v) => interiorHud && interiorHud.setHudHidden(!v) });
   crewHud = createCrewHud(container, { onHelmOrder: (ord) => { crewAI.issueHelmOrder(ord, inputController, submarine.state, periscope.getLastLockedTarget()); if (ord === 'evade_toggle') tutorial.markHelmOrEvade(); crewHud.syncHelmStatus(crewAI.getHelmStatus()); }, onTakeHelm: () => { tutorial.markHelmOrEvade(); setStation('helm'); } });
   interiorHud = createInteriorHud(container, { onWalkInput: (x, z, a) => inputController.setTouchWalk(x, z, a), onActivateStation: (s) => setStation(s), onCommandHelmsman: () => { const open = !crewHud.isHelmMenuOpen(); crewHud.setHelmMenuOpen(open); if (open) crewHud.syncHelmStatus(crewAI.getHelmStatus()); }, onTorpedoStatus: () => crewHud.setTorpStatus(crewAI.formatTubeStatus(weapons.getStatus())) });
   periscopeHud = createPeriscopeHud(container, { onExit: () => setStation('walk'), onToggleZoom: () => periscope.toggleZoom(), onFireTorpedo: fireTorpedo, onRequestRise: requestPeriscopeDepth });
-  const syncModalInput = () => { inputController.setEnabled(!playerDead && !isInMenu() && !cutscene.isActive() && !isModalOpen() && !isExitOpen() && !isShopOpen() && !isVictoryOpen() && !isDefeatOpen()); syncCamLock(); syncPortal(); };
+  const syncModalInput = () => { inputController.setEnabled(!playerDead && !isInMenu() && !cutscene.isActive() && !isModalOpen() && !isExitOpen() && !isShopOpen() && !isVictoryOpen() && !isDefeatOpen()); pcControls.syncPointerLockForState(getPcStage(), isInMenu() || isModalOpen() || isExitOpen() || isShopOpen() || isVictoryOpen() || isDefeatOpen()); syncCamLock(); syncPortal(); };
   exitModal = createExitConfirmModal(container, { onStay: syncModalInput, onExitToMenu: () => resetToMenuShowcase(false), onOpenChange: syncModalInput }); crewShop = createCrewShop(container, { onChange: (c) => { if (menu) menu.syncCoins(c); if (victoryModal) victoryModal.syncBalance(c); if (defeatModal) defeatModal.syncBalance(c); }, onOpenChange: syncModalInput });
   mp = createMpCoordinator({
     container, scene, onFireTorpedo: fireTorpedo, onSonarPing: () => audio.threat?.playSonarPing?.(), onSquelch: () => audio.ui?.playClick?.(),
@@ -186,7 +189,7 @@ export function initSubmarineGame(container) {
   });
   menu = createMainMenu(container, { initialMuted: audio.isMuted(), initialCoins: getCoins(), onPlay: (diff) => startMission(diff, true, false), onOpenMultiplayer: () => mp.openLobby(), onOpenCrewShop: () => crewShop.open(), onOpenSettings: () => settingsModal.open(false), onToggleMute: toggleMute });
   const urlRoom = new URLSearchParams(window.location.search).get('room'); if (urlRoom) mp.openLobby(urlRoom);
-  settingsModal = createSettingsModal(container, { initialQuality: quality, initialControlPref: controlPref, initialMuted: audio.isMuted(), onSetQuality: setQuality, onSetControlPref: setControlPref, onToggleMute: toggleMute, onReturnToMenu: requestExitMatch, onReplayTutorial: () => { if (isInMenu()) startMission(difficulty, false, false); tutorial.replay(); }, onOpenChange: syncModalInput });
+  settingsModal = createSettingsModal(container, { initialQuality: quality, initialControlPref: inputMode.getPref(), initialMouseSens: inputMode.getSensitivity(), initialMuted: audio.isMuted(), onSetQuality: setQuality, onSetControlPref: setControlPref, onSetMouseSens: (v) => inputMode.setSensitivity(v), onToggleMute: toggleMute, onReturnToMenu: requestExitMatch, onReplayTutorial: () => { if (isInMenu()) startMission(difficulty, false, false); tutorial.replay(); }, onOpenChange: syncModalInput });
   victoryModal = createVictoryModal(container, { onPlayAgain: () => startMission(difficulty, false, false), onOpenCrewShop: () => crewShop.open(), onMainMenu: () => resetToMenuShowcase(false), onOpenChange: syncModalInput }); defeatModal = createDefeatModal(container, { onTryAgain: () => startMission(difficulty, false, false), onOpenCrewShop: () => crewShop.open(), onMainMenu: () => resetToMenuShowcase(false), onOpenChange: syncModalInput });
   resetToMenuShowcase(false); setQuality(quality); handleResize(); if (!isSoftwareGl) renderer.compile(scene, camera); cutscene.warmupIdle(quality); portalHooks.onGameLoaded();
   let lastNow = performance.now(); const ctxOverlay = createContextLostOverlay(container, () => { if (!renderer.getContext().isContextLost()) { contextLost = false; ctxOverlay.setVisible(false); lastNow = performance.now(); } });
@@ -237,12 +240,10 @@ export function initSubmarineGame(container) {
         }
       }
       postFx.render(useInterior ? interior.scene : scene, useInterior ? interior.camera : camera, useInterior);
+      const pcSt = getPcStage(), ovOpen = isInMenu() || isModalOpen() || isExitOpen() || isShopOpen() || isVictoryOpen() || isDefeatOpen(); pcHints.setStage(pcSt); pcHints.setVisible(!ovOpen); pcControls.syncPointerLockForState(pcSt, ovOpen);
     }
     if (isSoftwareGl) gfx.afterDraw(tick, () => disposed, (id) => { frameId = id; }); else frameId = rafLoop.schedule(tick);
   }
   tick();
-  return function dispose() {
-    disposed = true; portalHooks.onGameplayStop(); rafLoop.release(); cancelAnimationFrame(frameId); clearTimeout(frameId); renderer.domElement.removeEventListener('webglcontextlost', onContextLost); renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored); document.removeEventListener('visibilitychange', onVisChange); window.removeEventListener('blur', onWinBlur); window.removeEventListener('focus', onWinFocus);
-    for (const m of [capturedShip, capturedHud, abandonShip, cutscene, viewport, inputController, uiPolish, mp, crewShop, exitModal, ctxOverlay, defeatModal, victoryModal, settingsModal, menu, hud, crewHud, tutorial, interiorHud, periscopeHud, audio, crewAI, depthCharges, enemyProjectiles, weapons, interior, periscope, cameraRig, ocean, waterPhysics, waterFx, postFx, lensDroplets, underwater, surfaceWake, hullTextures, pbr, seabedTex, particleTex, lightPool, gfx]) m.dispose();
-  };
+  return function dispose() { disposed = true; portalHooks.onGameplayStop(); rafLoop.release(); cancelAnimationFrame(frameId); clearTimeout(frameId); renderer.domElement.removeEventListener('webglcontextlost', onContextLost); renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored); document.removeEventListener('visibilitychange', onVisChange); window.removeEventListener('blur', onWinBlur); window.removeEventListener('focus', onWinFocus); for (const m of [pcControls, pcHints, inputMode, capturedShip, capturedHud, abandonShip, cutscene, viewport, inputController, uiPolish, mp, crewShop, exitModal, ctxOverlay, defeatModal, victoryModal, settingsModal, menu, hud, crewHud, tutorial, interiorHud, periscopeHud, audio, crewAI, depthCharges, enemyProjectiles, weapons, interior, periscope, cameraRig, ocean, waterPhysics, waterFx, postFx, lensDroplets, underwater, surfaceWake, hullTextures, pbr, seabedTex, particleTex, lightPool, gfx]) m.dispose(); };
 }

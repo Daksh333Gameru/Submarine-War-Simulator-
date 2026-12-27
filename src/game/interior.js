@@ -4,6 +4,7 @@ import { createInteriorTextures } from './interiorTextures.js';
 import { buildInteriorModel } from './interiorModel.js';
 import { resolveInteriorMove } from './interiorCollision.js';
 import { applyMaterialQuality, applyShadowPreset, getGraphicsPreset } from '../graphics/graphicsPresets.ts';
+import { getMouseSensitivity } from '../input/inputMode.ts';
 
 const EYE_HEIGHT = 1.66, WALK_SPEED = 3.45;
 const HELM_CAM = { x: 1.56, y: 1.54, z: -3.48, yaw: 0, pitch: -0.25 };
@@ -91,22 +92,21 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
     e.preventDefault();
     const dx = THREE.MathUtils.clamp(e.clientX - lastLookX, -60, 60), dy = THREE.MathUtils.clamp(e.clientY - lastLookY, -60, 60);
     lastLookX = e.clientX; lastLookY = e.clientY;
-    const sens = e.pointerType === 'touch' ? 0.0052 : 0.0038;
-    player.yaw -= dx * sens;
-    player.pitch = THREE.MathUtils.clamp(player.pitch - dy * sens, -1.18, 1.18);
+    const sens = e.pointerType === 'touch' ? 0.0052 : 0.0038 * getMouseSensitivity();
+    player.yaw -= dx * sens; player.pitch = THREE.MathUtils.clamp(player.pitch - dy * sens, -1.18, 1.18);
   };
-  const onPointerUp = (e) => {
-    if (e.pointerId !== lookPointerId) return;
-    try { domElement.releasePointerCapture(e.pointerId); } catch { /* ignore */ }
-    lookPointerId = null;
+  const onMouseMoveLock = (e) => {
+    if (!active || station !== 'walk' || document.pointerLockElement !== domElement) return;
+    const sens = 0.0028 * getMouseSensitivity();
+    player.yaw -= THREE.MathUtils.clamp(e.movementX, -60, 60) * sens;
+    player.pitch = THREE.MathUtils.clamp(player.pitch - THREE.MathUtils.clamp(e.movementY, -60, 60) * sens, -1.18, 1.18);
   };
-
+  const onPointerUp = (e) => { if (e.pointerId !== lookPointerId) return; try { domElement.releasePointerCapture(e.pointerId); } catch { /* ignore */ } lookPointerId = null; };
   const onBlur = () => { lookPointerId = null; };
   domElement.addEventListener('pointerdown', onPointerDown, { passive: false });
+  window.addEventListener('mousemove', onMouseMoveLock);
   window.addEventListener('pointermove', onPointerMove, { passive: false });
-  window.addEventListener('pointerup', onPointerUp);
-  window.addEventListener('pointercancel', onPointerUp);
-  window.addEventListener('blur', onBlur);
+  window.addEventListener('pointerup', onPointerUp); window.addEventListener('pointercancel', onPointerUp); window.addEventListener('blur', onBlur);
 
   function applyLighting() {
     const detailed = quality !== 'low', isUltra = quality === 'ultra';
@@ -220,6 +220,7 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
 
   function dispose() {
     domElement.removeEventListener('pointerdown', onPointerDown);
+    window.removeEventListener('mousemove', onMouseMoveLock);
     window.removeEventListener('pointermove', onPointerMove);
     window.removeEventListener('pointerup', onPointerUp);
     window.removeEventListener('pointercancel', onPointerUp);
