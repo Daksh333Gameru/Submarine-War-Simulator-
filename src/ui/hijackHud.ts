@@ -2,20 +2,15 @@ import type { SdvHudState } from '../game/sdvEscape.ts';
 import type { HijackHudState } from '../game/deckHijack.ts';
 import { createResourceTracker } from '../game/resourceTracker.ts';
 import { bindHoldButton, bindJoystickPad } from './touchInputHelper.ts';
+import { createDeckMultitouch } from '../input/deckMultitouch.ts';
 
 export interface HijackHudCallbacks {
-  onGrabGear: () => void;
-  onSurrender: () => void;
-  onBoardShip: () => void;
-  onSkipBoard: () => void;
-  onSkipSurrender: () => void;
-  onSdvSteer: (x: number, y: number) => void;
-  onSdvBoost: (on: boolean) => void;
-  onDeckMove: (x: number, y: number) => void;
-  onDeckFire: (on: boolean) => void;
-  onDeckReload: () => void;
-  onDeckCrouch?: () => void;
-  onDeckCaptureHold: (on: boolean) => void;
+  onGrabGear: () => void; onSurrender: () => void; onBoardShip: () => void;
+  onSkipBoard: () => void; onSkipSurrender: () => void;
+  onSdvSteer: (x: number, y: number) => void; onSdvBoost: (on: boolean) => void;
+  onDeckMove: (x: number, y: number) => void; onDeckLook?: (dx: number, dy: number) => void;
+  onDeckFire: (on: boolean) => void; onDeckScope?: () => void;
+  onDeckReload: () => void; onDeckCrouch?: () => void; onDeckCaptureHold: (on: boolean) => void;
 }
 
 /**
@@ -67,7 +62,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     </div>
 
     <!-- Stage 3: Open-Deck Hijack FPS -->
-    <div data-ab-deck class="pointer-events-none fixed inset-0 hidden">
+    <div data-ab-deck class="pointer-events-none fixed inset-0 hidden select-none" style="touch-action:none;-webkit-user-select:none;">
       <div class="fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center">
         <div data-dk-cross class="w-3.5 h-3.5 rounded-full border border-cyan-200/80 transition-colors duration-75"></div>
         <div data-dk-hitmark class="pointer-events-none absolute inset-0 flex items-center justify-center" style="opacity:0;transform:scale(0.95);color:#bbf7d0;">
@@ -96,6 +91,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       <div class="pointer-events-auto fixed right-[max(0.9rem,env(safe-area-inset-right))] bottom-[max(1.0rem,env(safe-area-inset-bottom))] flex items-end gap-2">
         <button type="button" data-dk-crouch aria-pressed="false" class="w-12 h-12 rounded-full tac-btn text-[10px] font-display font-bold text-slate-100 cursor-pointer transition-transform active:scale-95">CRCH</button>
         <button type="button" data-dk-reload class="w-12 h-12 rounded-full tac-btn text-[10px] font-display font-bold text-slate-100 cursor-pointer transition-transform active:scale-95">R</button>
+        <button type="button" data-dk-scope aria-pressed="false" class="w-14 h-14 rounded-full tac-btn border-cyan-300/50 text-[10px] font-display font-bold text-cyan-100 cursor-pointer transition-transform active:scale-95">SCOPE</button>
         <button type="button" data-dk-fire class="w-20 h-20 rounded-full bg-amber-400/88 hover:bg-amber-300 border border-amber-200/80 text-slate-950 font-display text-xs font-bold uppercase tracking-wider touch-control cursor-pointer transition-transform active:scale-95">FIRE</button>
       </div>
     </div>
@@ -121,7 +117,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   const sdvO2 = q('[data-sdv-o2]'), sdvHp = q('[data-sdv-hp]'), sdvDepth = q('[data-sdv-depth]'), sdvBoard = q('[data-sdv-board]');
   const deckEl = q('[data-ab-deck]'), dkCross = q('[data-dk-cross]'), dkHit = q('[data-dk-hitmark]'), dkWp = q('[data-dk-wp]');
   const dkHp = q('[data-dk-hp]'), dkGuards = q('[data-dk-guards]'), dkAmmo = q('[data-dk-ammo]');
-  const dkCap = q('[data-dk-capture]'), dkCrouch = q('[data-dk-crouch]');
+  const dkCap = q('[data-dk-capture]'), dkCrouch = q('[data-dk-crouch]'), dkScope = q('[data-dk-scope]');
   const surrEl = q('[data-ab-surr]'), surrSub = q('[data-surr-sub]'), boardEl = q('[data-ab-board]');
   const boardSkipBtn = q('[data-board-skip]'), surrSkipBtn = q('[data-surr-skip]');
   const sdvPadEl = q('[data-sdv-pad]'), sdvBoostEl = q('[data-sdv-boost]'), dkPadEl = q('[data-dk-pad]'), dkFireEl = q('[data-dk-fire]'), dkReloadEl = q('[data-dk-reload]');
@@ -129,37 +125,34 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   const syncInputUi = () => {
     sdvPadEl.classList.toggle('hidden', isPcMode); sdvBoostEl.classList.toggle('hidden', isPcMode);
     dkPadEl.classList.toggle('hidden', isPcMode); dkFireEl.classList.toggle('hidden', isPcMode);
-    dkCrouch.classList.toggle('hidden', isPcMode); dkReloadEl.classList.toggle('hidden', isPcMode);
+    dkCrouch.classList.toggle('hidden', isPcMode); dkReloadEl.classList.toggle('hidden', isPcMode); dkScope.classList.toggle('hidden', isPcMode);
     grabBtn.textContent = isPcMode ? '[2] GRAB GEAR & EXIT' : 'GRAB GEAR & EXIT';
     surrBtn.textContent = isPcMode ? '[1] SURRENDER' : 'SURRENDER';
     sdvBoard.textContent = isPcMode ? '[E] BOARD SHIP' : 'Board Ship';
   };
   rt.listen(window, 'pelagic:inputmode', ((e: CustomEvent) => { isPcMode = e.detail === 'pc'; if (isPcMode) resetInputs(); syncInputUi(); }) as EventListener);
 
-  const sdvJoy = bindJoystickPad(q('[data-sdv-pad]'), q('[data-sdv-knob]'), (x, y) => cb.onSdvSteer(x, y));
-  const dkJoy = bindJoystickPad(q('[data-dk-pad]'), q('[data-dk-knob]'), (x, y) => cb.onDeckMove(x, y));
-  const sdvBoostHold = bindHoldButton(q('[data-sdv-boost]'), cb.onSdvBoost);
-  const dkFireHold = bindHoldButton(q('[data-dk-fire]'), cb.onDeckFire);
-  rt.listen(dkCap, 'click', (e) => { e.stopPropagation(); cb.onDeckCaptureHold(true); });
-  rt.listen(dkCrouch, 'click', (e) => { e.stopPropagation(); cb.onDeckCrouch?.(); });
+  const sdvJoy = bindJoystickPad(sdvPadEl, q('[data-sdv-knob]'), (x, y) => cb.onSdvSteer(x, y));
+  const sdvBoostHold = bindHoldButton(sdvBoostEl, cb.onSdvBoost);
+  const deckTouch = createDeckMultitouch(
+    { hudRoot: deckEl, movePad: dkPadEl, moveKnob: q('[data-dk-knob]'), fireBtn: dkFireEl, scopeBtn: dkScope, crouchBtn: dkCrouch, reloadBtn: dkReloadEl, captureBtn: dkCap },
+    { onMove: cb.onDeckMove, onLookDelta: (dx, dy) => cb.onDeckLook?.(dx, dy), onFire: cb.onDeckFire, onScopeToggle: () => cb.onDeckScope?.(), onCrouchToggle: () => cb.onDeckCrouch?.(), onReload: cb.onDeckReload, onCaptureTap: () => cb.onDeckCaptureHold(true) }
+  );
   rt.listen(grabBtn, 'click', (e) => { e.stopPropagation(); if (!grabBtn.disabled) cb.onGrabGear(); });
   rt.listen(surrBtn, 'click', (e) => { e.stopPropagation(); if (!surrBtn.disabled) cb.onSurrender(); });
   rt.listen(sdvBoard, 'click', (e) => { e.stopPropagation(); cb.onBoardShip(); });
   rt.listen(surrSkipBtn, 'click', (e) => { e.stopPropagation(); cb.onSkipSurrender(); });
   rt.listen(boardSkipBtn, 'click', (e) => { e.stopPropagation(); cb.onSkipBoard(); });
-  rt.listen(q('[data-dk-reload]'), 'click', (e) => { e.stopPropagation(); cb.onDeckReload(); });
 
-  function resetInputs() {
-    sdvJoy.reset(); dkJoy.reset(); sdvBoostHold.reset(); dkFireHold.reset();
-  }
+  function resetInputs() { sdvJoy.reset(); sdvBoostHold.reset(); deckTouch.reset(); }
   function clearDynamicState() {
-    resetInputs();
-    grabBtn.disabled = false; surrBtn.disabled = false;
+    resetInputs(); grabBtn.disabled = false; surrBtn.disabled = false;
     dkHp.textContent = '100'; dkGuards.textContent = '0/0'; dkAmmo.textContent = '24/24';
-    dkCross.style.borderColor = 'rgba(186,230,253,0.85)';
+    dkCross.style.borderColor = 'rgba(186,230,253,0.85)'; dkCross.style.opacity = '1';
     dkHit.style.opacity = '0'; dkHit.style.transform = 'scale(0.95)';
     dkCap.classList.add('hidden'); dkWp.classList.add('hidden'); sdvBoard.classList.add('hidden');
     dkCrouch.setAttribute('aria-pressed', 'false'); dkCrouch.style.borderColor = ''; dkCrouch.style.backgroundColor = '';
+    dkScope.setAttribute('aria-pressed', 'false'); dkScope.style.borderColor = ''; dkScope.style.backgroundColor = '';
     redEl.classList.add('hidden'); redEl.style.opacity = '0'; blastEl.style.opacity = '0';
     sdvO2.style.width = '100%'; sdvHp.style.width = '100%';
   }
@@ -167,6 +160,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   function setMode(mode: 'IDLE' | 'ALERT' | 'SDV_ESCAPE' | 'BOARDING_SHIP' | 'DECK_HIJACK' | 'SURRENDER') {
     if (mode === 'IDLE' || mode === 'DECK_HIJACK' || mode === 'SDV_ESCAPE') clearDynamicState();
     else resetInputs();
+    deckTouch.setEnabled(mode === 'DECK_HIJACK');
     root.classList.toggle('hidden', mode === 'IDLE');
     alertEl.classList.toggle('hidden', mode !== 'ALERT');
     sdvEl.classList.toggle('hidden', mode !== 'SDV_ESCAPE');
@@ -214,6 +208,11 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       dkCrouch.setAttribute('aria-pressed', cr ? 'true' : 'false');
       dkCrouch.style.borderColor = cr ? '#22d3ee' : '';
       dkCrouch.style.backgroundColor = cr ? 'rgba(6,182,212,0.34)' : '';
+      const scoped = Boolean(h.adsActive), adsW = h.adsWeight ?? 0;
+      dkScope.setAttribute('aria-pressed', scoped ? 'true' : 'false');
+      dkScope.style.borderColor = scoped ? '#22d3ee' : '';
+      dkScope.style.backgroundColor = scoped ? 'rgba(6,182,212,0.36)' : '';
+      dkCross.style.opacity = String(Math.max(0, Math.min(1, 1 - adsW * 1.35)));
       const hm = h.hitFlash;
       dkCross.style.borderColor = hm > 0.2 ? (h.hitHeadshot ? '#fbbf24' : '#bbf7d0') : 'rgba(186,230,253,0.85)';
       dkHit.style.opacity = hm > 0.04 ? String(Math.min(1, hm * 1.15)) : '0';
@@ -241,6 +240,6 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       calloutTimer = rt.setTimeout(() => { calloutEl.classList.add('hidden'); calloutTimer = 0; }, 3200);
     },
     reset() { calloutTimer = 0; calloutEl.classList.add('hidden'); rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
-    dispose() { sdvJoy.dispose(); dkJoy.dispose(); sdvBoostHold.dispose(); dkFireHold.dispose(); rt.disposeAll(); root.remove(); },
+    dispose() { sdvJoy.dispose(); sdvBoostHold.dispose(); deckTouch.dispose(); rt.disposeAll(); root.remove(); },
   };
 }

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { createRifleOpticModel, OPTIC_DOT_GUN_X, OPTIC_DOT_GUN_Y, OPTIC_DOT_GUN_Z } from '../weapons/rifleOpticModel.ts';
 
 /**
  * Shared first-person player character viewmodel (navy tactical sleeves,
@@ -40,7 +41,7 @@ function buildGlovedArm(
 
 export interface SmgRig {
   root: THREE.Group;
-  setRecoil: (kick: number, reloadT: number, bobX: number, bobY: number, flashOn?: boolean) => void;
+  setRecoil: (kick: number, reloadT: number, bobX: number, bobY: number, flashOn?: boolean, adsWeight?: number) => void;
   triggerMuzzleFlash: (rollRad: number, scale: number) => void;
   getMuzzleWorldPos: (out: THREE.Vector3) => THREE.Vector3;
   getEjectWorldPos: (out: THREE.Vector3) => THREE.Vector3;
@@ -52,8 +53,6 @@ export function createTacticalCarbineRig(): SmgRig {
   const disposables: any[] = [];
   const track = <T extends { dispose: () => void }>(x: T): T => { disposables.push(x); return x; };
   const p = createSharedPalette(track);
-  const dotMat = track(new THREE.MeshBasicMaterial({ color: 0xff3b3b }));
-  const lensMat = track(new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.16, depthWrite: false }));
   const flashCoreMat = track(new THREE.MeshBasicMaterial({ color: 0xfff5d6, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
   const flashConeMat = track(new THREE.MeshBasicMaterial({ color: 0xff8a24, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
 
@@ -91,21 +90,14 @@ export function createTacticalCarbineRig(): SmgRig {
   magBot.position.set(0, -0.105, -0.018); magBot.rotation.x = -0.34;
   magGrp.add(magTop, magBot);
 
-  // Foregrip, pistol grip, compact stock & red-dot optic
+  // Foregrip, pistol grip, compact stock & realistic glass red-dot optic
   const foregrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.028, 0.074, 0.032)), p.grip);
   foregrip.position.set(0, -0.046, -0.22);
   const pistolGrip = new THREE.Mesh(track(new THREE.BoxGeometry(0.032, 0.086, 0.040)), p.grip);
   pistolGrip.position.set(0, -0.064, 0.092); pistolGrip.rotation.x = -0.24;
   const stock = new THREE.Mesh(track(new THREE.BoxGeometry(0.038, 0.066, 0.14)), p.grip);
   stock.position.set(0, 0.006, 0.22);
-  const opticBase = new THREE.Mesh(track(new THREE.BoxGeometry(0.042, 0.018, 0.066)), p.grip);
-  opticBase.position.set(0, 0.068, 0.01);
-  const opticHood = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.032, 0.056)), p.gunmetal);
-  opticHood.position.set(0, 0.086, 0.01);
-  const opticLens = new THREE.Mesh(track(new THREE.PlaneGeometry(0.034, 0.024)), lensMat);
-  opticLens.position.set(0, 0.086, 0.039);
-  const redDot = new THREE.Mesh(track(new THREE.CircleGeometry(0.0045, 8)), dotMat);
-  redDot.position.set(0, 0.086, 0.040);
+  const optic = track(createRifleOpticModel());
 
   // Both navy-sleeved gloved hands properly gripping pistol grip & foregrip
   const armR = buildGlovedArm(1, p, track);
@@ -128,7 +120,7 @@ export function createTacticalCarbineRig(): SmgRig {
   const fTop = new THREE.Mesh(fSideGeo, flashConeMat); fTop.rotation.set(-0.25, 0, 0); fTop.scale.setScalar(0.78); fTop.position.z = -0.02;
   flashGrp.add(fCore, fFwd, fPortL, fPortR, fTop);
 
-  gun.add(upper, lower, rail, handguard, barrel, supp, suppTip, magGrp, foregrip, pistolGrip, stock, opticBase, opticHood, opticLens, redDot, armR, armL, ejectRef, muzzleRef, flashGrp);
+  gun.add(upper, lower, rail, handguard, barrel, supp, suppTip, magGrp, foregrip, pistolGrip, stock, optic.root, armR, armL, ejectRef, muzzleRef, flashGrp);
   root.add(gun);
   root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
 
@@ -140,10 +132,25 @@ export function createTacticalCarbineRig(): SmgRig {
     flashConeMat.opacity = 0.86;
   }
 
-  function setRecoil(kick: number, reloadT: number, bobX: number, bobY: number, flashOn = false) {
+  // Exact ADS gun origin so the optic's glowing red dot sits 1:1 on camera axis (0, 0, -Z)
+  const ADS_X = -OPTIC_DOT_GUN_X;
+  const ADS_Y = -OPTIC_DOT_GUN_Y;
+  const ADS_Z = -0.20 - OPTIC_DOT_GUN_Z;
+
+  function setRecoil(kick: number, reloadT: number, bobX: number, bobY: number, flashOn = false, adsWeight = 0) {
+    const a = THREE.MathUtils.clamp(adsWeight, 0, 1);
     const relPhase = reloadT > 0 ? Math.sin(reloadT * Math.PI) : 0;
-    gun.position.set(0.22 + bobX, -0.21 + bobY - relPhase * 0.11, -0.44 + kick * 0.075);
-    gun.rotation.set(0.01 + kick * 0.13 - relPhase * 0.36, 0.06 + relPhase * 0.16, relPhase * 0.56);
+    const bobMul = 1.0 - a * 0.78;
+    const kickMul = 1.0 - a * 0.42;
+    const baseX = THREE.MathUtils.lerp(0.22, ADS_X, a);
+    const baseY = THREE.MathUtils.lerp(-0.21, ADS_Y, a);
+    const baseZ = THREE.MathUtils.lerp(-0.44, ADS_Z, a);
+    const rotX = THREE.MathUtils.lerp(0.01, 0, a) + kick * 0.13 * kickMul - relPhase * 0.36;
+    const rotY = THREE.MathUtils.lerp(0.06, 0, a) + relPhase * 0.16;
+    const rotZ = relPhase * 0.56;
+    gun.position.set(baseX + bobX * bobMul, baseY + bobY * bobMul - relPhase * 0.11, baseZ + kick * 0.075 * kickMul);
+    gun.rotation.set(rotX, rotY, rotZ);
+    optic.setAdsWeight(a);
     if (reloadT > 0) {
       const pull = reloadT < 0.5 ? reloadT * 2 : 2 - reloadT * 2;
       armL.position.set(-0.024 - pull * 0.03, -0.062 - pull * 0.19, -0.215 + pull * 0.14);
@@ -152,7 +159,7 @@ export function createTacticalCarbineRig(): SmgRig {
       armL.position.set(-0.024, -0.062, -0.215);
       magGrp.position.set(0, -0.048, -0.075);
     }
-    armR.position.set(0.014, -0.068 - kick * 0.008, 0.098 + kick * 0.012);
+    armR.position.set(0.014, -0.068 - kick * 0.008 * kickMul, 0.098 + kick * 0.012 * kickMul);
     flashGrp.visible = flashOn;
     if (!flashOn) { flashCoreMat.opacity = 0; flashConeMat.opacity = 0; }
   }

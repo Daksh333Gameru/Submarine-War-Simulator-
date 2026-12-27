@@ -8,6 +8,7 @@ import { BRIDGE_DECK_Y, CHAIR_POS, type createWarshipBridge } from './warshipBri
 import type { LightPool } from './lightPool.ts';
 import { updateSoldierAnim } from '../models/soldierAnim.ts';
 import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
+import { createAdsController, ADS_HIP_FOV } from '../weapons/adsController.ts';
 
 const DECK_Y = BRIDGE_DECK_Y, EYE_STAND = 1.65, EYE_CROUCH = 1.05, MAG_SIZE = 24, RELOAD_SEC = 1.2;
 const COVER_SPOTS: readonly CoverSpot[] = [
@@ -25,7 +26,7 @@ const _lOrig = new THREE.Vector3(), _lDir = new THREE.Vector3(), _wOrig = new TH
 const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _muz = new THREE.Vector3(), _ej = new THREE.Vector3();
 const _proj = new THREE.Vector3(), _eOrig = new THREE.Vector3(), _eDir = new THREE.Vector3();
 
-export interface HijackHudState { hpPct: number; guardsAlive: number; guardsTotal: number; ammo: number; magSize: number; reloading: boolean; crouched?: boolean; hitFlash: number; hitHeadshot: boolean; hurtFlash: number; bridgeReady: boolean; canCapture: boolean; capturePct: number; wpX: number; wpY: number; wpOnScreen: boolean; wpLabel: string; }
+export interface HijackHudState { hpPct: number; guardsAlive: number; guardsTotal: number; ammo: number; magSize: number; reloading: boolean; crouched?: boolean; adsActive?: boolean; adsWeight?: number; hitFlash: number; hitHeadshot: boolean; hurtFlash: number; bridgeReady: boolean; canCapture: boolean; capturePct: number; wpX: number; wpY: number; wpOnScreen: boolean; wpLabel: string; }
 export interface BridgePose { px: number; pz: number; yaw: number; pitch: number; }
 
 export function createDeckHijack(
@@ -33,42 +34,46 @@ export function createDeckHijack(
   bridge: ReturnType<typeof createWarshipBridge>, crewAI: ReturnType<typeof createDeckCrewAI>,
   onSound?: (k: string, a?: any) => void, onCallout?: (text: string) => void, lightPool?: LightPool
 ) {
-  let active = false, ship: any = null, difficulty: 'easy' | 'normal' | 'hard' = 'normal', elapsed = 0, savedNear = 0.5;
+  let active = false, ship: any = null, difficulty: 'easy' | 'normal' | 'hard' = 'normal', elapsed = 0, savedNear = 0.5, savedFov = 52;
   let px = 0, pz = 18.2, yaw = 0, pitch = -0.02, hp = 100, ammo = MAG_SIZE, reloadTimer = 0, fireCd = 0;
   let crouched = false, eyeHeight = EYE_STAND, recoil = 0, recoilPitch = 0, recoilYaw = 0, spreadBloom = 0, hitFlash = 0, hitHeadshot = false, hurtFlash = 0;
-  let moveX = 0, moveY = 0, fireTouch = false, fireMouse = false, fireKey = false, adsZoom = false, sitRequested = false, doorAnnounced = false;
+  let moveX = 0, moveY = 0, fireTouch = false, fireMouse = false, fireKey = false, sitRequested = false, doorAnnounced = false;
   let dragId: number | null = null, lastX = 0, lastY = 0, bobPhase = 0, reloadStage = 0, muzzleLightT = 0;
   let deckGroup: THREE.Group | null = null, smg: SmgViewmodel | null = null, fxPool: ReturnType<typeof createBulletFx> | null = null, crateMesh: THREE.InstancedMesh | null = null;
+  const ads = createAdsController();
   const hiddenObstacles: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
   const guards: GuardActor[] = [], guardAis: GuardAiActor[] = [], disposables: any[] = [], keys = Object.create(null) as Record<string, boolean>;
   const toggleCrouch = () => { if (active) crouched = !crouched; };
+  const toggleAds = () => { if (active && reloadTimer <= 0 && !bridge.isInsideBridge(px, pz)) ads.toggle(); };
+  const setAds = (on: boolean) => { if (active && (!on || (reloadTimer <= 0 && !bridge.isInsideBridge(px, pz)))) ads.setTarget(on); };
+  const applyLookDelta = (dx: number, dy: number, isTouch = false) => {
+    if (!active) return;
+    const m = (isTouch ? 1.0 : getMouseSensitivity()) * ads.getSensitivityMul();
+    yaw -= THREE.MathUtils.clamp(dx, -48, 48) * (isTouch ? 0.0056 : 0.0028) * m;
+    pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(dy, -48, 48) * (isTouch ? 0.0044 : 0.0024) * m, -0.58, 0.52);
+  };
   const onKeyDown = (e: KeyboardEvent) => {
     if (!active || isTypingTarget(e.target)) return; keys[e.code] = true;
     if (e.code === 'KeyR') triggerReload();
     else if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') { if (!e.repeat) toggleCrouch(); }
     else if (e.code === 'KeyE') sitRequested = true;
     else if (e.code === 'KeyF') fireKey = true;
-    else if (e.code === 'KeyV' && !e.repeat) adsZoom = !adsZoom;
+    else if (e.code === 'KeyV' && !e.repeat) toggleAds();
   };
   const onKeyUp = (e: KeyboardEvent) => { keys[e.code] = false; if (e.code === 'KeyF') fireKey = false; };
   const onMouseDown = (e: MouseEvent) => {
     if (!active || e.target !== domEl) return;
-    if (e.button === 2) { adsZoom = true; return; }
+    if (e.button === 2) { setAds(true); return; }
     if (e.button !== 0) return; fireMouse = true;
     if (document.pointerLockElement !== domEl && domEl.requestPointerLock) { try { domEl.requestPointerLock(); } catch { /* drag fallback */ } }
   };
-  const onMouseUp = (e: MouseEvent) => { if (e.button === 2) adsZoom = false; else fireMouse = false; };
-  const onMouseMove = (e: MouseEvent) => {
-    if (!active || document.pointerLockElement !== domEl) return;
-    const m = getMouseSensitivity() * (adsZoom ? 0.55 : 1.0);
-    yaw -= THREE.MathUtils.clamp(e.movementX, -48, 48) * 0.0028 * m;
-    pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.movementY, -48, 48) * 0.0024 * m, -0.58, 0.52);
-  };
-  const onBlur = () => { dragId = null; fireMouse = false; fireKey = false; adsZoom = false; fireTouch = false; moveX = 0; moveY = 0; for (const k of Object.keys(keys)) keys[k] = false; };
-  const onPtrDown = (e: PointerEvent) => { if (!active || dragId !== null || e.target !== domEl || (e.pointerType === 'mouse' && document.pointerLockElement === domEl)) return; if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; };
-  const onPtrMove = (e: PointerEvent) => { if (!active || dragId !== e.pointerId) return; if (e.cancelable) e.preventDefault(); const m = e.pointerType === 'touch' ? 1 : getMouseSensitivity() * (adsZoom ? 0.55 : 1.0); yaw -= THREE.MathUtils.clamp(e.clientX - lastX, -44, 44) * 0.0056 * m; pitch = THREE.MathUtils.clamp(pitch - THREE.MathUtils.clamp(e.clientY - lastY, -44, 44) * 0.0044 * m, -0.58, 0.52); lastX = e.clientX; lastY = e.clientY; };
+  const onMouseUp = (e: MouseEvent) => { if (e.button === 2) setAds(false); else fireMouse = false; };
+  const onMouseMove = (e: MouseEvent) => { if (active && document.pointerLockElement === domEl) applyLookDelta(e.movementX, e.movementY, false); };
+  const onBlur = () => { dragId = null; fireMouse = false; fireKey = false; ads.unscope(); fireTouch = false; moveX = 0; moveY = 0; for (const k of Object.keys(keys)) keys[k] = false; };
+  const onPtrDown = (e: PointerEvent) => { if (!active || e.pointerType === 'touch' || dragId !== null || e.target !== domEl || (e.pointerType === 'mouse' && document.pointerLockElement === domEl)) return; if (e.cancelable) e.preventDefault(); dragId = e.pointerId; lastX = e.clientX; lastY = e.clientY; };
+  const onPtrMove = (e: PointerEvent) => { if (!active || dragId !== e.pointerId) return; if (e.cancelable) e.preventDefault(); applyLookDelta(e.clientX - lastX, e.clientY - lastY, false); lastX = e.clientX; lastY = e.clientY; };
   const onPtrUp = (e: PointerEvent) => { if (dragId === e.pointerId) dragId = null; };
-  function triggerReload() { if (active && reloadTimer <= 0 && ammo < MAG_SIZE) { reloadTimer = RELOAD_SEC; reloadStage = 0; onSound?.('reload', 0); } }
+  function triggerReload() { if (active && reloadTimer <= 0 && ammo < MAG_SIZE) { ads.unscope(); reloadTimer = RELOAD_SEC; reloadStage = 0; onSound?.('reload', 0); } }
 
   function hideDeckRadome(targetShip: any) {
     hiddenObstacles.length = 0; const stern = targetShip?.parts?.stern; if (!stern) return;
@@ -99,7 +104,7 @@ export function createDeckHijack(
     crouched = false; eyeHeight = EYE_STAND; recoil = 0; recoilPitch = 0; recoilYaw = 0; spreadBloom = 0; hitFlash = 0; hitHeadshot = false; hurtFlash = 0;
     elapsed = 0; bobPhase = 0; doorAnnounced = false; sitRequested = false; muzzleLightT = 0;
     if (!camera.parent) scene.add(camera);
-    savedNear = camera.near; camera.near = 0.05; camera.fov = 62; camera.updateProjectionMatrix();
+    savedNear = camera.near; savedFov = camera.fov || 52; camera.near = 0.05; ads.reset(camera, ADS_HIP_FOV);
     hideDeckRadome(ship); bridge.mount(ship); bridge.setDoorOpen(false); buildDeck();
     if (deckGroup) crewAI.spawn(deckGroup, quality);
     window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);
@@ -111,7 +116,7 @@ export function createDeckHijack(
   function tryShoot() {
     if (reloadTimer > 0 || fireCd > 0 || bridge.isInsideBridge(px, pz)) return;
     if (ammo <= 0) { triggerReload(); return; }
-    const crMul = crouched ? 0.75 : 1.0; // 25% tighter spread & recoil while crouched
+    const crMul = ads.getSpreadRecoilMul(crouched); // ~40% tighter when scoped, extra steady crouched
     ammo--; fireCd = 0.115; recoil = 1.0 * crMul; recoilPitch = Math.min(0.11, recoilPitch + 0.0115 * crMul);
     recoilYaw = THREE.MathUtils.clamp(recoilYaw + (Math.random() - 0.5) * 0.011 * crMul, -0.032, 0.032);
     const curSpread = (0.001 + spreadBloom) * crMul; spreadBloom = Math.min(0.036, spreadBloom + 0.0055);
@@ -169,10 +174,11 @@ export function createDeckHijack(
     recoil = Math.max(0, recoil - dt * 10.5); recoilPitch = THREE.MathUtils.damp(recoilPitch, 0, 8.0, dt); recoilYaw = THREE.MathUtils.damp(recoilYaw, 0, 9.0, dt); spreadBloom = THREE.MathUtils.damp(spreadBloom, 0, 5.2, dt);
     ship.parts.root.updateMatrixWorld(true); _v3.set(px, DECK_Y + eyeHeight + bobY, pz).applyMatrix4(ship.parts.root.matrixWorld);
     camera.position.copy(_v3); camera.rotation.order = 'YXZ'; camera.rotation.set(pitch + recoilPitch + recoil * 0.014, ship.heading + yaw + recoilYaw, ship.parts.root.rotation.z * 0.35);
-    const tgtFov = adsZoom ? 40 : 62; if (Math.abs(camera.fov - tgtFov) > 0.08) { camera.fov = THREE.MathUtils.damp(camera.fov, tgtFov, 14, dt); camera.updateProjectionMatrix(); }
+    const insideNow = bridge.isInsideBridge(px, pz);
+    const adsW = ads.update(dt, camera, reloadTimer > 0 || insideNow);
     if (reloadTimer > 0) { reloadTimer -= dt; if (reloadStage === 0 && reloadTimer <= RELOAD_SEC * 0.52) { reloadStage = 1; onSound?.('reload', 1); } if (reloadTimer <= 0) { ammo = MAG_SIZE; reloadTimer = 0; reloadStage = 0; onSound?.('reload', 2); } }
     if (fireCd > 0) fireCd -= dt; if (fireTouch || fireMouse || fireKey) tryShoot();
-    if (smg) { smg.root.visible = !bridge.isInsideBridge(px, pz); smg.setRecoil(recoil, reloadTimer > 0 ? 1 - reloadTimer / RELOAD_SEC : 0, bobX, bobY - (crouched ? 0.04 : 0), muzzleLightT > 0); }
+    if (smg) { smg.root.visible = !insideNow; smg.setRecoil(recoil, reloadTimer > 0 ? 1 - reloadTimer / RELOAD_SEC : 0, bobX, bobY - (crouched ? 0.04 : 0), muzzleLightT > 0, adsW); }
     const cfg = DIFF_CFG[difficulty]; let guardsAlive = 0;
     for (let i = 0; i < guards.length; i++) {
       const g = guards[i], ai = guardAis[i];
@@ -209,11 +215,12 @@ export function createDeckHijack(
     bridge.update(dt, elapsed, bridgeReady && !inside, canCapture); crewAI.update(dt, elapsed, guards, fxPool, px, pz); fxPool?.update(dt);
     const tookSeat = canCapture && sitRequested; sitRequested = false; hitFlash = Math.max(0, hitFlash - dt * 8.2); hurtFlash = Math.max(0, hurtFlash - dt * 3.0);
     _proj.set(0, DECK_Y + (inside ? 1.45 : 1.75), inside ? CHAIR_POS.z : -1.5).applyMatrix4(ship.parts.root.matrixWorld).project(camera); const inFront = _proj.z < 1;
-    return { outcome: hp <= 0 ? 'fail' : tookSeat ? 'captured' : 'ongoing', hud: { hpPct: hp, guardsAlive, guardsTotal: guards.length, ammo, magSize: MAG_SIZE, reloading: reloadTimer > 0, crouched, hitFlash, hitHeadshot, hurtFlash, bridgeReady, canCapture, capturePct: 0, wpX: THREE.MathUtils.clamp((inFront ? _proj.x : -_proj.x) * 0.5 + 0.5, 0.08, 0.92), wpY: THREE.MathUtils.clamp((inFront ? -_proj.y : 0.8) * 0.5 + 0.5, 0.14, 0.82), wpOnScreen: showPrompt && inFront, wpLabel: inside ? 'CAPTAIN CHAIR' : 'ENTER BRIDGE' } };
+    if (hp <= 0 || tookSeat) ads.unscope();
+    return { outcome: hp <= 0 ? 'fail' : tookSeat ? 'captured' : 'ongoing', hud: { hpPct: hp, guardsAlive, guardsTotal: guards.length, ammo, magSize: MAG_SIZE, reloading: reloadTimer > 0, crouched, adsActive: ads.isActive(), adsWeight: adsW, hitFlash, hitHeadshot, hurtFlash, bridgeReady, canCapture, capturePct: 0, wpX: THREE.MathUtils.clamp((inFront ? _proj.x : -_proj.x) * 0.5 + 0.5, 0.08, 0.92), wpY: THREE.MathUtils.clamp((inFront ? -_proj.y : 0.8) * 0.5 + 0.5, 0.14, 0.82), wpOnScreen: showPrompt && inFront, wpLabel: inside ? 'CAPTAIN CHAIR' : 'ENTER BRIDGE' } };
   }
 
   function getInitialHud(): HijackHudState {
-    return { hpPct: 100, guardsAlive: guards.length, guardsTotal: guards.length, ammo: MAG_SIZE, magSize: MAG_SIZE, reloading: false, crouched: false, hitFlash: 0, hitHeadshot: false, hurtFlash: 0, bridgeReady: false, canCapture: false, capturePct: 0, wpX: 0.5, wpY: 0.4, wpOnScreen: false, wpLabel: 'ENTER BRIDGE' };
+    return { hpPct: 100, guardsAlive: guards.length, guardsTotal: guards.length, ammo: MAG_SIZE, magSize: MAG_SIZE, reloading: false, crouched: false, adsActive: false, adsWeight: 0, hitFlash: 0, hitHeadshot: false, hurtFlash: 0, bridgeReady: false, canCapture: false, capturePct: 0, wpX: 0.5, wpY: 0.4, wpOnScreen: false, wpLabel: 'ENTER BRIDGE' };
   }
 
   function cleanup() {
@@ -235,8 +242,8 @@ export function createDeckHijack(
     if (deckGroup && ship?.parts?.root) ship.parts.root.remove(deckGroup);
     deckGroup = null; ship = null;
     for (const d of disposables) d.dispose(); disposables.length = 0;
-    camera.near = savedNear || 0.5; camera.fov = 52; camera.updateProjectionMatrix();
+    camera.near = savedNear || 0.5; ads.reset(camera, savedFov || 52);
   }
 
-  return { start, update, cleanup, triggerReload, toggleCrouch, getInitialHud, getBridgePose: (): BridgePose => ({ px, pz, yaw, pitch }), setTouchMove: (x: number, y: number) => { moveX = x; moveY = y; }, setTouchFire: (on: boolean) => { fireTouch = on; }, requestSit: () => { sitRequested = true; }, isActive: () => active, dispose() { cleanup(); } };
+  return { start, update, cleanup, triggerReload, toggleCrouch, toggleAds, setAds, cancelAds: () => ads.unscope(), applyLookDelta, getInitialHud, getBridgePose: (): BridgePose => ({ px, pz, yaw, pitch }), setTouchMove: (x: number, y: number) => { moveX = x; moveY = y; }, setTouchFire: (on: boolean) => { fireTouch = on; }, requestSit: () => { sitRequested = true; }, isActive: () => active, dispose() { cleanup(); } };
 }

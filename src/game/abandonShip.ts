@@ -159,7 +159,8 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     onSkipBoard: () => { if (deps.onCutsceneSkipReq) deps.onCutsceneSkipReq(skipCurrentCutscene); else skipCurrentCutscene(); },
     onSkipSurrender: () => { if (deps.onCutsceneSkipReq) deps.onCutsceneSkipReq(skipCurrentCutscene); else skipCurrentCutscene(); },
     onSdvSteer: (x, y) => sdv.setTouchSteer(x, y), onSdvBoost: (on) => sdv.setTouchBoost(on),
-    onDeckMove: (x, y) => deck.setTouchMove(x, y), onDeckFire: (on) => deck.setTouchFire(on),
+    onDeckMove: (x, y) => deck.setTouchMove(x, y), onDeckLook: (dx, dy) => deck.applyLookDelta(dx, dy, true),
+    onDeckFire: (on) => deck.setTouchFire(on), onDeckScope: () => deck.toggleAds(),
     onDeckReload: () => deck.triggerReload(), onDeckCrouch: () => deck.toggleCrouch(),
     onDeckCaptureHold: (on) => { if (on) deck.requestSit(); },
   });
