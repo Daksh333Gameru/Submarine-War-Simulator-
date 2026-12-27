@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { createDiverRig, updateDiverAnim, releaseDiverSharedAssets, type DiverRig } from '../models/diverModel.ts';
 
 interface CrewUnit {
   id: number;
   root: THREE.Group;
   prop: THREE.Mesh;
+  diver: DiverRig;
   pos: THREE.Vector3;
   yaw: number;
   speed: number;
@@ -21,28 +23,24 @@ export interface SdvCrewAiApi {
   dispose: () => void;
 }
 
-const MAX_BOTS = 3, HOLD_DIST = 9.0, BUBBLES = 30;
+const MAX_BOTS = 3, HOLD_DIST = 9.0, BUBBLES = 36;
 const _dir = new THREE.Vector3(), _target = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
 /**
- * Clearly visible, independent world-space AI crewmates riding lit yellow/cyan
- * SDV dive scooters. Spawns ahead/flanking the player camera along yaw, races
- * alongside/ahead at realistic speed toward the warship boarding ladder, swerves
- * away from depth charges, and hovers in a waiting circle right beside the ladder.
+ * Clearly visible, independent world-space AI crewmates riding lit yellow
+ * SDV dive scooters with articulated scuba divers gripping the rear handles.
  */
 export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = {}): SdvCrewAiApi {
   const hullGeo = new THREE.CapsuleGeometry(0.32, 1.45, 5, 8); hullGeo.rotateX(Math.PI * 0.5);
-  const diverGeo = new THREE.BoxGeometry(0.38, 0.32, 0.85);
-  const helmGeo = new THREE.SphereGeometry(0.19, 8, 6);
+  const handleGeo = new THREE.CylinderGeometry(0.025, 0.025, 0.58, 6); handleGeo.rotateZ(Math.PI * 0.5);
   const lampGeo = new THREE.SphereGeometry(0.14, 8, 6);
   const propGeo = new THREE.BoxGeometry(0.54, 0.09, 0.09);
-  const bGeo = new THREE.SphereGeometry(0.09, 5, 4);
+  const bGeo = new THREE.SphereGeometry(0.065, 5, 4);
 
-  const hullMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.25, emissive: 0x92400e, emissiveIntensity: 0.55 });
-  const gearMat = new THREE.MeshStandardMaterial({ color: 0x1e3a52, roughness: 0.62, metalness: 0.25, emissive: 0x0c4a6e, emissiveIntensity: 0.35 });
-  const helmMat = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+  const hullMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.35, metalness: 0.25, emissive: 0x92400e, emissiveIntensity: 0.45 });
+  const handleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55, metalness: 0.65 });
   const lampMat = new THREE.MeshBasicMaterial({ color: 0xe0f7ff });
-  const bMat = new THREE.MeshBasicMaterial({ color: 0xcffafe, transparent: true, opacity: 0.52, depthWrite: false });
+  const bMat = new THREE.MeshBasicMaterial({ color: 0xcffafe, transparent: true, opacity: 0.42, depthWrite: false });
 
   const bubbles = new THREE.InstancedMesh(bGeo, bMat, BUBBLES);
   bubbles.frustumCulled = false; bubbles.visible = false; scene.add(bubbles);
@@ -54,15 +52,16 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
   for (let i = 0; i < MAX_BOTS; i += 1) {
     const root = new THREE.Group(); root.visible = false;
     const hull = new THREE.Mesh(hullGeo, hullMat);
-    const diver = new THREE.Mesh(diverGeo, gearMat); diver.position.set(0, 0.30, -0.1);
-    const helm = new THREE.Mesh(helmGeo, helmMat); helm.position.set(0, 0.52, 0.32);
+    const rearHandle = new THREE.Mesh(handleGeo, handleMat); rearHandle.position.set(0, 0.24, -0.68);
     const lamp = new THREE.Mesh(lampGeo, lampMat); lamp.position.set(0, 0.08, 1.02);
     const prop = new THREE.Mesh(propGeo, lampMat); prop.position.set(0, 0, -1.02);
-    root.add(hull, diver, helm, lamp, prop);
+    const diver = createDiverRig(0.95);
+    diver.root.position.set(0, 0.28, -1.10);
+    root.add(hull, rearHandle, lamp, prop, diver.root);
     root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
     scene.add(root);
 
-    units.push({ id: i, root, prop, pos: new THREE.Vector3(), yaw: 0, speed: 10.6 + i * 0.55, laneOffset: (i - 1) * 4.4, holding: false, phase: i * 2.1 });
+    units.push({ id: i, root, prop, diver, pos: new THREE.Vector3(), yaw: 0, speed: 10.6 + i * 0.55, laneOffset: (i - 1) * 4.4, holding: false, phase: i * 2.1 });
   }
 
   function launch(origin: THREE.Vector3, playerYaw: number, target: THREE.Vector3, botCount = MAX_BOTS): void {
@@ -116,6 +115,7 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
       u.root.position.copy(u.pos); u.root.rotation.y = u.yaw;
       u.root.rotation.z = THREE.MathUtils.clamp(-diff * 0.45, -0.32, 0.32);
       u.prop.rotation.z += clampedDt * (u.holding ? 10 : 24);
+      updateDiverAnim(u.diver, u.holding ? 0.28 : 1.0, elapsed, u.phase);
     }
 
     _q.identity();
@@ -124,8 +124,8 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
       if (!u.root.visible) { _v.set(0, -999, 0); _s.setScalar(0.001); }
       else {
         const p = (elapsed * 1.45 + i / BUBBLES) % 1;
-        _v.set(u.pos.x - Math.sin(u.yaw) * (0.9 + p * 1.8), u.pos.y + p * 1.35, u.pos.z - Math.cos(u.yaw) * (0.9 + p * 1.8));
-        _s.setScalar((1 - p) * 1.25);
+        _v.set(u.pos.x - Math.sin(u.yaw) * (0.78 + p * 1.2), u.pos.y + 0.42 + p * 1.45, u.pos.z - Math.cos(u.yaw) * (0.78 + p * 1.2));
+        _s.setScalar((1 - p) * 1.15);
       }
       _m4.compose(_v, _q, _s); bubbles.setMatrixAt(i, _m4);
     }
@@ -136,8 +136,9 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
   function dispose(): void {
     hideAll(); scene.remove(bubbles); bubbles.dispose();
     for (let i = 0; i < units.length; i += 1) scene.remove(units[i].root);
-    hullGeo.dispose(); diverGeo.dispose(); helmGeo.dispose(); lampGeo.dispose(); propGeo.dispose(); bGeo.dispose();
-    hullMat.dispose(); gearMat.dispose(); helmMat.dispose(); lampMat.dispose(); bMat.dispose();
+    releaseDiverSharedAssets();
+    hullGeo.dispose(); handleGeo.dispose(); lampGeo.dispose(); propGeo.dispose(); bGeo.dispose();
+    hullMat.dispose(); handleMat.dispose(); lampMat.dispose(); bMat.dispose();
   }
   return { launch, update, hideAll, isHolding: () => units.some((u) => u.root.visible && u.holding), dispose };
 }

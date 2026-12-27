@@ -100,20 +100,22 @@ export function createDeckCrewAI(
     if (onCallout) onCallout('Helm: Squad flanking — covering your push!');
   }
 
-  /** Realistic bent-elbow carbine stance (eliminates stiff straight zombie arms). */
-  function poseCrew(m: any, ducking: boolean, t: number) {
+  /** Realistic bent-elbow carbine stance with smooth breathing sway, crouch blend & recoil. */
+  function poseCrew(m: any, crouchBlend: number, recoil: number, t: number, phase: number) {
     const j = m.joints;
-    j.hips.position.y = ducking ? 0.56 : 0.74;
-    j.spine.rotation.set(ducking ? 0.32 : 0.14, -0.18, Math.sin(t * 2.0) * 0.02);
-    j.head.rotation.set(ducking ? -0.15 : -0.10, 0.16, 0);
-    j.leftLeg.hip.rotation.x = ducking ? -0.98 : -0.42;
-    j.leftLeg.knee.rotation.x = ducking ? 1.38 : 0.56;
-    j.rightLeg.hip.rotation.x = ducking ? -0.78 : -0.16;
-    j.rightLeg.knee.rotation.x = ducking ? 1.18 : 0.38;
-    j.rightArm.shoulder.rotation.set(ducking ? -0.48 : -0.62, -0.28, 0.22);
-    j.rightArm.elbow.rotation.set(-1.38, 0, -0.18);
-    j.leftArm.shoulder.rotation.set(ducking ? -0.78 : -0.92, 0.52, -0.28);
-    j.leftArm.elbow.rotation.set(-0.98, 0, 0.28);
+    const c = Math.max(0, Math.min(1, crouchBlend));
+    const breathe = Math.sin(t * 2.1 + phase);
+    j.hips.position.y = 0.84 - c * 0.28 + breathe * 0.008;
+    j.spine.rotation.set(0.12 + c * 0.22 - recoil * 0.14 + breathe * 0.018, -0.16, Math.cos(t * 1.4 + phase) * 0.02);
+    j.head.rotation.set(-0.08 - c * 0.10 + recoil * 0.08, 0.14, 0);
+    j.leftLeg.hip.rotation.x = -0.34 - c * 0.64;
+    j.leftLeg.knee.rotation.x = 0.48 + c * 0.90;
+    j.rightLeg.hip.rotation.x = -0.14 - c * 0.64;
+    j.rightLeg.knee.rotation.x = 0.32 + c * 0.86;
+    j.rightArm.shoulder.rotation.set(-0.62 + c * 0.14 - recoil * 0.14, -0.26, 0.20);
+    j.rightArm.elbow.rotation.set(-1.34, 0, -0.16);
+    j.leftArm.shoulder.rotation.set(-0.92 + c * 0.14 - recoil * 0.10, 0.50, -0.26);
+    j.leftArm.elbow.rotation.set(-0.98, 0, 0.26);
   }
 
   /** Standing console-operating pose inside the walkable warship bridge (rifles holstered). */
@@ -168,7 +170,9 @@ export function createDeckCrewAI(
       if (a.flashTimer > 0) { a.flashTimer -= dt; a.muzzleMat.opacity = Math.max(0, a.flashTimer / 0.08); }
       else a.muzzleMat.opacity = 0;
       const peeking = aliveGuards.length > 0 && a.duckTimer <= 0 && Math.sin(a.phase) > -0.25;
-      poseCrew(a.member, !peeking && aliveGuards.length > 0, elapsed);
+      const crouchAmt = !peeking && aliveGuards.length > 0 ? 1 : 0.18;
+      const rec = a.flashTimer > 0 ? a.flashTimer / 0.085 : 0;
+      poseCrew(a.member, crouchAmt, rec, elapsed, a.phase);
       const sideClamp = a.baseX < 0 ? -Math.abs(Math.sin(a.phase * 0.7) * 0.25) : Math.abs(Math.sin(a.phase * 0.7) * 0.25);
       let ax = a.baseX + sideClamp, az = a.baseZ;
       const sepDx = ax - playerX, sepDz = az - playerZ, sepD = Math.hypot(sepDx, sepDz);

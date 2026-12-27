@@ -26,9 +26,9 @@ export function createSdvEscape(
   let savedFogColor: THREE.Color | null = null, savedFogDensity = 0.001, savedBg: THREE.Color | null = null;
   let handlebars: HandlebarRig | null = null, bubbles: THREE.InstancedMesh | null = null, debris: THREE.InstancedMesh | null = null;
   let streaks: THREE.InstancedMesh | null = null, shafts: THREE.Group | null = null, surfacePlane: THREE.Mesh | null = null;
-  let ringMesh: THREE.Mesh | null = null, debrisRing: THREE.Mesh | null = null, ringAge = -1, ringTimer = 2.6, bCursor = 0;
+  let ringMesh: THREE.Mesh | null = null, ladderBeacon: THREE.Group | null = null, ringAge = -1, ringTimer = 2.6, bCursor = 0;
   const crewAi = createSdvCrewAi(scene, { onFirstAtLadder: (line) => onCallout?.(line) });
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xff6b35, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false });
   const ringPos = new THREE.Vector3(), disposables: any[] = [];
   const bubbleData = Array.from({ length: BUBBLE_COUNT }, () => ({ x: 0, y: -999, z: 0, vy: 1.5, life: 0, s: 0.14 }));
   const debrisData = Array.from({ length: DEBRIS_COUNT }, () => ({ x: 0, y: -2, z: 0, vy: -3.2, spin: 1.2 }));
@@ -56,10 +56,19 @@ export function createSdvEscape(
     bubbles = new THREE.InstancedMesh(bGeo, bMat, BUBBLE_COUNT); bubbles.frustumCulled = false; scene.add(bubbles);
     const dGeo = new THREE.DodecahedronGeometry(0.95, 0), dMat = new THREE.MeshStandardMaterial({ color: 0x3b4956, roughness: 0.72, metalness: 0.58 });
     debris = new THREE.InstancedMesh(dGeo, dMat, DEBRIS_COUNT); debris.frustumCulled = false; scene.add(debris);
-    const rGeo = new THREE.RingGeometry(4.2, 5.2, 24); rGeo.rotateX(-Math.PI / 2); ringMesh = new THREE.Mesh(rGeo, ringMat); ringMesh.position.set(0, -999, 0); scene.add(ringMesh);
-    const drMat = new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.45, side: THREE.DoubleSide, depthWrite: false });
-    const drGeo = new THREE.RingGeometry(1.6, 2.25, 18); drGeo.rotateX(-Math.PI / 2); debrisRing = new THREE.Mesh(drGeo, drMat); scene.add(debrisRing);
-    disposables.push(surfG, surfM, stGeo, stMat, bGeo, bMat, dGeo, dMat, rGeo, drGeo, drMat);
+    const rGeo = new THREE.RingGeometry(4.5, 4.95, 28); rGeo.rotateX(-Math.PI / 2); ringMesh = new THREE.Mesh(rGeo, ringMat); ringMesh.position.set(0, -999, 0); scene.add(ringMesh);
+    // Grounded naval boarding ladder sonar beacon near warship hull
+    const lbGroup = new THREE.Group();
+    const poleGeo = new THREE.CylinderGeometry(0.06, 0.06, 6.2, 6), poleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.5, metalness: 0.7 });
+    const rungGeo = new THREE.BoxGeometry(0.85, 0.05, 0.05), lampGeo = new THREE.SphereGeometry(0.16, 8, 6);
+    const lampMat = new THREE.MeshBasicMaterial({ color: 0x67e8f9, transparent: true, opacity: 0.85 });
+    const railL = new THREE.Mesh(poleGeo, poleMat); railL.position.set(-0.42, -3.1, 0);
+    const railR = new THREE.Mesh(poleGeo, poleMat); railR.position.set(0.42, -3.1, 0);
+    const beaconLamp = new THREE.Mesh(lampGeo, lampMat); beaconLamp.position.set(0, -4.6, 0.14);
+    lbGroup.add(railL, railR, beaconLamp);
+    for (let r = 0; r < 6; r++) { const rung = new THREE.Mesh(rungGeo, poleMat); rung.position.set(0, -0.8 - r * 0.9, 0); lbGroup.add(rung); }
+    ladderBeacon = lbGroup; scene.add(ladderBeacon);
+    disposables.push(surfG, surfM, stGeo, stMat, bGeo, bMat, dGeo, dMat, rGeo, poleGeo, poleMat, rungGeo, lampGeo, lampMat);
   }
 
   function spawnDebrisAhead(idx: number) {
@@ -135,16 +144,17 @@ export function createSdvEscape(
     }
 
     if (debris) {
-      let nearest = debrisData[0];
       for (let i = 0; i < DEBRIS_COUNT; i++) {
         const d = debrisData[i]; d.y += d.vy * dt; if (d.y < -23) spawnDebrisAhead(i);
-        if (Math.hypot(d.x - pos.x, d.z - pos.z) < Math.hypot(nearest.x - pos.x, nearest.z - pos.z)) nearest = d;
         _q.setFromEuler(new THREE.Euler(elapsed * d.spin, elapsed * 0.7 * d.spin, 0));
         _v3.set(d.x, d.y, d.z); _s3.setScalar(1.0 + i * 0.22); _m4.compose(_v3, _q, _s3); debris.setMatrixAt(i, _m4);
         if (Math.hypot(d.x - pos.x, d.y - pos.y, d.z - pos.z) < 2.2) { hp = Math.max(0, hp - 12); o2 = Math.max(0, o2 - 1.6); shake = 0.85; warningPulse = 1.0; spawnDebrisAhead(i); if (onSound) onSound('hullHit'); }
       }
       debris.instanceMatrix.needsUpdate = true;
-      if (debrisRing) { const sc = 1 + Math.sin(elapsed * 7) * 0.2; debrisRing.position.set(nearest.x, pos.y, nearest.z); debrisRing.scale.set(sc, 1, sc); }
+    }
+    if (ladderBeacon && targetShip) {
+      ladderBeacon.position.set(targetShip.x, 0, targetShip.z);
+      ladderBeacon.rotation.y = Math.atan2(pos.x - targetShip.x, pos.z - targetShip.z);
     }
 
     ringTimer -= dt;
@@ -204,7 +214,7 @@ export function createSdvEscape(
     if (streaks) { camera.remove(streaks); streaks.dispose(); streaks = null; }
     if (bubbles) { scene.remove(bubbles); bubbles.dispose(); bubbles = null; } if (debris) { scene.remove(debris); debris.dispose(); debris = null; }
     if (surfacePlane) { scene.remove(surfacePlane); surfacePlane = null; } if (shafts) { (shafts as unknown as SoftLightShafts).dispose(); shafts = null; }
-    if (ringMesh) { scene.remove(ringMesh); ringMesh = null; } if (debrisRing) { scene.remove(debrisRing); debrisRing = null; }
+    if (ringMesh) { scene.remove(ringMesh); ringMesh = null; } if (ladderBeacon) { scene.remove(ladderBeacon); ladderBeacon = null; }
     for (const d of disposables) d.dispose(); disposables.length = 0;
     if (savedFogColor && scene.fog) { (scene.fog as THREE.FogExp2).color.copy(savedFogColor); (scene.fog as THREE.FogExp2).density = savedFogDensity; savedFogColor = null; }
     if (savedBg && scene.background instanceof THREE.Color) { scene.background.copy(savedBg); savedBg = null; }

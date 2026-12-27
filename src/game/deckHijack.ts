@@ -6,6 +6,7 @@ import { createGuardAiActor, getGuardHitHeight, onGuardDamaged, stepGuardAi, typ
 import type { createDeckCrewAI } from './deckCrewAI.ts';
 import { BRIDGE_DECK_Y, CHAIR_POS, type createWarshipBridge } from './warshipBridge.ts';
 import type { LightPool } from './lightPool.ts';
+import { updateSoldierAnim } from '../models/soldierAnim.ts';
 
 const DECK_Y = BRIDGE_DECK_Y, EYE_STAND = 1.65, EYE_CROUCH = 1.05, MAG_SIZE = 24, RELOAD_SEC = 1.2;
 const COVER_SPOTS: readonly CoverSpot[] = [
@@ -181,13 +182,15 @@ export function createDeckHijack(
     for (let i = 0; i < guards.length; i++) {
       const g = guards[i], ai = guardAis[i];
       if (g.alive) {
-        guardsAlive++; ai.hp = g.hp; stepGuardAi(ai, dt, px, pz, COVER_SPOTS);
-        g.localPos.set(ai.x, DECK_Y, ai.z); g.recoil = Math.max(0, g.recoil - dt * 5.2);
-        const dropY = ai.crouchBlend * 0.42;
-        g.root.position.set(ai.x, DECK_Y - dropY, ai.z - g.recoil * 0.14); g.root.rotation.y = ai.yaw;
-        g.torsoPivot.rotation.set(-g.recoil * 0.32 + ai.crouchBlend * 0.28, 0, ai.state === 'PEEK_AIM' ? 0.08 : 0);
-        g.hpBar.scale.x = Math.max(0.01, g.hp / g.maxHp); g.hitFlash = Math.max(0, g.hitFlash - dt * 5.5);
-        g.visorMat.color.setHex(g.hitFlash > 0.2 ? 0xffffff : ai.state === 'PEEK_AIM' ? 0xfbbf24 : 0xef4444);
+        guardsAlive++; ai.hp = g.hp; g.prevX = ai.x; g.prevZ = ai.z; stepGuardAi(ai, dt, px, pz, COVER_SPOTS);
+        const moveSpd = Math.hypot(ai.x - g.prevX, ai.z - g.prevZ) / dt;
+        g.localPos.set(ai.x, DECK_Y, ai.z); g.recoil = Math.max(0, g.recoil - dt * 5.2); g.hitFlash = Math.max(0, g.hitFlash - dt * 5.5);
+        g.root.position.set(ai.x, DECK_Y, ai.z); g.root.rotation.set(0, ai.yaw, 0);
+        g.animState.crouchBlend = ai.crouchBlend; g.animState.moveSpeed = moveSpd; g.animState.peekLean = ai.state === 'PEEK_AIM' ? 0.85 : ai.state === 'FIRING' ? 0.5 : 0;
+        g.animState.recoil = g.recoil; g.animState.flinch = g.hitFlash; g.animState.defeatT = 0;
+        updateSoldierAnim(g.rig, g.animState, dt, elapsed);
+        g.hpBar.scale.x = Math.max(0.01, g.hp / g.maxHp);
+        g.visorMat.color.setHex(g.hitFlash > 0.25 ? 0xdbeafe : ai.state === 'PEEK_AIM' ? 0x6b7c88 : 0x243038);
         g.muzzleMat.opacity = ai.wantsFire ? 0.95 : Math.max(0, g.muzzleMat.opacity - dt * 8);
         if (ai.wantsFire) {
           g.recoil = 0.72; _eOrig.set(ai.x, DECK_Y + getGuardHitHeight(ai) * 0.72, ai.z);
@@ -199,8 +202,8 @@ export function createDeckHijack(
           else { fxPool?.spawnTracer(_eOrig, _v2); if (Math.random() < cfg.acc) { hp = Math.max(0, hp - cfg.dmg); hurtFlash = 1.0; } else if (onSound && Math.random() < 0.62) onSound('whiz'); }
         }
       } else if (g.knockAge < 0.75) {
-        g.knockAge += dt; const t = g.knockAge / 0.75, ease = t * t, alpha = Math.max(0, 1 - t);
-        g.root.rotation.x = -ease * 1.48; g.root.position.y = DECK_Y - ease * 0.12;
+        g.knockAge += dt; const t = g.knockAge / 0.75, alpha = Math.max(0, 1 - t);
+        g.animState.defeatT = t; updateSoldierAnim(g.rig, g.animState, dt, elapsed);
         for (const m of g.bodyMats) m.opacity = alpha; g.visorMat.opacity = alpha; g.hpBarMat.opacity = alpha; g.muzzleMat.opacity = 0; if (g.knockAge >= 0.75) g.root.visible = false;
       }
     }

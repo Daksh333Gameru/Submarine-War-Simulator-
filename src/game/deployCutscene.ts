@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { acquireCutsceneSprites } from '../cutscenes/cutsceneSprites.ts';
 import type { LightPool } from './lightPool.ts';
+import { createDiverRig, updateDiverAnim, releaseDiverSharedAssets, type DiverRig } from '../models/diverModel.ts';
 
 export interface DeployCutsceneState { active: boolean; beat: 1 | 2; progress: number; elapsed: number; }
 export interface DeployCutsceneCallbacks {
@@ -38,7 +39,7 @@ export function createDeployCutscene(
   let targetShip: any = null;
 
   let intGroup: THREE.Group | null = null, launchGroup: THREE.Group | null = null;
-  let riflesOnRack: THREE.Mesh[] = [], sdvRiders: Array<{ root: THREE.Group; prop: THREE.Mesh }> = [];
+  let riflesOnRack: THREE.Mesh[] = [], sdvRiders: Array<{ root: THREE.Group; prop: THREE.Mesh; diver: DiverRig }> = [];
   const bubbleSprites: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; phase: number; sdvIdx: number }> = [];
   const intFlames: THREE.Sprite[] = [], intSmokes: THREE.Sprite[] = [];
   const realCrew: any[] = [];
@@ -65,7 +66,6 @@ export function createDeployCutscene(
 
   function buildRigs() {
     const steelMat = trk(new THREE.MeshStandardMaterial({ color: 0x3b4d61, roughness: 0.42, metalness: 0.78 }));
-    const suitMat = trk(new THREE.MeshStandardMaterial({ color: 0x1e3a52, roughness: 0.58, metalness: 0.2 }));
     const gearMat = trk(new THREE.MeshStandardMaterial({ color: 0x17202b, roughness: 0.46, metalness: 0.58 }));
     const sdvMat = trk(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.32, metalness: 0.35, emissive: 0x78350f, emissiveIntensity: 0.38 }));
     const lampMat = trk(new THREE.MeshBasicMaterial({ color: 0xdffaff }));
@@ -100,24 +100,24 @@ export function createDeployCutscene(
     }
     (interiorScene || scene).add(intGroup);
 
-    // Beat 2: Strictly UNDERWATER yellow SDVs + soft translucent bubble sprite trails
+    // Beat 2: Strictly UNDERWATER yellow SDVs + animated scuba divers & bubble trails
     launchGroup = new THREE.Group(); launchGroup.name = 'deploy_sdv_launch';
     const hullGeo = trk(new THREE.CapsuleGeometry(0.24, 1.22, 5, 8)); hullGeo.rotateX(Math.PI / 2);
-    const diverGeo = trk(new THREE.BoxGeometry(0.28, 0.24, 0.66));
-    const helmGeo = trk(new THREE.SphereGeometry(0.14, 8, 6));
+    const handleGeo = trk(new THREE.CylinderGeometry(0.02, 0.02, 0.46, 6)); handleGeo.rotateZ(Math.PI / 2);
     const propGeo = trk(new THREE.BoxGeometry(0.42, 0.07, 0.07));
     const lampGeo = trk(new THREE.SphereGeometry(0.10, 8, 6));
     sdvRiders = [];
     for (let i = 0; i < 4; i++) {
       const rg = new THREE.Group();
       const hull = new THREE.Mesh(hullGeo, sdvMat);
-      const diver = new THREE.Mesh(diverGeo, suitMat); diver.position.set(0, 0.24, -0.08);
-      const helm = new THREE.Mesh(helmGeo, gearMat); helm.position.set(0, 0.40, 0.20);
+      const rearHandle = new THREE.Mesh(handleGeo, gearMat); rearHandle.position.set(0, 0.19, -0.56);
       const lamp = new THREE.Mesh(lampGeo, lampMat); lamp.position.set(0, 0.06, 0.80);
       const prop = new THREE.Mesh(propGeo, lampMat); prop.position.set(0, 0, -0.82);
-      rg.add(hull, diver, helm, lamp, prop);
+      const diver = createDiverRig(0.76);
+      diver.root.position.set(0, 0.22, -0.88);
+      rg.add(hull, rearHandle, lamp, prop, diver.root);
       rg.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
-      launchGroup.add(rg); sdvRiders.push({ root: rg, prop });
+      launchGroup.add(rg); sdvRiders.push({ root: rg, prop, diver });
     }
     bubbleSprites.length = 0;
     for (let i = 0; i < BUBBLE_N; i++) {
@@ -212,6 +212,7 @@ export function createDeployCutscene(
         sr.root.position.set(subPos.x - fwdX * aftDist + rX * side, y, subPos.z - fwdZ * aftDist + rZ * side);
         sr.root.rotation.set(-0.08, THREE.MathUtils.lerp(subHeading + Math.PI, bankYaw, turnU), -turnU * 0.26);
         sr.prop.rotation.z += dt * 26;
+        updateDiverAnim(sr.diver, 0.95, elapsed, i * 1.7);
       }
       for (let i = 0; i < bubbleSprites.length; i++) {
         const b = bubbleSprites[i], p = (elapsed * 1.45 + b.phase) % 1, rider = sdvRiders[b.sdvIdx].root.position;
@@ -235,7 +236,7 @@ export function createDeployCutscene(
     if (savedBg && scene.background instanceof THREE.Color) { scene.background.copy(savedBg); savedBg = null; }
     if (sub?.parts?.root) { sub.parts.root.visible = savedSubVis; sub.parts.root.position.y = savedSubY; sub.state.depth = savedSubDepth; sub.parts.escapeBay?.reset?.(); }
     if (intGroup) { (intGroup.parent || scene).remove(intGroup); intGroup = null; }
-    if (launchGroup) { scene.remove(launchGroup); launchGroup = null; }
+    if (launchGroup) { scene.remove(launchGroup); launchGroup = null; for (let i = 0; i < sdvRiders.length; i++) releaseDiverSharedAssets(); }
     riflesOnRack.length = 0; sdvRiders.length = 0; intFlames.length = 0; intSmokes.length = 0; bubbleSprites.length = 0;
     for (const d of disposables) d.dispose(); disposables.length = 0;
     cb.onSound?.('stopAllCutscene', 150);
