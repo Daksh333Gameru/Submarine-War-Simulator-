@@ -105,18 +105,17 @@ export function createRifleOpticModel(): RifleOpticModel {
   clampNut.rotation.z = Math.PI / 2;
   clampNut.position.set(-0.025, 0.0055, -0.012);
 
-  // 2. Wide unobstructed aluminum hood: thin side posts + arched curved top shroud
-  const postGeo = track(new THREE.BoxGeometry(0.0042, 0.032, 0.044));
+  // 2. Slim curved open-frame reflex hood (~38% thinner rim, wide unobstructed window)
+  const postGeo = track(new THREE.BoxGeometry(0.0026, 0.032, 0.036));
   const postL = new THREE.Mesh(postGeo, frameMat);
-  postL.position.set(-0.0225, OPTIC_WINDOW_Y, 0);
+  postL.position.set(-0.0235, OPTIC_WINDOW_Y, 0);
   const postR = new THREE.Mesh(postGeo, frameMat);
-  postR.position.set(0.0225, OPTIC_WINDOW_Y, 0);
+  postR.position.set(0.0235, OPTIC_WINDOW_Y, 0);
 
-  // Subtle curved outer hood across the top edge (half-cylinder arch segment)
-  const archGeo = track(new THREE.CylinderGeometry(0.0245, 0.0245, 0.044, 14, 1, true, Math.PI * 0.12, Math.PI * 0.76));
+  // Subtle curved outer hood across the top edge (sleek open-frame arch)
+  const archGeo = track(new THREE.CylinderGeometry(0.025, 0.025, 0.036, 16, 1, true, Math.PI * 0.10, Math.PI * 0.80));
   archGeo.rotateX(Math.PI / 2);
   archGeo.rotateZ(Math.PI);
-  // Flip normals outward/double-sided for thin hood shell
   const hoodMat = track(new THREE.MeshStandardMaterial({
     color: 0x151b22,
     roughness: 0.42,
@@ -124,38 +123,36 @@ export function createRifleOpticModel(): RifleOpticModel {
     side: THREE.DoubleSide,
   }));
   const archTop = new THREE.Mesh(archGeo, hoodMat);
-  archTop.scale.set(1.0, 0.56, 1.0);
-  archTop.position.set(0, OPTIC_WINDOW_Y + 0.009, 0);
+  archTop.scale.set(1.0, 0.48, 1.0);
+  archTop.position.set(0, OPTIC_WINDOW_Y + 0.011, 0);
 
-  // Thin top flat cap bar joining the posts cleanly
-  const topBar = new THREE.Mesh(track(new THREE.BoxGeometry(0.049, 0.0038, 0.044)), frameMat);
+  // Ultra-thin top edge bar & lower bezel ledge
+  const topBar = new THREE.Mesh(track(new THREE.BoxGeometry(0.049, 0.0024, 0.036)), frameMat);
   topBar.position.set(0, OPTIC_WINDOW_Y + 0.0175, 0);
+  const botRim = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.0022, 0.003)), clampMat);
+  botRim.position.set(0, OPTIC_WINDOW_Y - 0.0155, OPTIC_LENS_Z + 0.006);
 
-  // Lower bezel ledge inside frame
-  const botRim = new THREE.Mesh(track(new THREE.BoxGeometry(0.041, 0.003, 0.004)), clampMat);
-  botRim.position.set(0, OPTIC_WINDOW_Y - 0.0155, OPTIC_LENS_Z + 0.008);
+  // 3. Compact elevation (top) and windage (right) turret adjustment dials
+  const elevTurret = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0042, 0.0046, 0.0034, 10)), frameMat);
+  elevTurret.position.set(0, OPTIC_WINDOW_Y + 0.020, -0.004);
+  const elevCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0028, 0.0028, 0.0040, 8)), dialMat);
+  elevCap.position.set(0, OPTIC_WINDOW_Y + 0.020, -0.004);
 
-  // 3. Tiny elevation (top) and windage (right) turret adjustment dials
-  const elevTurret = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0052, 0.0056, 0.0042, 10)), frameMat);
-  elevTurret.position.set(0, OPTIC_WINDOW_Y + 0.021, -0.004);
-  const elevCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0036, 0.0036, 0.0048, 8)), dialMat);
-  elevCap.position.set(0, OPTIC_WINDOW_Y + 0.021, -0.004);
-
-  const windTurret = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0048, 0.0052, 0.0046, 10)), frameMat);
+  const windTurret = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0040, 0.0044, 0.0038, 10)), frameMat);
   windTurret.rotation.z = Math.PI / 2;
-  windTurret.position.set(0.026, OPTIC_WINDOW_Y - 0.002, -0.004);
-  const windCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0032, 0.0032, 0.0052, 8)), dialMat);
+  windTurret.position.set(0.0265, OPTIC_WINDOW_Y - 0.002, -0.004);
+  const windCap = new THREE.Mesh(track(new THREE.CylinderGeometry(0.0026, 0.0026, 0.0044, 8)), dialMat);
   windCap.rotation.z = Math.PI / 2;
-  windCap.position.set(0.026, OPTIC_WINDOW_Y - 0.002, -0.004);
+  windCap.position.set(0.0265, OPTIC_WINDOW_Y - 0.002, -0.004);
 
-  // 4. Realistic transparent coated glass lens pane (#8fd8ff anti-reflective tint)
-  const lensGeo = track(new THREE.PlaneGeometry(0.041, 0.031));
+  // 4. Crisp transparent blue-tinted anti-reflective glass lens pane
+  const lensGeo = track(new THREE.PlaneGeometry(0.044, 0.032));
   const lensMat = track(new THREE.MeshStandardMaterial({
     color: 0x8fd8ff,
-    roughness: 0.08,
-    metalness: 0.14,
+    roughness: 0.06,
+    metalness: 0.12,
     transparent: true,
-    opacity: 0.20,
+    opacity: 0.16,
     depthWrite: false,
     side: THREE.DoubleSide,
   }));
@@ -220,9 +217,9 @@ export function createRifleOpticModel(): RifleOpticModel {
     setAdsWeight(w: number) {
       // Slightly sharpen reticle clarity and soften glass tint when looking directly through it
       const t = THREE.MathUtils.clamp(w, 0, 1);
-      lensMat.opacity = 0.22 - t * 0.05;
-      glintMat.opacity = 0.28 - t * 0.12;
-      haloMat.opacity = 0.52 + t * 0.22;
+      lensMat.opacity = 0.16 - t * 0.04;
+      glintMat.opacity = 0.20 - t * 0.10;
+      haloMat.opacity = 0.48 + t * 0.22;
       const dotScale = 1.0 - t * 0.18;
       dotCore.scale.setScalar(dotScale);
     },

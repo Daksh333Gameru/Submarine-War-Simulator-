@@ -5,11 +5,11 @@ const FLAME_COUNT = 22;
 const SMOKE_COUNT = 18;
 const SPARK_COUNT = 24;
 
-// Pre-allocated emitters around Control Room consoles & overhead pipes
+// Anchored tightly on top of Control Room consoles & overhead pipes (never floating in mid-air)
 const FLAME_ANCHORS: ReadonlyArray<[number, number, number]> = [
-  [-1.65, 1.35, -3.1], [-1.35, 1.6, -2.1], [1.45, 1.25, -3.6], [1.62, 1.5, -2.4],
-  [-2.12, 3.05, -2.5], [2.12, 3.05, -1.8], [-2.12, 3.08, 0.2], [2.12, 3.08, 0.6],
-  [-1.4, 0.85, -1.2], [1.35, 0.9, -0.8], [-1.95, 2.35, -0.5], [1.95, 2.45, -1.2],
+  [-1.62, 1.02, -4.85], [1.56, 1.04, -4.85], [-2.35, 1.02, -1.95], [-2.35, 1.02, -0.65],
+  [2.35, 0.98, -1.85], [2.35, 0.98, -0.75], [-2.35, 3.12, -2.6], [2.35, 3.12, -2.1],
+  [-2.18, 3.28, -0.4], [2.18, 3.28, 0.2], [-2.35, 3.12, 1.2], [2.35, 3.12, 1.4],
 ];
 
 /**
@@ -163,21 +163,16 @@ export function createFireCrisisCutscene(
     }
     glowMat.opacity = 0.07 + pulse * 0.11;
 
-    // Animated tapered flame tongues anchored tightly to consoles & overhead pipes
+    // Animated varied flickering flame tongues anchored tightly to consoles & overhead pipes
     for (let i = 0; i < flames.length; i++) {
-      const f = flames[i];
-      const visible = i < Math.ceil(flames.length * spread);
-      f.sp.visible = visible;
-      if (!visible) continue;
-      const a = FLAME_ANCHORS[f.anchor];
-      const flick = 0.78 + Math.sin(elapsed * 21 + f.phase) * 0.22;
-      f.sp.position.set(
-        a[0] + Math.sin(elapsed * 11 + f.phase) * 0.06,
-        a[1] + Math.sin(elapsed * 15 + f.phase) * 0.05 + 0.14,
-        a[2] + Math.cos(elapsed * 12 + f.phase) * 0.05
-      );
-      f.sp.scale.set(f.baseScale * 0.62 * flick, f.baseScale * 1.48 * flick, 1);
-      f.mat.opacity = 0.72 + flick * 0.24;
+      const f = flames[i], visible = i < Math.ceil(flames.length * spread);
+      f.sp.visible = visible; if (!visible) continue;
+      const a = FLAME_ANCHORS[f.anchor], flick = 0.72 + Math.sin(elapsed * (17 + (i % 5) * 2.7) + f.phase) * 0.28;
+      f.mat.rotation = Math.sin(elapsed * 8.5 + f.phase) * 0.22;
+      f.mat.color.setHex(i % 3 === 0 ? 0xffd27a : i % 3 === 1 ? 0xff8c2b : 0xff5a18);
+      f.sp.position.set(a[0] + Math.sin(elapsed * 9 + f.phase) * 0.04, a[1] + 0.22 + flick * 0.14, a[2] + Math.cos(elapsed * 10 + f.phase) * 0.04);
+      f.sp.scale.set(f.baseScale * (0.46 + (i % 3) * 0.14) * flick, f.baseScale * (1.15 + (i % 4) * 0.28) * (0.85 + flick * 0.35), 1);
+      f.mat.opacity = 0.62 + flick * 0.30;
     }
 
     // Soft wispy dark feathered smoke rising to the ceiling

@@ -125,6 +125,10 @@ export function createSoldierRig(role: SoldierRole): SoldierRig {
     const pouch = new THREE.Mesh(c.pouchGeo, isEnemy ? uniMat : vestMat);
     pouch.position.set(s, 0.14, 0.135); torso.add(pouch);
   }
+  for (const sx of [-0.10, 0.10]) {
+    const strap = new THREE.Mesh(c.patchGeo, bootMat);
+    strap.scale.set(0.68, 3.8, 0.32); strap.position.set(sx, 0.31, 0.128); torso.add(strap);
+  }
 
   const head = new THREE.Group(); head.position.set(0, 0.48, 0.01);
   const neck = new THREE.Mesh(c.neckGeo, skinMat); neck.position.y = 0.02;

@@ -9,6 +9,7 @@ import type { LightPool } from './lightPool.ts';
 import { updateSoldierAnim } from '../models/soldierAnim.ts';
 import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 import { createAdsController, ADS_HIP_FOV } from '../weapons/adsController.ts';
+import { buildWarshipDeckProps, type WarshipDeckProps } from '../models/warshipDeckProps.ts';
 
 const DECK_Y = BRIDGE_DECK_Y, EYE_STAND = 1.65, EYE_CROUCH = 1.05, MAG_SIZE = 24, RELOAD_SEC = 1.2;
 const COVER_SPOTS: readonly CoverSpot[] = [
@@ -39,7 +40,7 @@ export function createDeckHijack(
   let crouched = false, eyeHeight = EYE_STAND, recoil = 0, recoilPitch = 0, recoilYaw = 0, spreadBloom = 0, hitFlash = 0, hitHeadshot = false, hurtFlash = 0;
   let moveX = 0, moveY = 0, fireTouch = false, fireMouse = false, fireKey = false, sitRequested = false, doorAnnounced = false;
   let dragId: number | null = null, lastX = 0, lastY = 0, bobPhase = 0, reloadStage = 0, muzzleLightT = 0;
-  let deckGroup: THREE.Group | null = null, smg: SmgViewmodel | null = null, fxPool: ReturnType<typeof createBulletFx> | null = null, crateMesh: THREE.InstancedMesh | null = null;
+  let deckGroup: THREE.Group | null = null, smg: SmgViewmodel | null = null, fxPool: ReturnType<typeof createBulletFx> | null = null, deckProps: WarshipDeckProps | null = null;
   const ads = createAdsController();
   const hiddenObstacles: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
   const guards: GuardActor[] = [], guardAis: GuardAiActor[] = [], disposables: any[] = [], keys = Object.create(null) as Record<string, boolean>;
@@ -82,11 +83,9 @@ export function createDeckHijack(
 
   function buildDeck() {
     deckGroup = new THREE.Group();
-    const crateGeo = new THREE.BoxGeometry(1.18, 1.08, 0.88), crateMat = new THREE.MeshStandardMaterial({ color: 0x455260, roughness: 0.72, metalness: 0.28 });
-    crateMesh = new THREE.InstancedMesh(crateGeo, crateMat, DECK_CRATE_SLOTS.length);
-    _q.identity(); _s3.set(1, 1, 1);
-    DECK_CRATE_SLOTS.forEach(([x, z], i) => { _v3.set(x, DECK_Y + 0.54, z); _m4.compose(_v3, _q, _s3); crateMesh!.setMatrixAt(i, _m4); });
-    crateMesh.instanceMatrix.needsUpdate = true; crateMesh.updateMatrixWorld(true); deckGroup.add(crateMesh);
+    deckProps = buildWarshipDeckProps(DECK_Y, DECK_CRATE_SLOTS);
+    hiddenObstacles.push(...deckProps.hideOrangeBoats(ship));
+    deckGroup.add(deckProps.root);
     fxPool = createBulletFx(deckGroup, scene, camera);
     const cfg = DIFF_CFG[difficulty]; guardAis.length = 0;
     for (let i = 0; i < cfg.guards; i++) {
@@ -94,7 +93,7 @@ export function createDeckHijack(
       guards.push(g); guardAis.push(createGuardAiActor(sp.x, sp.z, cfg.hp, i % COVER_SPOTS.length)); deckGroup.add(g.root);
     }
     ship.parts.root.add(deckGroup); ship.parts.root.updateMatrixWorld(true);
-    smg = createSmgViewmodel(); camera.add(smg.root); disposables.push(crateGeo, crateMat);
+    smg = createSmgViewmodel(); camera.add(smg.root);
   }
 
   function start(targetShip: any, nextDiff: string, quality = 'high') {
@@ -120,7 +119,7 @@ export function createDeckHijack(
     ammo--; fireCd = 0.115; recoil = 1.0 * crMul; recoilPitch = Math.min(0.11, recoilPitch + 0.0115 * crMul);
     recoilYaw = THREE.MathUtils.clamp(recoilYaw + (Math.random() - 0.5) * 0.011 * crMul, -0.032, 0.032);
     const curSpread = (0.001 + spreadBloom) * crMul; spreadBloom = Math.min(0.036, spreadBloom + 0.0055);
-    muzzleLightT = 0.032 + Math.random() * 0.013; onSound?.('smg');
+    muzzleLightT = 0.042 + Math.random() * 0.008; onSound?.('smg');
     ship.parts.root.updateMatrixWorld(true); _invShip.copy(ship.parts.root.matrixWorld).invert();
     camera.getWorldPosition(_wOrig); camera.getWorldDirection(_wDir);
     _right.set(1, 0, 0).applyQuaternion(camera.quaternion); _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
@@ -237,7 +236,7 @@ export function createDeckHijack(
     for (const k of Object.keys(keys)) keys[k] = false;
     if (smg) { camera.remove(smg.root); smg.dispose(); smg = null; }
     if (fxPool) { fxPool.reset(); fxPool.dispose(); fxPool = null; }
-    if (crateMesh) { if (crateMesh.parent) crateMesh.parent.remove(crateMesh); crateMesh.dispose(); crateMesh = null; }
+    if (deckProps) { deckProps.dispose(); deckProps = null; }
     for (const g of guards) g.dispose(); guards.length = 0; guardAis.length = 0;
     if (deckGroup && ship?.parts?.root) ship.parts.root.remove(deckGroup);
     deckGroup = null; ship = null;

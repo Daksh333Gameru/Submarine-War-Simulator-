@@ -176,7 +176,7 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
     launchKick = Math.max(0, launchKick - dt / 0.35); blastShake = Math.max(0, blastShake - dt * 2.2); alertSayCd = Math.max(0, alertSayCd - dt);
     sitBlend = seated ? Math.min(1, sitBlend + dt / SIT_DUR) : Math.max(0, sitBlend - dt / SIT_DUR);
     const ease = sitBlend * sitBlend * (3 - 2 * sitBlend), nearChair = !seated && cb.bridge.isNearChair(px, pz);
-    cb.bridge.update(dt, elapsed, false, nearChair); cb.bridge.setOpticView(zoomed && seated); cb.crewAI.updateBridge(elapsed);
+    cb.bridge.update(dt, elapsed, false, nearChair, rudder, THROTTLE_VAL[throttleMode]); cb.bridge.setOpticView(zoomed && seated); cb.crewAI.updateBridge(elapsed);
     ship.parts.root.updateMatrixWorld(true);
     if (zoomed && seated) _camL.set(0, BRIDGE_DECK_Y + 1.88, BRIDGE_Z_FWD - 0.32).applyMatrix4(ship.parts.root.matrixWorld);
     else { cb.bridge.getChairCamLocal(_chairL); _standL.set(px, BRIDGE_DECK_Y + EYE_H, pz); _camL.lerpVectors(_standL, _chairL, ease).applyMatrix4(ship.parts.root.matrixWorld); }

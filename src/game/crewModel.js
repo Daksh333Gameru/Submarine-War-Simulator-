@@ -57,8 +57,8 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
   const hairMat = track(new THREE.MeshStandardMaterial({ color: profile.hair, roughness: 0.88, metalness: 0.02 }));
   const uniMat = track(new THREE.MeshStandardMaterial({ color: 0x1a2a3e, map: uniTex, roughness: 0.85, metalness: 0.05 }));
   const capFabricMat = track(new THREE.MeshStandardMaterial({ color: 0x132030, roughness: 0.85, metalness: 0.05 }));
-  const lifeVestMat = track(new THREE.MeshStandardMaterial({ color: 0xe85d1a, roughness: 0.85, metalness: 0.05 }));
-  const harnessMat = track(new THREE.MeshStandardMaterial({ color: 0x1c2530, roughness: 0.85, metalness: 0.05 }));
+  const lifeVestMat = track(new THREE.MeshStandardMaterial({ color: 0x26313d, roughness: 0.82, metalness: 0.14 }));
+  const harnessMat = track(new THREE.MeshStandardMaterial({ color: 0x18202a, roughness: 0.86, metalness: 0.10 }));
   const gearDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x14191f, roughness: 0.85, metalness: 0.05 }));
   const visorMat = track(new THREE.MeshStandardMaterial({ color: 0x0b1016, roughness: 0.55, metalness: 0.12 }));
   const badgeMat = track(new THREE.MeshStandardMaterial({
@@ -74,7 +74,7 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
   const pelvis = shadowize(new THREE.Mesh(track(new THREE.CapsuleGeometry(0.132, 0.07, 6, seg)), uniMat));
   pelvis.scale.set(1.16, 0.80, 0.82); hips.add(pelvis);
 
-  // 2. Torso: dark navy uniform jacket + contoured bright orange inflatable life-vest straps
+  // 2. Torso: dark navy uniform jacket + matte tactical vest carrier & shoulder harness
   const spine = new THREE.Group(); spine.position.y = 0.06; hips.add(spine);
   const torsoProfile = [
     new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.142, 0.02), new THREE.Vector2(0.136, 0.14),
@@ -93,23 +93,23 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
   collar.position.y = 0.495;
   spine.add(jacketPlacket, belt, buckle, collar);
 
-  // Inflatable bright orange horseshoe collar + twin life-vest straps + dark chest clip
-  const neckBladder = shadowize(new THREE.Mesh(track(new THREE.TorusGeometry(0.098, 0.034, 8, 16, Math.PI * 1.45)), lifeVestMat));
-  neckBladder.rotation.set(Math.PI * 0.48, 0, Math.PI * 0.775);
-  neckBladder.position.set(0, 0.46, 0.015);
-  const strapGeo = track(new THREE.CapsuleGeometry(0.028, 0.28, 5, 8));
+  // Matte dark-slate tactical plate carrier + shoulder harness straps + front mag pouches
+  const plateCarrier = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(0.30, 0.29, 0.24)), lifeVestMat));
+  plateCarrier.position.set(0, 0.27, 0.01);
+  const strapGeo = track(new THREE.BoxGeometry(0.042, 0.26, 0.032));
   for (const s of [-1, 1]) {
-    const fStrap = shadowize(new THREE.Mesh(strapGeo, lifeVestMat));
-    fStrap.scale.set(1.1, 1.0, 0.55);
-    fStrap.position.set(s * 0.098, 0.30, 0.115); fStrap.rotation.x = 0.10; fStrap.rotation.z = -s * 0.06;
-    const bStrap = shadowize(new THREE.Mesh(strapGeo, lifeVestMat));
-    bStrap.scale.set(1.1, 1.0, 0.55);
-    bStrap.position.set(s * 0.095, 0.30, -0.105); bStrap.rotation.x = -0.08;
+    const fStrap = shadowize(new THREE.Mesh(strapGeo, harnessMat));
+    fStrap.position.set(s * 0.092, 0.36, 0.118); fStrap.rotation.x = 0.08;
+    const bStrap = shadowize(new THREE.Mesh(strapGeo, harnessMat));
+    bStrap.position.set(s * 0.092, 0.36, -0.105); bStrap.rotation.x = -0.08;
     spine.add(fStrap, bStrap);
   }
-  const chestBand = shadowize(new THREE.Mesh(track(new THREE.CylinderGeometry(0.165, 0.165, 0.038, seg)), harnessMat));
-  chestBand.scale.set(1.06, 1.0, 0.76); chestBand.position.y = 0.21;
-  spine.add(neckBladder, chestBand);
+  const pouchGeo = track(new THREE.BoxGeometry(0.068, 0.095, 0.042));
+  for (const px of [-0.085, 0, 0.085]) {
+    const pouch = shadowize(new THREE.Mesh(pouchGeo, harnessMat));
+    pouch.position.set(px, 0.19, 0.135); spine.add(pouch);
+  }
+  spine.add(plateCarrier);
 
   // 3. Neck & 4. Sculpted Head + Dark Navy Officer Cap, Brim & Subtle Dark Visor
   const neck = new THREE.Group(); neck.position.set(0, 0.51, 0.01); spine.add(neck);

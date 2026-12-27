@@ -34,39 +34,39 @@ export function createBridgeCrewHud(parentEl: HTMLElement, cb: BridgeCrewHudCall
   const wrap = document.createElement('div');
   wrap.className = 'pointer-events-auto fixed top-[max(0.65rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] flex flex-col items-end gap-1.5 z-[41]';
   wrap.innerHTML = `
-    <button type="button" data-bc-toggle class="min-h-[34px] px-3 tac-btn border-cyan-300/60 font-display text-[10px] font-bold tracking-[0.08em] text-cyan-100 uppercase cursor-pointer">Crew Orders</button>
-    <div data-bc-panel class="hidden w-[228px] max-w-[82vw] tac-panel border-cyan-300/45 p-2.5 flex flex-col gap-2 text-left">
+    <button type="button" data-bc-toggle class="min-h-[34px] px-3 tac-btn border-cyan-300/60 font-display text-[10px] font-bold tracking-[0.08em] text-cyan-100 uppercase whitespace-nowrap cursor-pointer">Crew Orders</button>
+    <div data-bc-panel class="hidden w-[240px] max-w-[82vw] tac-panel border-cyan-300/45 p-2.5 flex flex-col gap-2 text-left">
       <div class="flex flex-col gap-1">
-        <div class="flex items-center justify-between text-[10px] font-telemetry">
+        <div class="flex items-center justify-between text-[10px] font-telemetry whitespace-nowrap">
           <span data-bc-hname class="text-cyan-100 font-bold">Helm</span>
           <span data-bc-hstat class="text-cyan-300/80">25% EVD</span>
         </div>
         <div class="grid grid-cols-3 gap-1">
-          <button type="button" data-bc-role="helm" data-bc-mode="manual" class="py-1 tac-btn text-[9px] font-display font-bold cursor-pointer">Manual</button>
-          <button type="button" data-bc-role="helm" data-bc-mode="evade" class="py-1 tac-btn text-[9px] font-display font-bold cursor-pointer">Evade</button>
-          <button type="button" data-bc-role="helm" data-bc-mode="chase" class="py-1 tac-btn text-[9px] font-display font-bold cursor-pointer">Chase</button>
+          <button type="button" data-bc-role="helm" data-bc-mode="manual" class="py-1 px-1.5 tac-btn text-[9px] font-display font-bold whitespace-nowrap cursor-pointer">Manual</button>
+          <button type="button" data-bc-role="helm" data-bc-mode="evade" class="py-1 px-1.5 tac-btn text-[9px] font-display font-bold whitespace-nowrap cursor-pointer">Evade</button>
+          <button type="button" data-bc-role="helm" data-bc-mode="chase" class="py-1 px-1.5 tac-btn text-[9px] font-display font-bold whitespace-nowrap cursor-pointer">Chase</button>
         </div>
       </div>
       <div class="h-px bg-cyan-300/20"></div>
       <div class="flex flex-col gap-1">
-        <div class="flex items-center justify-between text-[10px] font-telemetry">
+        <div class="flex items-center justify-between text-[10px] font-telemetry whitespace-nowrap">
           <span data-bc-sname class="text-cyan-100 font-bold">Sonar</span>
           <span data-bc-sstat class="text-cyan-300/80">1.0× RNG</span>
         </div>
         <div class="grid grid-cols-2 gap-1">
-          <button type="button" data-bc-role="sonar" data-bc-mode="track" class="py-1 tac-btn text-[9px] font-display font-bold cursor-pointer">Track</button>
-          <button type="button" data-bc-role="sonar" data-bc-mode="earlyWarn" class="py-1 tac-btn text-[9px] font-display font-bold cursor-pointer">Early Warn</button>
+          <button type="button" data-bc-role="sonar" data-bc-mode="track" class="py-1 px-1.5 tac-btn text-[9px] font-display font-bold whitespace-nowrap cursor-pointer">Track</button>
+          <button type="button" data-bc-role="sonar" data-bc-mode="earlyWarn" class="py-1 px-1.5 tac-btn text-[9px] font-display font-bold whitespace-nowrap cursor-pointer">Early Warn</button>
         </div>
       </div>
       <div class="h-px bg-cyan-300/20"></div>
       <div class="flex flex-col gap-1">
-        <div class="flex items-center justify-between text-[10px] font-telemetry">
+        <div class="flex items-center justify-between text-[10px] font-telemetry whitespace-nowrap">
           <span data-bc-wname class="text-cyan-100 font-bold">Weapons</span>
           <span data-bc-wstat class="text-amber-300/90">1.0× RLD</span>
         </div>
         <div class="grid grid-cols-2 gap-1">
-          <button type="button" data-bc-role="weapons" data-bc-mode="manual" class="py-1 tac-btn text-[9px] font-display font-bold cursor-pointer">Manual</button>
-          <button type="button" data-bc-role="weapons" data-bc-mode="autoFire" class="py-1 tac-btn text-[9px] font-display font-bold cursor-pointer">Auto Fire</button>
+          <button type="button" data-bc-role="weapons" data-bc-mode="manual" class="py-1 px-1.5 tac-btn text-[9px] font-display font-bold whitespace-nowrap cursor-pointer">Manual</button>
+          <button type="button" data-bc-role="weapons" data-bc-mode="autoFire" class="py-1 px-1.5 tac-btn text-[9px] font-display font-bold whitespace-nowrap cursor-pointer">Auto Fire</button>
         </div>
       </div>
     </div>

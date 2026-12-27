@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createRifleOpticModel, OPTIC_DOT_GUN_X, OPTIC_DOT_GUN_Y, OPTIC_DOT_GUN_Z } from '../weapons/rifleOpticModel.ts';
+import { createMuzzleFlashFx } from '../weapons/muzzleFlashFx.ts';
 
 /**
  * Shared first-person player character viewmodel (navy tactical sleeves,
@@ -53,8 +54,6 @@ export function createTacticalCarbineRig(): SmgRig {
   const disposables: any[] = [];
   const track = <T extends { dispose: () => void }>(x: T): T => { disposables.push(x); return x; };
   const p = createSharedPalette(track);
-  const flashCoreMat = track(new THREE.MeshBasicMaterial({ color: 0xfff5d6, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
-  const flashConeMat = track(new THREE.MeshBasicMaterial({ color: 0xff8a24, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide }));
 
   const root = new THREE.Group();
   const gun = new THREE.Group();
@@ -107,35 +106,21 @@ export function createTacticalCarbineRig(): SmgRig {
 
   const ejectRef = new THREE.Object3D(); ejectRef.position.set(0.036, 0.022, -0.02);
   const muzzleRef = new THREE.Object3D(); muzzleRef.position.set(0, 0.015, -0.52);
+  const muzzleFx = track(createMuzzleFlashFx());
+  muzzleFx.root.position.copy(muzzleRef.position);
 
-  // Compact layered 3D multi-fin muzzle flash (bright core + forward & brake-port orange blast cones)
-  const flashGrp = new THREE.Group(); flashGrp.position.copy(muzzleRef.position); flashGrp.visible = false;
-  const fCore = new THREE.Mesh(track(new THREE.OctahedronGeometry(0.042, 0)), flashCoreMat);
-  fCore.scale.set(0.85, 0.85, 1.5); fCore.position.z = -0.03;
-  const fFwdGeo = track(new THREE.ConeGeometry(0.046, 0.24, 6, 1, true)); fFwdGeo.rotateX(-Math.PI / 2); fFwdGeo.translate(0, 0, -0.13);
-  const fFwd = new THREE.Mesh(fFwdGeo, flashConeMat);
-  const fSideGeo = track(new THREE.ConeGeometry(0.030, 0.15, 5, 1, true)); fSideGeo.translate(0, 0.075, 0);
-  const fPortL = new THREE.Mesh(fSideGeo, flashConeMat); fPortL.rotation.set(-0.22, 0, Math.PI / 2); fPortL.position.z = -0.02;
-  const fPortR = new THREE.Mesh(fSideGeo, flashConeMat); fPortR.rotation.set(-0.22, 0, -Math.PI / 2); fPortR.position.z = -0.02;
-  const fTop = new THREE.Mesh(fSideGeo, flashConeMat); fTop.rotation.set(-0.25, 0, 0); fTop.scale.setScalar(0.78); fTop.position.z = -0.02;
-  flashGrp.add(fCore, fFwd, fPortL, fPortR, fTop);
-
-  gun.add(upper, lower, rail, handguard, barrel, supp, suppTip, magGrp, foregrip, pistolGrip, stock, optic.root, armR, armL, ejectRef, muzzleRef, flashGrp);
+  gun.add(upper, lower, rail, handguard, barrel, supp, suppTip, magGrp, foregrip, pistolGrip, stock, optic.root, armR, armL, ejectRef, muzzleRef, muzzleFx.root);
   root.add(gun);
   root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
 
   function triggerMuzzleFlash(rollRad: number, scale: number) {
-    flashGrp.rotation.z = rollRad;
-    flashGrp.scale.setScalar(scale);
-    flashGrp.visible = true;
-    flashCoreMat.opacity = 0.96;
-    flashConeMat.opacity = 0.86;
+    muzzleFx.trigger(rollRad, scale);
   }
 
-  // Exact ADS gun origin so the optic's glowing red dot sits 1:1 on camera axis (0, 0, -Z)
+  // Exact ADS gun origin aligned 1:1 on camera axis with comfortable eye relief
   const ADS_X = -OPTIC_DOT_GUN_X;
   const ADS_Y = -OPTIC_DOT_GUN_Y;
-  const ADS_Z = -0.20 - OPTIC_DOT_GUN_Z;
+  const ADS_Z = -0.25 - OPTIC_DOT_GUN_Z;
 
   function setRecoil(kick: number, reloadT: number, bobX: number, bobY: number, flashOn = false, adsWeight = 0) {
     const a = THREE.MathUtils.clamp(adsWeight, 0, 1);
@@ -160,8 +145,7 @@ export function createTacticalCarbineRig(): SmgRig {
       magGrp.position.set(0, -0.048, -0.075);
     }
     armR.position.set(0.014, -0.068 - kick * 0.008 * kickMul, 0.098 + kick * 0.012 * kickMul);
-    flashGrp.visible = flashOn;
-    if (!flashOn) { flashCoreMat.opacity = 0; flashConeMat.opacity = 0; }
+    muzzleFx.update(flashOn);
   }
 
   return {

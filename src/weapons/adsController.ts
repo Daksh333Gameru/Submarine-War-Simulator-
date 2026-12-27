@@ -7,7 +7,7 @@ import * as THREE from 'three';
  */
 
 export const ADS_HIP_FOV = 70;
-export const ADS_ZOOM_FOV = 46;
+export const ADS_ZOOM_FOV = 50;
 export const ADS_SENS_MUL = 0.65;
 export const ADS_SPREAD_MUL = 0.60; // ~40% tighter recoil & spread when scoped
 export const CROUCH_SPREAD_MUL = 0.75; // Extra steadiness when crouched + scoped
