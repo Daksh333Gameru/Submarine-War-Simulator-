@@ -1,0 +1,9 @@
+{
+  "install": "bun install --frozen-lockfile || bun install --no-save",
+  "terminals": [
+    {
+      "name": "Dev Server",
+      "command": "bun run dev"
+    }
+  ]
+}
