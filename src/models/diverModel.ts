@@ -52,12 +52,12 @@ function acquireCache(): SharedDiverCache {
   const g = <T extends THREE.BufferGeometry>(x: T): T => { geos.push(x); return x; };
   const m = <T extends THREE.Material>(x: T): T => { mats.push(x); return x; };
 
-  const suitMat = m(new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.72, metalness: 0.14 }));
-  const harnessMat = m(new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.62, metalness: 0.25 }));
-  const tankMat = m(new THREE.MeshStandardMaterial({ color: 0x6b7c8a, roughness: 0.34, metalness: 0.72 }));
-  const metalMat = m(new THREE.MeshStandardMaterial({ color: 0x2a313a, roughness: 0.42, metalness: 0.78 }));
-  const visorMat = m(new THREE.MeshStandardMaterial({ color: 0x102838, roughness: 0.12, metalness: 0.85, emissive: 0x0b3a4a, emissiveIntensity: 0.35 }));
-  const finMat = m(new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.65, metalness: 0.18 }));
+  const suitMat = m(new THREE.MeshStandardMaterial({ color: 0x161b22, roughness: 0.80, metalness: 0.08 }));
+  const harnessMat = m(new THREE.MeshStandardMaterial({ color: 0x454f5c, roughness: 0.64, metalness: 0.24 }));
+  const tankMat = m(new THREE.MeshStandardMaterial({ color: 0x7a8d9e, roughness: 0.28, metalness: 0.84 }));
+  const metalMat = m(new THREE.MeshStandardMaterial({ color: 0xc89e48, roughness: 0.26, metalness: 0.86 }));
+  const visorMat = m(new THREE.MeshStandardMaterial({ color: 0x102838, roughness: 0.08, metalness: 0.90, emissive: 0x0b3a4a, emissiveIntensity: 0.35 }));
+  const finMat = m(new THREE.MeshStandardMaterial({ color: 0x11151b, roughness: 0.62, metalness: 0.16 }));
 
   const torsoGeo = g(new THREE.CapsuleGeometry(0.145, 0.36, 4, 8)); torsoGeo.rotateX(Math.PI * 0.5);
   const tankGeo = g(new THREE.CylinderGeometry(0.066, 0.066, 0.44, 8)); tankGeo.rotateX(Math.PI * 0.5);

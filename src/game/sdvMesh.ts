@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createFirstPersonArmsRig } from './playerViewmodel.ts';
+import { getDeckMetalMat, getGunmetalMat } from '../materials/navalPbr.ts';
 
 export interface SdvRig {
   root: THREE.Group;
@@ -22,21 +23,28 @@ export interface HandlebarRig {
   dispose: () => void;
 }
 
-/** Lightweight low-poly 3-rider underwater SDV hull (shared by Surrender cutscene & warmup). */
+/** Streamlined yellow SDV dive scooter with LatheGeometry fairing & navalPbr trim. */
 export function createSdvMesh(): SdvRig {
-  const disposables: any[] = [];
+  const disposables: Array<{ dispose: () => void }> = [];
   const track = <T extends { dispose: () => void }>(x: T): T => { disposables.push(x); return x; };
 
-  const hullMat = track(new THREE.MeshStandardMaterial({ color: 0xd98a1c, roughness: 0.42, metalness: 0.28 }));
-  const darkMat = track(new THREE.MeshStandardMaterial({ color: 0x16222e, roughness: 0.65, metalness: 0.55 }));
-  const trimMat = track(new THREE.MeshStandardMaterial({ color: 0x3b4d5e, roughness: 0.5, metalness: 0.6 }));
+  const hullMat = track(new THREE.MeshStandardMaterial({ color: 0xdfa020, roughness: 0.40, metalness: 0.24 }));
+  const darkMat = getDeckMetalMat({ color: 0x1b2734, roughness: 0.65, metalness: 0.55 });
+  const trimMat = getGunmetalMat({ color: 0x45586b, roughness: 0.44, metalness: 0.68 });
   const lensMat = track(new THREE.MeshBasicMaterial({ color: 0xd8fbff }));
 
   const root = new THREE.Group();
-  const body = new THREE.Mesh(track(new THREE.CapsuleGeometry(0.62, 2.7, 6, 12)), hullMat);
-  body.rotation.x = Math.PI / 2;
-  body.scale.set(1.08, 1.0, 0.78);
-  const deck = new THREE.Mesh(track(new THREE.BoxGeometry(1.06, 0.22, 2.55)), darkMat);
+  const sdvPts = [
+    new THREE.Vector2(0.0, -2.05), new THREE.Vector2(0.32, -1.85),
+    new THREE.Vector2(0.56, -1.25), new THREE.Vector2(0.64, -0.30),
+    new THREE.Vector2(0.60, 0.75), new THREE.Vector2(0.42, 1.55),
+    new THREE.Vector2(0.18, 1.92), new THREE.Vector2(0.0, 1.96),
+  ];
+  const bodyGeo = track(new THREE.LatheGeometry(sdvPts, 16));
+  bodyGeo.rotateX(Math.PI / 2);
+  const body = new THREE.Mesh(bodyGeo, hullMat);
+  body.scale.set(1.06, 0.78, 1.0);
+  const deck = new THREE.Mesh(track(new THREE.BoxGeometry(1.04, 0.20, 2.48)), darkMat);
   deck.position.set(0, 0.36, 0.05);
   const shroud = new THREE.Mesh(track(new THREE.CylinderGeometry(0.54, 0.62, 0.55, 12)), darkMat);
   shroud.rotation.x = Math.PI / 2; shroud.position.set(0, 0.05, -1.78);

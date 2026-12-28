@@ -1,10 +1,12 @@
 import * as THREE from 'three';
 import { getWaveHeight } from './ocean.js';
 import { sampleHullBuoyancy } from '../graphics/oceanMath.ts';
-import { attachUnderwaterCaustics } from './hullCaustics.js'; const _shipBuoy = { heave: 0, pitch: 0, roll: 0 };
+import { attachUnderwaterCaustics } from './hullCaustics.js';
+import { getDeckMetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+const _shipBuoy = { heave: 0, pitch: 0, roll: 0 };
 
 /**
- * Builds high-graphics 44-meter split-hull naval destroyers with weathered steel
+ * Builds 44-meter split-hull naval destroyers with navalPbr weathered steel
  * plating, underwater caustics, stern helipads, navigation lights, lifeboats,
  * waterline foam collars, twin bronze propellers, and keel-snap sinking.
  */
@@ -12,16 +14,10 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
   const disposables = [];
   const track = (x) => { disposables.push(x); return x; };
 
-  const steelPbr = shipTextures.navalSteel || null;
-  const hullMat = track(new THREE.MeshPhysicalMaterial({
-    color: 0xaab8c6, map: (steelPbr && steelPbr.albedoMap) || shipTextures.shipHullMap || null,
-    bumpMap: steelPbr ? steelPbr.bumpMap : null, bumpScale: 0.08,
-    roughnessMap: steelPbr ? steelPbr.roughnessMap : null,
-    roughness: 0.56, metalness: 0.52, clearcoat: 0.32, clearcoatRoughness: 0.28,
-  }));
-  const keelMat = track(new THREE.MeshStandardMaterial({ color: 0x7c2a21, bumpMap: steelPbr ? steelPbr.bumpMap : null, bumpScale: 0.05, roughness: 0.6, metalness: 0.28 }));
+  const hullMat = getHullSteelMat({ color: 0xa6b4c2, roughness: 0.56, metalness: 0.50, normalScale: 0.65 });
+  const keelMat = track(new THREE.MeshStandardMaterial({ color: 0x7c2a21, roughness: 0.62, metalness: 0.28 }));
   attachUnderwaterCaustics(hullMat); attachUnderwaterCaustics(keelMat);
-  const deckMat = track(new THREE.MeshStandardMaterial({ color: 0x323d48, bumpMap: steelPbr ? steelPbr.bumpMap : null, bumpScale: 0.04, roughness: 0.78, metalness: 0.28 }));
+  const deckMat = getDeckMetalMat({ color: 0x384450, roughness: 0.76, metalness: 0.30, normalScale: 0.58 });
   const helipadMat = track(new THREE.MeshStandardMaterial({
     map: shipTextures.helipadMap || null, color: 0xffffff, roughness: 0.78, metalness: 0.16,
   }));
@@ -29,9 +25,7 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
   const friendlyMat = track(new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.25 }));
   const boatMat = track(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.38, metalness: 0.12 }));
   const whiteMat = track(new THREE.MeshStandardMaterial({ color: 0xdce6f0, roughness: 0.45, metalness: 0.18 }));
-  const glassMat = track(new THREE.MeshPhysicalMaterial({
-    color: 0x091c2a, roughness: 0.08, metalness: 0.86, clearcoat: 1.0,
-  }));
+  const glassMat = track(new THREE.MeshStandardMaterial({ color: 0x091c2a, roughness: 0.10, metalness: 0.84 }));
   const bronzeMat = track(new THREE.MeshStandardMaterial({ color: 0xd8a85c, roughness: 0.22, metalness: 0.9 }));
   const navRedMat = track(new THREE.MeshBasicMaterial({ color: 0xff3b30 }));
   const navGreenMat = track(new THREE.MeshBasicMaterial({ color: 0x22c55e }));

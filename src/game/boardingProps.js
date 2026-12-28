@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getWaveHeight } from './ocean.js';
+import { getDeckMetalMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 
 export const LADDER_SPEC = {
   hatchX: 0,
@@ -14,7 +15,7 @@ export const LADDER_SPEC = {
 /**
  * Builds cutscene boarding props attached cleanly to the live 3D ocean & submarine:
  * 1) Hinged armored aft boarding hatch + glowing amber ladder shaft + brass handwheel
- * 2) Tactical Naval RHIB boarding tender floating on real ocean waves + steel gangplank
+ * 2) Curved naval RHIB boarding tender floating on real ocean waves + steel gangplank
  */
 export function createBoardingProps(scene, subRoot, quality) {
   const disposables = [];
@@ -22,10 +23,10 @@ export function createBoardingProps(scene, subRoot, quality) {
   const detailed = quality !== 'low';
   const shadowize = (m) => { if (detailed) { m.castShadow = true; m.receiveShadow = true; } return m; };
 
-  const darkSteel = track(new THREE.MeshStandardMaterial({ color: 0x2a3846, roughness: 0.44, metalness: 0.68 }));
-  const brightSteel = track(new THREE.MeshStandardMaterial({ color: 0x9fb3c4, roughness: 0.26, metalness: 0.88 }));
+  const darkSteel = getHullSteelMat({ color: 0x3b4958, roughness: 0.54, metalness: 0.62 });
+  const brightSteel = getGunmetalMat({ color: 0x9fb3c4, roughness: 0.26, metalness: 0.88 });
   const brassMat = track(new THREE.MeshStandardMaterial({ color: 0xdca84a, roughness: 0.24, metalness: 0.88 }));
-  const rubberMat = track(new THREE.MeshStandardMaterial({ color: 0x1a222b, roughness: 0.84, metalness: 0.08 }));
+  const rubberMat = getDeckMetalMat({ color: 0x222932, roughness: 0.86, metalness: 0.08 });
   const trimMat = track(new THREE.MeshStandardMaterial({ color: 0xd9682a, roughness: 0.52, metalness: 0.14 }));
   const shaftMat = track(new THREE.MeshBasicMaterial({ color: 0x160e07 }));
   const warmGlowMat = track(new THREE.MeshBasicMaterial({ color: 0xffb85c }));
@@ -80,31 +81,39 @@ export function createBoardingProps(scene, subRoot, quality) {
   // Slatted Steel Boarding Gangplank linking RHIB to submarine deck
   const plank = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 0.07, 0.92)), darkSteel));
   plank.position.set(2.45, 2.72, 9.6);
-  plank.rotation.z = -0.34; // Slopes up from RHIB (+3.9m, y=2.1) to sub deck (+1.0m, y=3.35)
+  plank.rotation.z = -0.34;
   const railGeo = track(new THREE.CylinderGeometry(0.02, 0.02, 3.4, 6));
   const rail1 = new THREE.Mesh(railGeo, brightSteel); rail1.rotation.z = Math.PI / 2; rail1.position.set(0, 0.55, -0.44);
   const rail2 = rail1.clone(); rail2.position.z = 0.44;
   plank.add(rail1, rail2);
   subRoot.add(plank);
 
-  // 2. Tactical Naval RHIB Boarding Boat floating independently on real ocean waves
+  // 2. Curved Tactical Naval RHIB Boarding Boat floating on real ocean waves
   const rhib = new THREE.Group();
   scene.add(rhib);
-  const hull = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(2.35, 0.68, 6.2)), darkSteel));
-  hull.position.y = 0.25;
-  const sponsGeo = track(new THREE.CapsuleGeometry(0.42, 4.9, 6, 12));
-  sponsGeo.rotateX(Math.PI / 2);
-  const lSponson = shadowize(new THREE.Mesh(sponsGeo, rubberMat)); lSponson.position.set(-1.18, 0.48, 0);
-  const rSponson = shadowize(new THREE.Mesh(sponsGeo, rubberMat)); rSponson.position.set(1.18, 0.48, 0);
-  const bowTip = shadowize(new THREE.Mesh(track(new THREE.SphereGeometry(0.54, 12, 10)), rubberMat));
-  bowTip.scale.set(1.9, 0.82, 1.35); bowTip.position.set(0, 0.52, -3.05);
-  const stripe = new THREE.Mesh(track(new THREE.BoxGeometry(2.55, 0.14, 1.2)), trimMat);
-  stripe.position.set(0, 0.58, -1.8);
+  const hs = new THREE.Shape();
+  hs.moveTo(-1.12, -2.55); hs.quadraticCurveTo(-1.26, 0.65, -0.72, 2.45);
+  hs.quadraticCurveTo(0, 3.35, 0.72, 2.45); hs.quadraticCurveTo(1.26, 0.65, 1.12, -2.55); hs.closePath();
+  const hullGeo = track(new THREE.ExtrudeGeometry(hs, {
+    depth: 0.58, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.10, bevelSegments: 2,
+  }));
+  hullGeo.rotateX(Math.PI / 2);
+  const hull = shadowize(new THREE.Mesh(hullGeo, darkSteel));
+  hull.position.y = 0.58;
+  const tubeCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-1.14, 0.50, 2.55), new THREE.Vector3(-1.24, 0.50, 0.0),
+    new THREE.Vector3(-0.96, 0.56, -2.25), new THREE.Vector3(0, 0.66, -3.32),
+    new THREE.Vector3(0.96, 0.56, -2.25), new THREE.Vector3(1.24, 0.50, 0.0),
+    new THREE.Vector3(1.14, 0.50, 2.55),
+  ]);
+  const sponson = shadowize(new THREE.Mesh(track(new THREE.TubeGeometry(tubeCurve, 28, 0.36, 10, false)), rubberMat));
+  const stripe = new THREE.Mesh(track(new THREE.BoxGeometry(2.35, 0.14, 0.9)), trimMat);
+  stripe.position.set(0, 0.66, -1.65);
   const consoleBox = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(0.86, 1.05, 0.72)), darkSteel));
-  consoleBox.position.set(0, 0.92, -0.5);
+  consoleBox.position.set(0, 0.94, -0.5);
   const outboard = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.95, 0.52)), rubberMat));
-  outboard.position.set(0, 0.55, 3.25);
-  rhib.add(hull, lSponson, rSponson, bowTip, stripe, consoleBox, outboard);
+  outboard.position.set(0, 0.56, 2.88);
+  rhib.add(hull, sponson, stripe, consoleBox, outboard);
 
   const _worldPos = new THREE.Vector3();
 

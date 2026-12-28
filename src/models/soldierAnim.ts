@@ -14,6 +14,8 @@ export interface SoldierAnimState {
   flinch: number;        // 0..1 quick upper-torso hit flinch
   defeatT: number;       // 0 = alive, 0..1 = smooth kneel/collapse progression
   phase: number;         // per-soldier offset so squads never animate identically
+  brace?: number;        // 0..1 brace-for-impact hunch
+  reviving?: number;     // 0..1 teammate kneel-revive pose
 }
 
 export function updateSoldierAnim(
@@ -24,6 +26,18 @@ export function updateSoldierAnim(
 ): void {
   const breathe = Math.sin(time * 2.1 + s.phase);
   const micro = Math.cos(time * 1.4 + s.phase * 1.3);
+  const rev = s.reviving ? Math.max(0, Math.min(1, s.reviving)) : 0;
+  const br = s.brace ? Math.max(0, Math.min(1, s.brace)) : 0;
+
+  if (rev > 0.05) {
+    rig.hips.position.y = 0.88 - rev * 0.42;
+    rig.torso.rotation.set(0.38 * rev, 0, Math.sin(time * 3.2) * 0.04);
+    rig.head.rotation.set(0.28 * rev, 0, 0);
+    rig.leftThigh.rotation.x = -1.1 * rev; rig.leftShin.rotation.x = 1.45 * rev;
+    rig.rightThigh.rotation.x = -0.35 * rev; rig.rightShin.rotation.x = 1.15 * rev;
+    rig.leftArm.rotation.set(-1.12 * rev, 0.2, -0.1); rig.rightArm.rotation.set(-1.05 * rev, -0.2, 0.1);
+    return;
+  }
 
   // Smooth PG-13 kneel-down / collapse when defeated (zero gore)
   if (s.defeatT > 0) {
@@ -65,13 +79,13 @@ export function updateSoldierAnim(
   const flinchPitch = -s.flinch * 0.26;
   const recoilPitch = -s.recoil * 0.14;
   rig.torso.rotation.set(
-    0.10 + c * 0.26 + flinchPitch + recoilPitch + breathe * 0.018,
+    0.10 + c * 0.26 + br * 0.28 + flinchPitch + recoilPitch + breathe * 0.018,
     -0.08 + micro * 0.025,
     s.peekLean * 0.14 + s.flinch * 0.08
   );
 
   rig.head.rotation.set(
-    -0.08 - c * 0.18 + s.flinch * 0.18,
+    -0.08 - c * 0.18 + br * 0.18 + s.flinch * 0.18,
     0.08 - micro * 0.03,
     -s.peekLean * 0.06
   );

@@ -1,41 +1,37 @@
 import * as THREE from 'three';
 import { attachBowTorpedoTubes } from './bowTubes.js';
 import { attachUnderwaterCaustics } from './hullCaustics.js';
+import { getDeckMetalMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 
 /**
- * Builds a high-graphics 48-meter modern stealth diesel-electric attack submarine
- * with animated underwater PBR caustics, wet clearcoat steel, SATCOM radome,
- * optical periscope lens, towed-array sonar tube, and 4 armored bow torpedo bays.
+ * Builds a 48-meter modern stealth attack submarine with LatheGeometry teardrop hull,
+ * underwater PBR caustics, shared navalPbr weathered steel, SATCOM radome, optical
+ * periscope lens, towed-array sonar tube, and 4 armored bow torpedo bays.
  */
 export function buildSubmarineModel(hullTextures) {
   const root = new THREE.Group();
   root.name = 'StealthSubmarine48m';
 
-  const hullMat = attachUnderwaterCaustics(new THREE.MeshPhysicalMaterial({
-    color: 0x2c3b4a, map: hullTextures.albedoMap, bumpMap: hullTextures.bumpMap,
-    bumpScale: 0.075, roughnessMap: hullTextures.roughnessMap,
-    roughness: 0.52, metalness: 0.32, clearcoat: 0.58, clearcoatRoughness: 0.22,
+  const hullMat = attachUnderwaterCaustics(getHullSteelMat({
+    color: 0x38495a, roughness: 0.50, metalness: 0.42, normalScale: 0.65,
   }));
-  const sonarMat = attachUnderwaterCaustics(new THREE.MeshPhysicalMaterial({
-    color: 0x1b2530, roughness: 0.28, metalness: 0.26, clearcoat: 0.72, clearcoatRoughness: 0.16,
+  const sonarMat = attachUnderwaterCaustics(getGunmetalMat({
+    color: 0x1e2833, roughness: 0.34, metalness: 0.38, normalScale: 0.35,
   }));
-  const steelPbr = hullTextures.navalSteel || null;
-  const deckMat = attachUnderwaterCaustics(new THREE.MeshStandardMaterial({
-    color: 0x1e2934, bumpMap: steelPbr ? steelPbr.bumpMap : hullTextures.bumpMap, bumpScale: 0.045,
-    roughnessMap: steelPbr ? steelPbr.roughnessMap : hullTextures.roughnessMap, roughness: 0.74, metalness: 0.28,
+  const deckMat = attachUnderwaterCaustics(getDeckMetalMat({
+    color: 0x26323e, roughness: 0.72, metalness: 0.32, normalScale: 0.58,
   }));
   const keelMat = new THREE.MeshStandardMaterial({
-    color: 0x5c2724, bumpMap: steelPbr ? steelPbr.bumpMap : null, bumpScale: 0.04, roughness: 0.58, metalness: 0.24,
+    color: 0x5c2724, roughness: 0.60, metalness: 0.24,
   });
-  const steelMat = new THREE.MeshStandardMaterial({ color: 0xb4c7d8, roughness: 0.18, metalness: 0.92 });
-  const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xdda95a, roughness: 0.18, metalness: 0.92 });
-  const accentMat = attachUnderwaterCaustics(new THREE.MeshStandardMaterial({
-    color: 0x455a6e, bumpMap: steelPbr ? steelPbr.bumpMap : hullTextures.bumpMap, bumpScale: 0.05,
-    roughnessMap: steelPbr ? steelPbr.roughnessMap : hullTextures.roughnessMap, roughness: 0.44, metalness: 0.56,
+  const steelMat = getGunmetalMat({ color: 0xb4c7d8, roughness: 0.22, metalness: 0.90 });
+  const bronzeMat = new THREE.MeshStandardMaterial({ color: 0xdda95a, roughness: 0.20, metalness: 0.92 });
+  const accentMat = attachUnderwaterCaustics(getHullSteelMat({
+    color: 0x4f6478, roughness: 0.44, metalness: 0.56, normalScale: 0.50,
   }));
   const ventMat = new THREE.MeshBasicMaterial({ color: 0x090f15 });
-  const glassMat = new THREE.MeshPhysicalMaterial({
-    color: 0x0a2e40, roughness: 0.06, metalness: 0.78, clearcoat: 1.0, clearcoatRoughness: 0.06,
+  const glassMat = new THREE.MeshStandardMaterial({
+    color: 0x0a2e40, roughness: 0.08, metalness: 0.80,
   });
 
   // 1. Primary 47m hydrodynamic pressure hull + stepped central acoustic sonar dome

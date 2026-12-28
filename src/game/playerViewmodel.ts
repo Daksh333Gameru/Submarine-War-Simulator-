@@ -121,14 +121,16 @@ export function createTacticalCarbineRig(): SmgRig {
   const brakeRing = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.021, 0.021, 0.016, 12)), p.gunmetal);
   brakeRing.rotation.x = Math.PI / 2; brakeRing.position.set(0, 0.015, -0.495);
 
-  // Curved angled magazine (animates on reload)
+  // Curved angled magazine, charging bolt handle & pooled falling empty mag
   const magGrp = new THREE.Group(); magGrp.position.set(0, -0.044, -0.072);
   const magGeo = trk(makeSideProfile([
     [-0.024, 0], [0.024, 0], [0.034, -0.105], [0.056, -0.172],
     [0.012, -0.184], [-0.012, -0.112],
   ], 0.030, 0.003));
-  const magMesh = new THREE.Mesh(magGeo, p.gunmetal);
-  magGrp.add(magMesh);
+  magGrp.add(new THREE.Mesh(magGeo, p.gunmetal));
+  const dropMag = new THREE.Mesh(magGeo, p.gunmetal); dropMag.visible = false;
+  const boltHandle = new THREE.Mesh(trk(makeBevelRect(0.032, 0.012, 0.022, 0.002)), p.steel);
+  boltHandle.position.set(-0.036, 0.030, 0.038);
 
   // Ergonomic foregrip, pistol grip & sculpted buttstock
   const foregrip = new THREE.Mesh(trk(makeBevelRect(0.026, 0.072, 0.030, 0.004)), p.grip);
@@ -143,41 +145,56 @@ export function createTacticalCarbineRig(): SmgRig {
   stock.position.set(0, 0.012, 0.14);
 
   const optic = trk(createRifleOpticModel());
-
-  const armR = buildGlovedArm(1, p, trk);
-  armR.position.set(0.014, -0.068, 0.098); armR.rotation.set(0.18, -0.14, 0.08);
-  const armL = buildGlovedArm(-1, p, trk);
-  armL.position.set(-0.024, -0.062, -0.215); armL.rotation.set(0.24, -0.62, -0.08);
-
+  const armR = buildGlovedArm(1, p, trk); armR.position.set(0.014, -0.068, 0.098); armR.rotation.set(0.18, -0.14, 0.08);
+  const armL = buildGlovedArm(-1, p, trk); armL.position.set(-0.024, -0.062, -0.215); armL.rotation.set(0.24, -0.62, -0.08);
   const ejectRef = new THREE.Object3D(); ejectRef.position.set(0.036, 0.022, -0.02);
   const muzzleRef = new THREE.Object3D(); muzzleRef.position.set(0, 0.015, -0.53);
-  const muzzleFx = trk(createMuzzleFlashFx());
-  muzzleFx.root.position.copy(muzzleRef.position);
+  const muzzleFx = trk(createMuzzleFlashFx()); muzzleFx.root.position.copy(muzzleRef.position);
 
-  gun.add(upper, lower, railBase, handguard, barrel, brakeRing, magGrp, foregrip, pistolGrip, stock, optic.root, armR, armL, ejectRef, muzzleRef, muzzleFx.root);
+  gun.add(upper, lower, railBase, handguard, barrel, brakeRing, magGrp, dropMag, boltHandle, foregrip, pistolGrip, stock, optic.root, armR, armL, ejectRef, muzzleRef, muzzleFx.root);
   root.add(gun);
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; });
 
   const ADS_X = -OPTIC_DOT_GUN_X, ADS_Y = -OPTIC_DOT_GUN_Y, ADS_Z = -0.25 - OPTIC_DOT_GUN_Z;
+  const sm = THREE.MathUtils.smoothstep;
 
   function setRecoil(kick: number, reloadT: number, bobX: number, bobY: number, flashOn = false, adsWeight = 0) {
     const a = THREE.MathUtils.clamp(adsWeight, 0, 1);
-    const relPhase = reloadT > 0 ? Math.sin(reloadT * Math.PI) : 0;
     const bobMul = 1.0 - a * 0.78, kickMul = 1.0 - a * 0.42;
-    const baseX = THREE.MathUtils.lerp(0.22, ADS_X, a);
-    const baseY = THREE.MathUtils.lerp(-0.21, ADS_Y, a);
-    const baseZ = THREE.MathUtils.lerp(-0.44, ADS_Z, a);
-    gun.position.set(baseX + bobX * bobMul, baseY + bobY * bobMul - relPhase * 0.11, baseZ + kick * 0.075 * kickMul);
-    gun.rotation.set(THREE.MathUtils.lerp(0.01, 0, a) + kick * 0.13 * kickMul - relPhase * 0.36, THREE.MathUtils.lerp(0.06, 0, a) + relPhase * 0.16, relPhase * 0.56);
-    optic.setAdsWeight(a);
-    if (reloadT > 0) {
-      const pull = reloadT < 0.5 ? reloadT * 2 : 2 - reloadT * 2;
-      armL.position.set(-0.024 - pull * 0.03, -0.062 - pull * 0.19, -0.215 + pull * 0.14);
-      magGrp.position.set(0, -0.044 - pull * 0.17, -0.072 + pull * 0.02);
+    let rPosX = 0, rPosY = 0, rPosZ = 0, rRotX = 0, rRotY = 0, rRotZ = 0, boltZ = 0;
+    dropMag.visible = false;
+    if (reloadT > 0 && reloadT < 1) {
+      // Beat 1: Cant & Dip left | Beat 2: Mag Drop | Beat 3: Mag Insert | Beat 4: Bolt Rack & Settle
+      const cant = reloadT < 0.22 ? sm(reloadT, 0, 0.22) : reloadT < 0.84 ? 1 : 1 - sm(reloadT, 0.84, 1);
+      rRotZ = cant * 0.56; rRotY = cant * 0.20; rRotX = -cant * 0.26;
+      rPosX = -cant * 0.032; rPosY = -cant * 0.078;
+      if (reloadT >= 0.22 && reloadT < 0.46) {
+        const u = (reloadT - 0.22) / 0.24;
+        magGrp.position.set(0, -0.044 - u * 0.22, -0.072 + u * 0.03);
+        armL.position.set(-0.024 - u * 0.03, -0.062 - u * 0.18, -0.215 + u * 0.13);
+        if (u > 0.35) { dropMag.visible = true; const du = (u - 0.35) / 0.65; dropMag.position.set(-du * 0.05, -0.26 - du * 0.42, -0.04); dropMag.rotation.set(du * 0.9, 0, du * 0.5); }
+      } else if (reloadT >= 0.46 && reloadT < 0.72) {
+        const u = (reloadT - 0.46) / 0.26;
+        const snap = u > 0.82 ? Math.sin(((u - 0.82) / 0.18) * Math.PI) * 0.022 : 0;
+        magGrp.position.set(0, -0.264 + sm(u, 0, 0.86) * 0.22, -0.042 - sm(u, 0, 0.86) * 0.03);
+        armL.position.set(-0.054 + u * 0.03, -0.242 + u * 0.18, -0.085 - u * 0.13);
+        rPosY += snap; rRotX += snap * 2.2;
+      } else if (reloadT >= 0.72) {
+        const u = (reloadT - 0.72) / 0.28;
+        const rack = u < 0.55 ? Math.sin((u / 0.55) * Math.PI) : 0;
+        boltZ = rack * 0.052; rPosZ = rack * 0.028; rRotX += rack * 0.09;
+        magGrp.position.set(0, -0.044, -0.072);
+        armL.position.set(-0.024 - rack * 0.035, -0.062 + rack * 0.05, -0.215 + rack * 0.16);
+      } else {
+        magGrp.position.set(0, -0.044, -0.072); armL.position.set(-0.024, -0.062, -0.215);
+      }
     } else {
-      armL.position.set(-0.024, -0.062, -0.215);
-      magGrp.position.set(0, -0.044, -0.072);
+      magGrp.position.set(0, -0.044, -0.072); armL.position.set(-0.024, -0.062, -0.215);
     }
+    boltHandle.position.z = 0.038 + boltZ;
+    gun.position.set(THREE.MathUtils.lerp(0.22, ADS_X, a) + bobX * bobMul + rPosX, THREE.MathUtils.lerp(-0.21, ADS_Y, a) + bobY * bobMul + rPosY, THREE.MathUtils.lerp(-0.44, ADS_Z, a) + kick * 0.075 * kickMul + rPosZ);
+    gun.rotation.set(THREE.MathUtils.lerp(0.01, 0, a) + kick * 0.13 * kickMul + rRotX, THREE.MathUtils.lerp(0.06, 0, a) + rRotY, rRotZ);
+    optic.setAdsWeight(a);
     armR.position.set(0.014, -0.068 - kick * 0.008 * kickMul, 0.098 + kick * 0.012 * kickMul);
     muzzleFx.update(flashOn);
   }
@@ -200,23 +217,14 @@ export function createFirstPersonArmsRig(mode: 'sdv' | 'ladder' | 'chair') {
   const left = buildGlovedArm(-1, p, trk), right = buildGlovedArm(1, p, trk);
   root.add(left, right);
 
-  if (mode === 'sdv') {
-    left.position.set(-0.30, -0.20, -0.45); left.rotation.set(0.28, 0.24, 0.12);
-    right.position.set(0.30, -0.20, -0.45); right.rotation.set(0.28, -0.24, -0.12);
-  } else if (mode === 'ladder') {
-    left.position.set(-0.22, -0.16, -0.37); left.rotation.set(0.85, 0.14, 0);
-    right.position.set(0.22, -0.16, -0.37); right.rotation.set(0.85, -0.14, 0);
-  } else {
-    left.position.set(-0.32, -0.44, -0.32); left.rotation.set(0.18, 0.16, 0.06);
-    right.position.set(0.32, -0.44, -0.32); right.rotation.set(0.18, -0.16, -0.06);
+  if (mode === 'sdv') { left.position.set(-0.30, -0.20, -0.45); left.rotation.set(0.28, 0.24, 0.12); right.position.set(0.30, -0.20, -0.45); right.rotation.set(0.28, -0.24, -0.12); }
+  else if (mode === 'ladder') { left.position.set(-0.22, -0.16, -0.37); left.rotation.set(0.85, 0.14, 0); right.position.set(0.22, -0.16, -0.37); right.rotation.set(0.85, -0.14, 0); }
+  else {
+    left.position.set(-0.32, -0.44, -0.32); left.rotation.set(0.18, 0.16, 0.06); right.position.set(0.32, -0.44, -0.32); right.rotation.set(0.18, -0.16, -0.06);
     for (const side of [-1, 1]) {
-      const thigh = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.088, 0.078, 0.42, 10)), p.sleeve);
-      thigh.rotation.x = Math.PI / 2 - 0.12; thigh.position.set(side * 0.16, -0.68, -0.24);
-      const shin = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.072, 0.058, 0.42, 10)), p.sleeve);
-      shin.position.set(side * 0.16, -0.92, -0.44);
-      const boot = new THREE.Mesh(trk(makeBevelRect(0.12, 0.09, 0.24, 0.012)), p.boot);
-      boot.position.set(side * 0.16, -1.12, -0.50);
-      root.add(thigh, shin, boot);
+      const thigh = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.088, 0.078, 0.42, 10)), p.sleeve); thigh.rotation.x = Math.PI / 2 - 0.12; thigh.position.set(side * 0.16, -0.68, -0.24);
+      const shin = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.072, 0.058, 0.42, 10)), p.sleeve); shin.position.set(side * 0.16, -0.92, -0.44);
+      const boot = new THREE.Mesh(trk(makeBevelRect(0.12, 0.09, 0.24, 0.012)), p.boot); boot.position.set(side * 0.16, -1.12, -0.50); root.add(thigh, shin, boot);
     }
   }
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; });

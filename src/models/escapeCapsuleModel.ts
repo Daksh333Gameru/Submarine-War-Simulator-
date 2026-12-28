@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 
 export type CapsuleStatus = 'standby' | 'armed' | 'launch';
 
@@ -15,9 +16,8 @@ export interface EscapeCapsuleModel {
 
 /**
  * Builds a sleek cylindrical-bullet naval Emergency Escape Capsule
- * (#c8d0d8 weathered steel + safety-yellow bands) with an articulated curved
- * tinted glass hatch door, interior seat/harness silhouette, glowing status
- * LEDs (amber standby -> green sealed/ready), and launch thruster plume.
+ * using navalPbr weathered steel, safety-yellow bands, hinged curved
+ * tinted glass door, interior seat/harness, and amber->green LED ring.
  */
 export function createEscapeCapsuleModel(scale = 1): EscapeCapsuleModel {
   const disposables: Array<{ dispose: () => void }> = [];
@@ -30,19 +30,14 @@ export function createEscapeCapsuleModel(scale = 1): EscapeCapsuleModel {
   root.name = 'emergency_escape_capsule';
   root.scale.setScalar(scale);
 
-  const hullMat = trk(new THREE.MeshStandardMaterial({
-    color: 0xc8d0d8, roughness: 0.36, metalness: 0.62,
-  }));
-  const darkMat = trk(new THREE.MeshStandardMaterial({
-    color: 0x1d2630, roughness: 0.56, metalness: 0.54,
-  }));
+  const hullMat = getHullSteelMat({ color: 0xc2cbd4, roughness: 0.38, metalness: 0.62 });
+  const darkMat = getGunmetalMat({ color: 0x202a36, roughness: 0.54, metalness: 0.56 });
   const yellowMat = trk(new THREE.MeshStandardMaterial({
     color: 0xf0b429, roughness: 0.42, metalness: 0.22,
   }));
-  const glassMat = trk(new THREE.MeshPhysicalMaterial({
-    color: 0x3b6e82, roughness: 0.08, metalness: 0.25,
-    transparent: true, opacity: 0.64, clearcoat: 1.0, clearcoatRoughness: 0.08,
-    side: THREE.DoubleSide,
+  const glassMat = trk(new THREE.MeshStandardMaterial({
+    color: 0x3b6e82, roughness: 0.08, metalness: 0.22,
+    transparent: true, opacity: 0.56, depthWrite: false, side: THREE.DoubleSide,
   }));
   const statusLedMat = trk(new THREE.MeshStandardMaterial({
     color: 0xffb347, emissive: 0xff9f1a, emissiveIntensity: 2.2, roughness: 0.18,

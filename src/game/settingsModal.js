@@ -25,20 +25,23 @@ export function createSettingsModal(parentEl, options) {
     `<button type="button" role="option" data-select-opt="${group}:${val}" class="w-full min-h-[32px] px-2.5 rounded-[3px] text-left text-[11px] font-medium flex items-center justify-between gap-2 hover:bg-slate-800/90 ${cls} cursor-pointer whitespace-nowrap"><span>${label}</span><span data-check="${group}:${val}" class="hidden">${ICON_CHECK}</span></button>`;
 
   const root = document.createElement('div');
-  root.className = 'fixed inset-0 z-40 hidden items-center justify-center p-4 bg-[#020c15]/84 backdrop-blur-[6px] touch-control';
+  root.className = 'fixed inset-0 z-40 hidden flex-col p-3 bg-[#020c15]/84 backdrop-blur-[6px] touch-control overflow-y-auto overscroll-contain';
+  root.setAttribute('data-scrollable', 'true');
+  root.style.webkitOverflowScrolling = 'touch';
+  root.style.touchAction = 'pan-y';
   root.innerHTML = `
-    <div data-settings-card style="width: min(440px, 84vw); max-height: 86dvh;" class="overflow-y-auto tac-panel p-3.5 sm:p-4 text-slate-100 shadow-2xl">
+    <div data-settings-card style="width: min(440px, 88vw); max-height: calc(100dvh - 24px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; margin: auto;" class="settings-card overflow-y-auto tac-panel p-3 sm:p-3.5 text-slate-100 shadow-2xl">
       <div data-settings-main>
-        <div class="flex items-center justify-between border-b border-slate-700/60 pb-2 mb-2">
-          <h2 data-settings-title class="font-display text-sm sm:text-base font-bold uppercase tracking-[0.09em] text-white">Settings</h2>
-          <button type="button" data-settings-close aria-label="Close settings" class="w-8 h-8 rounded-[3px] tac-btn text-slate-200 flex items-center justify-center cursor-pointer">${ICON_CLOSE}</button>
+        <div class="flex items-center justify-between border-b border-slate-700/60 pb-1.5 mb-1.5">
+          <h2 data-settings-title class="font-display text-sm font-bold uppercase tracking-[0.09em] text-white">Settings</h2>
+          <button type="button" data-settings-close aria-label="Close settings" class="w-7 h-7 rounded-[3px] tac-btn text-slate-200 flex items-center justify-center cursor-pointer">${ICON_CLOSE}</button>
         </div>
         <div class="divide-y divide-slate-700/45 text-xs">
-          <div class="py-1.5">
+          <div class="py-1">
             <div class="flex items-center justify-between gap-3">
               <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Graphics</span>
               <div class="relative w-[138px] sm:w-[154px]">
-                <button type="button" data-select-trigger="graphics" aria-haspopup="listbox" aria-expanded="false" class="w-full min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] text-slate-100 font-telemetry text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"><span data-gfx-label>Low</span>${ICON_CHEVRON}</button>
+                <button type="button" data-select-trigger="graphics" aria-haspopup="listbox" aria-expanded="false" class="w-full min-h-[30px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] text-slate-100 font-telemetry text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"><span data-gfx-label>Low</span>${ICON_CHEVRON}</button>
                 <div data-select-menu="graphics" role="listbox" class="hidden absolute right-0 top-[calc(100%+4px)] z-30 w-full rounded-[4px] bg-[#061826] border border-cyan-300/40 shadow-2xl p-1 space-y-0.5">
                   ${optHtml('graphics', 'low', 'Low')}${optHtml('graphics', 'high', 'High')}${optHtml('graphics', 'ultra', 'Ultra', 'text-amber-200')}
                 </div>
@@ -46,36 +49,35 @@ export function createSettingsModal(parentEl, options) {
             </div>
             <p data-aa-note class="hidden text-[10px] text-amber-200/85 mt-1 leading-tight">Reload to apply antialiasing change.</p>
           </div>
-          <div class="flex items-center justify-between gap-3 py-1.5">
+          <div class="flex items-center justify-between gap-3 py-1">
             <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Controls</span>
             <div class="relative w-[138px] sm:w-[154px]">
-              <button type="button" data-select-trigger="controls" aria-haspopup="listbox" aria-expanded="false" class="w-full min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] text-slate-100 font-telemetry text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"><span data-ctrl-label>Auto</span>${ICON_CHEVRON}</button>
+              <button type="button" data-select-trigger="controls" aria-haspopup="listbox" aria-expanded="false" class="w-full min-h-[30px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] text-slate-100 font-telemetry text-[11px] font-semibold flex items-center justify-between gap-2 cursor-pointer whitespace-nowrap"><span data-ctrl-label>Auto</span>${ICON_CHEVRON}</button>
               <div data-select-menu="controls" role="listbox" class="hidden absolute right-0 top-[calc(100%+4px)] z-30 w-full rounded-[4px] bg-[#061826] border border-cyan-300/40 shadow-2xl p-1 space-y-0.5">
                 ${optHtml('controls', 'auto', 'Auto')}${optHtml('controls', 'pc', 'PC (KB & Mouse)')}${optHtml('controls', 'mobile', 'Mobile (Touch)')}
               </div>
             </div>
           </div>
-          <div class="flex items-center justify-between gap-3 py-1.5">
+          <div class="flex items-center justify-between gap-3 py-1">
             <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Mouse Sens</span>
             <div class="flex items-center gap-2 w-[138px] sm:w-[154px]">
-              <input type="range" data-sens-slider min="0.3" max="2.5" step="0.05" value="${currentSens.toFixed(2)}" aria-label="Mouse Sensitivity" class="w-full accent-cyan-400 cursor-pointer" />
+              <input type="range" data-sens-slider min="0.3" max="2.5" step="0.05" value="${currentSens.toFixed(2)}" aria-label="Mouse Sensitivity" style="touch-action: pan-x;" class="w-full accent-cyan-400 cursor-pointer" />
               <span data-sens-val class="font-telemetry text-[10px] text-cyan-200 w-9 text-right shrink-0">${currentSens.toFixed(2)}×</span>
             </div>
           </div>
-          <div class="flex items-center justify-between gap-3 py-1.5">
+          <div class="flex items-center justify-between gap-3 py-1">
             <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">All Sounds</span>
-            <button type="button" data-set-mute class="w-[138px] sm:w-[154px] min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] font-telemetry text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap">Sound On</button>
+            <button type="button" data-set-mute class="w-[138px] sm:w-[154px] min-h-[30px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] font-telemetry text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap">Sound On</button>
           </div>
-          <div class="flex items-center justify-between gap-3 py-1.5">
+          <div class="flex items-center justify-between gap-3 py-1">
             <span class="text-slate-200 font-medium uppercase tracking-wider text-[11px] whitespace-nowrap">Tutorial</span>
-            <button type="button" data-btn-replay-tut class="w-[138px] sm:w-[154px] min-h-[34px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] font-telemetry text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap">Replay</button>
+            <button type="button" data-btn-replay-tut class="w-[138px] sm:w-[154px] min-h-[30px] px-2.5 rounded-[3px] bg-[#061826]/90 hover:bg-[#0c263b] border border-[rgba(140,200,230,0.28)] font-telemetry text-[11px] font-semibold text-slate-100 cursor-pointer whitespace-nowrap">Replay</button>
           </div>
         </div>
-        <div class="flex items-center justify-end gap-2 border-t border-slate-700/60 pt-2.5 mt-2">
-          <button type="button" data-btn-main-menu class="hidden min-h-[36px] px-3.5 rounded-[3px] tac-btn text-[11px] font-display font-bold text-red-200 cursor-pointer whitespace-nowrap">Exit Match</button>
-          <button type="button" data-btn-resume class="min-h-[36px] px-5 rounded-[3px] bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-[11px] sm:text-xs font-bold uppercase tracking-[0.08em] cursor-pointer whitespace-nowrap">Done</button>
+        <div class="sticky bottom-0 flex items-center justify-end gap-2 border-t border-slate-700/60 bg-[#061826]/95 pt-2 mt-1.5">
+          <button type="button" data-btn-main-menu class="hidden min-h-[32px] px-3 rounded-[3px] tac-btn text-[11px] font-display font-bold text-red-200 cursor-pointer whitespace-nowrap">Exit Match</button>
+          <button type="button" data-btn-resume class="min-h-[32px] px-4 rounded-[3px] bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-[11px] font-bold uppercase tracking-[0.08em] cursor-pointer whitespace-nowrap">Done</button>
         </div>
-        <p class="mt-2 text-center text-[10px] text-slate-400/80">PBR textures from Poly Haven (CC0)</p>
       </div>
       <div data-ultra-warn class="hidden">
         <div class="flex items-center gap-2.5 border-b border-amber-400/30 pb-2 mb-2.5">

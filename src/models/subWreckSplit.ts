@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getDeckMetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 
 export interface SubWreckSplit {
   root: THREE.Group;
@@ -11,9 +12,8 @@ export interface SubWreckSplit {
 }
 
 /**
- * Severely broken, split-in-two submarine wreckage model for the violent timeout
- * explosion cutscene: scorched dark steel plates, bent conning tower, jagged
- * ruptured mid-hull breach glowing molten orange-red inside (zero runtime lights).
+ * Split-in-two battle-torn submarine wreckage: scorched navalPbr steel plates,
+ * dark inner hull ribs, jagged ruptured breach glowing with embers, bent sail.
  */
 export function createSubWreckSplit(): SubWreckSplit {
   const disposables: Array<{ dispose: () => void }> = [];
@@ -26,12 +26,8 @@ export function createSubWreckSplit(): SubWreckSplit {
   root.name = 'sub_wreck_split';
   root.visible = false;
 
-  const scorchMat = trk(new THREE.MeshStandardMaterial({
-    color: 0x161b22, roughness: 0.90, metalness: 0.34,
-  }));
-  const darkPlateMat = trk(new THREE.MeshStandardMaterial({
-    color: 0x0e1217, roughness: 0.94, metalness: 0.22,
-  }));
+  const scorchMat = getHullSteelMat({ color: 0x202730, roughness: 0.88, metalness: 0.36 });
+  const darkPlateMat = getDeckMetalMat({ color: 0x151a20, roughness: 0.92, metalness: 0.24 });
   const keelMat = trk(new THREE.MeshStandardMaterial({
     color: 0x3b1917, roughness: 0.85, metalness: 0.20,
   }));

@@ -182,8 +182,14 @@ export function createViewportManager(parentEl, callbacks = {}) {
     scheduleResizeSync();
   };
   const onViewportResize = () => scheduleResizeSync();
-  const onTouchBlock = (e) => { if (e.cancelable) e.preventDefault(); };
-  const onWheelPinchBlock = (e) => { if (e.ctrlKey && e.cancelable) e.preventDefault(); };
+  const onTouchBlock = (e) => {
+    if (e.target && e.target.closest && e.target.closest('.settings-card, [data-scrollable]')) return;
+    if (e.cancelable) e.preventDefault();
+  };
+  const onWheelPinchBlock = (e) => {
+    if (e.target && e.target.closest && e.target.closest('.settings-card, [data-scrollable]')) return;
+    if (e.ctrlKey && e.cancelable) e.preventDefault();
+  };
 
   parentEl.addEventListener('touchmove', onTouchBlock, { passive: false });
   document.addEventListener('gesturestart', onTouchBlock, { passive: false });

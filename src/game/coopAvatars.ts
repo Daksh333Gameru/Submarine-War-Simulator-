@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { RemotePose } from '../net/hijackSync.ts';
+import { createThirdPersonCarbine, type ThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
 
 interface AvatarSlot {
   peerId: string | null;
@@ -8,6 +9,7 @@ interface AvatarSlot {
   deckGroup: THREE.Group;
   bodyMesh: THREE.Mesh;
   muzzleMesh: THREE.Mesh;
+  carbine: ThirdPersonCarbine;
   labelSprite: THREE.Sprite;
   labelCanvas: HTMLCanvasElement;
   labelCtx: CanvasRenderingContext2D | null;
@@ -25,17 +27,15 @@ const MAX_SLOTS = 3;
 const LERP_SPEED = 12;
 
 export function createCoopAvatars(scene: THREE.Scene): CoopAvatarsApi {
-  // Shared low-poly geometries & materials (zero per-frame allocations, zero runtime lights)
   const sdvGeo = new THREE.CapsuleGeometry(0.28, 1.35, 4, 8);
   const diverGeo = new THREE.BoxGeometry(0.32, 0.28, 0.65);
-  const bodyGeo = new THREE.BoxGeometry(0.52, 1.1, 0.34);
-  const headGeo = new THREE.BoxGeometry(0.32, 0.32, 0.32);
-  const gunGeo = new THREE.BoxGeometry(0.09, 0.12, 0.62);
-  const flashGeo = new THREE.SphereGeometry(0.14, 6, 6);
+  const bodyGeo = new THREE.CapsuleGeometry(0.22, 0.62, 4, 8);
+  const headGeo = new THREE.SphereGeometry(0.16, 10, 8);
+  const flashGeo = new THREE.SphereGeometry(0.12, 6, 6);
 
-  const sdvMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45, metalness: 0.35 });
-  const gearMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.2 });
-  const helmetMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.55, metalness: 0.3 });
+  const sdvMat = new THREE.MeshStandardMaterial({ color: 0xd98a1c, roughness: 0.42, metalness: 0.30 });
+  const gearMat = new THREE.MeshStandardMaterial({ color: 0x1a2d45, roughness: 0.72, metalness: 0.14 });
+  const helmetMat = new THREE.MeshStandardMaterial({ color: 0x222a34, roughness: 0.52, metalness: 0.32 });
   const flashMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
 
   const slots: AvatarSlot[] = [];
@@ -55,13 +55,13 @@ export function createCoopAvatars(scene: THREE.Scene): CoopAvatarsApi {
     const bodyMesh = new THREE.Mesh(bodyGeo, gearMat);
     bodyMesh.position.y = 0.85;
     const head = new THREE.Mesh(headGeo, helmetMat);
-    head.position.y = 1.58;
-    const gun = new THREE.Mesh(gunGeo, helmetMat);
-    gun.position.set(0.24, 1.05, 0.36);
+    head.position.y = 1.54;
+    const carbine = createThirdPersonCarbine(1.0);
+    carbine.root.position.set(0.24, 1.05, 0.28);
     const muzzleMesh = new THREE.Mesh(flashGeo, flashMat);
-    muzzleMesh.position.set(0.24, 1.05, 0.72);
+    muzzleMesh.position.set(0.24, 1.06, 0.82);
     muzzleMesh.visible = false;
-    deckGroup.add(bodyMesh, head, gun, muzzleMesh);
+    deckGroup.add(bodyMesh, head, carbine.root, muzzleMesh);
 
     const labelCanvas = document.createElement('canvas');
     labelCanvas.width = 160;
@@ -77,7 +77,7 @@ export function createCoopAvatars(scene: THREE.Scene): CoopAvatarsApi {
     scene.add(root);
 
     slots.push({
-      peerId: null, root, sdvGroup, deckGroup, bodyMesh, muzzleMesh,
+      peerId: null, root, sdvGroup, deckGroup, bodyMesh, muzzleMesh, carbine,
       labelSprite, labelCanvas, labelCtx, labelTex, lastLabelKey: '',
     });
   }
@@ -153,10 +153,11 @@ export function createCoopAvatars(scene: THREE.Scene): CoopAvatarsApi {
     for (let i = 0; i < slots.length; i += 1) {
       const s = slots[i];
       scene.remove(s.root);
+      s.carbine.dispose();
       s.labelTex.dispose();
       (s.labelSprite.material as THREE.SpriteMaterial).dispose();
     }
-    sdvGeo.dispose(); diverGeo.dispose(); bodyGeo.dispose(); headGeo.dispose(); gunGeo.dispose(); flashGeo.dispose();
+    sdvGeo.dispose(); diverGeo.dispose(); bodyGeo.dispose(); headGeo.dispose(); flashGeo.dispose();
     sdvMat.dispose(); gearMat.dispose(); helmetMat.dispose(); flashMat.dispose();
   }
 
