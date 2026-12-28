@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 
 export interface WarshipBridgeModel {
   root: THREE.Group;
@@ -25,11 +26,10 @@ export interface BridgeLayoutSpec {
 }
 
 /**
- * Builds the detailed, grounded Captured Warship Bridge interior:
- * - Panoramic angled dark-steel window mullions with ultra-clear glass (opacity ~0.10)
- * - Center steel helm stand with spoked ship's wheel & twin throttle levers
- * - Magnetic compass binnacle, flanking angled CRT radar/weapons consoles & LEDs
- * - Overhead structural steel ribs and weathered naval deck plating (#2a323b/#394450)
+ * Builds the detailed, grounded Captured Warship Bridge interior using navalPbr:
+ * - Panoramic angled dark-steel mullions with crystal-clear glass (opacity ~0.10)
+ * - Center helm stand with spoked ship's wheel, twin throttles & brass binnacle
+ * - Flanking angled CRT radar/weapons consoles & structural steel ribs
  */
 export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.CanvasTexture): WarshipBridgeModel {
   const disposables: Array<{ dispose: () => void }> = [];
@@ -40,14 +40,14 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
   const { deckY, zAft, zFwd, halfW, chairX, chairZ } = spec;
   const roomD = zAft - zFwd, midZ = (zAft + zFwd) * 0.5, ceilY = 6.28;
 
-  const steelMat = trk(new THREE.MeshStandardMaterial({ color: 0x394450, roughness: 0.62, metalness: 0.48 }));
-  const darkMat = trk(new THREE.MeshStandardMaterial({ color: 0x1a222b, roughness: 0.54, metalness: 0.58 }));
-  const floorMat = trk(new THREE.MeshStandardMaterial({ color: 0x2a323b, roughness: 0.78, metalness: 0.30 }));
-  const trimMat = trk(new THREE.MeshStandardMaterial({ color: 0x4e5f72, roughness: 0.42, metalness: 0.62 }));
+  const steelMat = getHullSteelMat({ color: 0x45515e, roughness: 0.60, metalness: 0.50 });
+  const darkMat = getGunmetalMat({ color: 0x1e2630, roughness: 0.52, metalness: 0.62 });
+  const floorMat = getDiamondPlateMat({ color: 0x3b444f, roughness: 0.72, metalness: 0.42 });
+  const trimMat = getGunmetalMat({ color: 0x526478, roughness: 0.40, metalness: 0.68 });
   const brassMat = trk(new THREE.MeshStandardMaterial({ color: 0xc89a46, roughness: 0.28, metalness: 0.88 }));
   const seatMat = trk(new THREE.MeshStandardMaterial({ color: 0x111924, roughness: 0.74, metalness: 0.16 }));
-  const glassMat = trk(new THREE.MeshPhysicalMaterial({
-    color: 0xaadff5, transparent: true, opacity: 0.10, roughness: 0.06, metalness: 0.12,
+  const glassMat = trk(new THREE.MeshStandardMaterial({
+    color: 0xaadff5, transparent: true, opacity: 0.09, roughness: 0.08, metalness: 0.12,
     depthWrite: false, side: THREE.DoubleSide,
   }));
   const cyanMat = trk(new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));

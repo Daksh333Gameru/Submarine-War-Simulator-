@@ -85,8 +85,8 @@ export function createSettingsModal(parentEl, options) {
           <h3 class="font-display text-sm font-bold uppercase tracking-wider text-amber-200">Ultra Warning</h3>
         </div>
         <div class="space-y-1.5 text-xs text-slate-200 leading-relaxed mb-3">
-          <p>Ultra mode enables heavy mirror water reflections and high-detail wave physics.</p>
-          <p class="text-amber-200/90">May heat up or lag phones. Recommended for PC or flagship devices.</p>
+          <p class="font-semibold text-amber-200">PC / Dedicated GPU Only — Enables real-time AO, HDR Bloom &amp; 4K shadows.</p>
+          <p class="text-amber-200/90">Will lag heavily or crash mobile phones.</p>
         </div>
         <div class="flex items-center justify-end gap-2 pt-1">
           <button type="button" data-ultra-cancel class="min-h-[36px] px-3.5 rounded-[3px] tac-btn text-[11px] font-display font-bold text-slate-200 cursor-pointer whitespace-nowrap">Go Back</button>

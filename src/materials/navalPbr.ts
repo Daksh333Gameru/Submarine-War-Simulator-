@@ -41,7 +41,7 @@ function tierAnisotropy(tier: NavalPbrTier): number {
 }
 
 function tierEnvIntensity(tier: NavalPbrTier): number {
-  return tier === 'ultra' ? 1.0 : tier === 'high' ? 0.55 : 0.0;
+  return tier === 'ultra' ? 1.15 : tier === 'high' ? 0.55 : 0.0;
 }
 
 function getBakedCreviceAo(): THREE.CanvasTexture {

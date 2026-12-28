@@ -82,7 +82,7 @@ export const OCEAN_TIER_CONFIG: Record<OceanQualityTier, OceanTierConfig> = {
     maxDpr: 2.0,
     antialias: true,
     shadowsEnabled: true,
-    shadowMapSize: 2048,
+    shadowMapSize: 4096,
     splashPoolRatio: 1.0,
     cameraFar: 2800,
     exposure: 1.12,

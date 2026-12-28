@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createEscapeCapsuleModel, type CapsuleStatus, type EscapeCapsuleModel } from '../models/escapeCapsuleModel.ts';
+import { getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+import { createThirdPersonCarbine, type ThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
 
 export const POD_X_POSITIONS = [-1.62, -0.54, 0.54, 1.62] as const;
 export const POD_Z_POS = 20.15;
@@ -53,30 +55,12 @@ function makeHazardTexture(): THREE.CanvasTexture {
   return tex;
 }
 
-function buildWallRifle(trk: <T extends { dispose: () => void }>(x: T) => T, gunMat: THREE.Material, stockMat: THREE.Material): THREE.Group {
-  const g = new THREE.Group();
-  const body = new THREE.Mesh(trk(new THREE.BoxGeometry(0.055, 0.11, 0.44)), gunMat);
-  const barrel = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.016, 0.018, 0.34, 8)), gunMat);
-  barrel.rotation.x = Math.PI / 2; barrel.position.set(0, 0.02, -0.34);
-  const stock = new THREE.Mesh(trk(new THREE.BoxGeometry(0.048, 0.12, 0.24)), stockMat);
-  stock.position.set(0, -0.02, 0.31);
-  const mag = new THREE.Mesh(trk(new THREE.BoxGeometry(0.036, 0.16, 0.075)), stockMat);
-  mag.position.set(0, -0.10, -0.04); mag.rotation.x = 0.2;
-  const optic = new THREE.Mesh(trk(new THREE.BoxGeometry(0.04, 0.05, 0.12)), stockMat);
-  optic.position.set(0, 0.08, 0.02);
-  g.add(body, barrel, stock, mag, optic);
-  // Orient vertically hanging on the steel rack hooks
-  g.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-  return g;
-}
-
 /**
- * Builds the walkable Armory & 4-Capsule Emergency Escape Bay extending aft of
- * the Engine Room (Z: +14.2 to +21.8). Features bolted wall-mounted gun rack
- * with 4 individually toggleable rifles, ammo crates/helmets, and 4 side-by-side
- * numbered pressurized launch pods (`POD 01` - `POD 04`).
+ * Builds the walkable Armory & 4-Capsule Emergency Escape Bay (Z: +14.2 to +21.8)
+ * wrapped in shared navalPbr steel/diamond-plate/gunmetal with 4 toggleable
+ * detailed 3rd-person carbines beside POD 01–04.
  */
-export function createEscapeArmoryBay(textures: any): EscapeArmoryBay {
+export function createEscapeArmoryBay(_textures: any): EscapeArmoryBay {
   const disposables: Array<{ dispose: () => void }> = [];
   const trk = <T extends { dispose: () => void }>(item: T): T => {
     disposables.push(item);
@@ -86,17 +70,11 @@ export function createEscapeArmoryBay(textures: any): EscapeArmoryBay {
   const root = new THREE.Group();
   root.name = 'escape_armory_bay';
 
-  const hullMat = trk(new THREE.MeshStandardMaterial({
-    map: textures.wallMap, normalMap: textures.wallNormal, normalScale: new THREE.Vector2(1.1, 1.1),
-    roughnessMap: textures.wallRoughness, color: 0x9aa9b6, roughness: 0.72, metalness: 0.54, side: THREE.BackSide,
-  }));
-  const deckMat = trk(new THREE.MeshPhysicalMaterial({
-    map: textures.deckMap, normalMap: textures.deckNormal, normalScale: new THREE.Vector2(1.3, 1.3),
-    roughnessMap: textures.deckRoughness, roughness: 0.65, metalness: 0.72, clearcoat: 0.4, clearcoatRoughness: 0.24,
-  }));
-  const steelMat = trk(new THREE.MeshStandardMaterial({ color: 0x5c6c7a, roughness: 0.48, metalness: 0.68 }));
-  const darkMat = trk(new THREE.MeshStandardMaterial({ color: 0x222c36, roughness: 0.5, metalness: 0.72 }));
-  const gunMat = trk(new THREE.MeshStandardMaterial({ color: 0x394552, roughness: 0.28, metalness: 0.88 }));
+  const hullMat = getHullSteelMat({ color: 0x8e9eac, roughness: 0.72, metalness: 0.54, side: THREE.BackSide });
+  const deckMat = getDiamondPlateMat({ color: 0x5c6874, roughness: 0.62, metalness: 0.64 });
+  const steelMat = getHullSteelMat({ color: 0x5c6c7a, roughness: 0.50, metalness: 0.66 });
+  const darkMat = getGunmetalMat({ color: 0x26313c, roughness: 0.50, metalness: 0.72 });
+  const gunMat = getGunmetalMat({ color: 0x3b4754, roughness: 0.30, metalness: 0.86 });
   const brassMat = trk(new THREE.MeshStandardMaterial({ color: 0xc89542, roughness: 0.24, metalness: 0.9 }));
   const crateMat = trk(new THREE.MeshStandardMaterial({ color: 0x3f4f3c, roughness: 0.78, metalness: 0.2 }));
   const pipeRedMat = trk(new THREE.MeshStandardMaterial({ color: 0x992b26, roughness: 0.36, metalness: 0.48 }));
@@ -143,15 +121,21 @@ export function createEscapeArmoryBay(textures: any): EscapeArmoryBay {
   add(new THREE.BoxGeometry(0.46, 0.08, 2.65), steelMat, -2.18, 0.72, 16.95);
   add(new THREE.BoxGeometry(0.12, 0.08, 2.62), brassMat, -2.23, 1.68, 16.95);
   const rackRifles: THREE.Group[] = [];
+  const rackCarbines: ThirdPersonCarbine[] = [];
   for (let i = 0; i < 4; i++) {
     const [rx, ry, rz] = RACK_RIFLE_POSITIONS[i];
-    const rifle = buildWallRifle(trk, gunMat, darkMat);
-    rifle.position.set(rx, ry, rz);
-    root.add(rifle);
-    rackRifles.push(rifle);
-    // Steel gun hook peg
+    const c = createThirdPersonCarbine(1.05);
+    c.root.rotation.set(Math.PI / 2, 0, Math.PI / 2);
+    c.root.position.set(rx, ry, rz);
+    root.add(c.root);
+    rackRifles.push(c.root);
+    rackCarbines.push(c);
     add(new THREE.BoxGeometry(0.12, 0.04, 0.04), brassMat, -2.24, 1.62, rz, 0, 0, 0, false);
   }
+  // Subtle dark crevice-edge AO trim strips along wall-floor seams (grounds geometry even on Low)
+  const aoStripMat = trk(new THREE.MeshBasicMaterial({ color: 0x05090e, transparent: true, opacity: 0.42, depthWrite: false }));
+  add(new THREE.PlaneGeometry(0.32, 7.6), aoStripMat, -2.25, 0.008, 18.0, -Math.PI / 2, 0, 0, false);
+  add(new THREE.PlaneGeometry(0.32, 7.6), aoStripMat, 2.25, 0.008, 18.0, -Math.PI / 2, 0, 0, false);
   // Ammo crates & tactical helmets on lower shelf
   for (let i = 0; i < 3; i++) {
     add(new THREE.BoxGeometry(0.42, 0.28, 0.62), crateMat, -2.12, 0.14, 16.0 + i * 0.92);
@@ -208,6 +192,7 @@ export function createEscapeArmoryBay(textures: any): EscapeArmoryBay {
     },
     resetBay,
     dispose() {
+      rackCarbines.forEach((c) => c.dispose());
       capsules.forEach((c) => c.dispose());
       disposables.forEach((d) => d.dispose());
     },

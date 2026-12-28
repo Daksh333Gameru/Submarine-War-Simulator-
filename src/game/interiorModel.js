@@ -1,44 +1,27 @@
 import * as THREE from 'three';
 import { createEscapeArmoryBay } from '../interior/escapeArmoryBay.ts';
+import { getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 
 /**
- * Builds the 4-compartment photorealistic walkable 3D submarine interior along
- * canonical -Z (bow) to +Z (stern) with Sobel normal-mapped steel plating,
- * louvered naval machinery, detailed hydraulic periscope, watertight bulkheads,
- * twin V-block diesels, and aft Armory & 4-Capsule Escape Bay.
+ * Builds the 4-compartment walkable 3D submarine interior along canonical
+ * -Z (bow) to +Z (stern) with shared navalPbr diamond-plate decks, curved
+ * hull steel bulkheads, gunmetal machinery, periscope, diesels, and Escape Bay.
  */
 export function buildInteriorModel(textures) {
   const root = new THREE.Group();
   const disposables = [];
   const track = (item) => { disposables.push(item); return item; };
 
-  // Photorealistic Naval Steel, Weathered Machinery & Machined Metal PBR Materials
-  const hullMat = track(new THREE.MeshStandardMaterial({
-    map: textures.wallMap, normalMap: textures.wallNormal, normalScale: new THREE.Vector2(1.15, 1.15),
-    roughnessMap: textures.wallRoughness, color: 0x9aa9b6, roughness: 0.72, metalness: 0.54, side: THREE.BackSide,
-  }));
-  const deckMat = track(new THREE.MeshPhysicalMaterial({
-    map: textures.deckMap, normalMap: textures.deckNormal, normalScale: new THREE.Vector2(1.35, 1.35),
-    roughnessMap: textures.deckRoughness, roughness: 0.65, metalness: 0.72,
-    clearcoat: 0.42, clearcoatRoughness: 0.24,
-  }));
-  const steelMat = track(new THREE.MeshStandardMaterial({
-    map: textures.machMap, normalMap: textures.machNormal, normalScale: new THREE.Vector2(0.95, 0.95),
-    color: 0x627280, roughness: 0.48, metalness: 0.68,
-  }));
-  const darkMetalMat = track(new THREE.MeshStandardMaterial({
-    map: textures.machMap, normalMap: textures.machNormal, normalScale: new THREE.Vector2(0.8, 0.8),
-    color: 0x2a3540, roughness: 0.46, metalness: 0.74,
-  }));
+  const hullMat = getHullSteelMat({ color: 0x8d9dab, roughness: 0.72, metalness: 0.52, side: THREE.BackSide });
+  const deckMat = getDiamondPlateMat({ color: 0x5c6874, roughness: 0.62, metalness: 0.64 });
+  const steelMat = getHullSteelMat({ color: 0x627280, roughness: 0.50, metalness: 0.66 });
+  const darkMetalMat = getGunmetalMat({ color: 0x2c3742, roughness: 0.48, metalness: 0.74 });
   const chromeMat = track(new THREE.MeshStandardMaterial({ color: 0xaab9c7, roughness: 0.16, metalness: 0.96 }));
-  const gunmetalMat = track(new THREE.MeshStandardMaterial({ color: 0x45525e, roughness: 0.24, metalness: 0.92 }));
+  const gunmetalMat = getGunmetalMat({ color: 0x45525e, roughness: 0.26, metalness: 0.90 });
   const brassMat = track(new THREE.MeshStandardMaterial({ color: 0xc89542, roughness: 0.22, metalness: 0.92 }));
   const pipeRedMat = track(new THREE.MeshStandardMaterial({ color: 0x992b26, roughness: 0.36, metalness: 0.48 }));
   const pipeYellowMat = track(new THREE.MeshStandardMaterial({ color: 0xb88620, roughness: 0.36, metalness: 0.46 }));
-  const engineTealMat = track(new THREE.MeshStandardMaterial({
-    map: textures.machMap, normalMap: textures.machNormal, normalScale: new THREE.Vector2(1.25, 1.25),
-    color: 0x2d5962, roughness: 0.42, metalness: 0.66,
-  }));
+  const engineTealMat = getHullSteelMat({ color: 0x2d5962, roughness: 0.44, metalness: 0.64 });
   const bunkMat = track(new THREE.MeshStandardMaterial({ color: 0x263848, roughness: 0.9, metalness: 0.04 }));
   const dialMat = track(new THREE.MeshStandardMaterial({
     map: textures.gaugeTex, emissiveMap: textures.gaugeTex, emissive: 0xfff0d4, emissiveIntensity: 0.22, roughness: 0.18,
