@@ -83,17 +83,15 @@ export function createDeckHijack(
 
   function buildDeck() {
     deckGroup = new THREE.Group();
-    deckProps = buildWarshipDeckProps(DECK_Y, DECK_CRATE_SLOTS);
-    hiddenObstacles.push(...deckProps.hideOrangeBoats(ship));
-    deckGroup.add(deckProps.root);
-    fxPool = createBulletFx(deckGroup, scene, camera);
+    try { deckProps = buildWarshipDeckProps(DECK_Y, DECK_CRATE_SLOTS); hiddenObstacles.push(...deckProps.hideOrangeBoats(ship)); deckGroup.add(deckProps.root); } catch (e) { console.error('[DeckHijack] deckProps failed:', e); }
+    try { fxPool = createBulletFx(deckGroup, scene, camera); } catch (e) { console.error('[DeckHijack] fxPool failed:', e); }
     const cfg = DIFF_CFG[difficulty]; guardAis.length = 0;
     for (let i = 0; i < cfg.guards; i++) {
       const sp = COVER_SPOTS[i % COVER_SPOTS.length], g = buildArmoredGuard(sp.x, sp.z, cfg.hp, i);
       guards.push(g); guardAis.push(createGuardAiActor(sp.x, sp.z, cfg.hp, i % COVER_SPOTS.length)); deckGroup.add(g.root);
     }
     ship.parts.root.add(deckGroup); ship.parts.root.updateMatrixWorld(true);
-    smg = createSmgViewmodel(); camera.add(smg.root);
+    try { smg = createSmgViewmodel(); smg.root.visible = true; camera.add(smg.root); } catch (e) { console.error('[DeckHijack] smg viewmodel failed:', e); }
   }
 
   function start(targetShip: any, nextDiff: string, quality = 'high') {
@@ -104,8 +102,10 @@ export function createDeckHijack(
     elapsed = 0; bobPhase = 0; doorAnnounced = false; sitRequested = false; muzzleLightT = 0;
     if (!camera.parent) scene.add(camera);
     savedNear = camera.near; savedFov = camera.fov || 52; camera.near = 0.05; camera.far = Math.max(camera.far || 1200, 1200); ads.reset(camera, ADS_HIP_FOV);
-    hideDeckRadome(ship); bridge.mount(ship); bridge.setDoorOpen(false); buildDeck();
-    if (deckGroup) crewAI.spawn(deckGroup, quality);
+    try { hideDeckRadome(ship); } catch (e) { console.error('[DeckHijack] hideDeckRadome failed:', e); }
+    try { bridge.mount(ship); bridge.setDoorOpen(false); } catch (e) { console.error('[DeckHijack] bridge.mount failed:', e); }
+    buildDeck();
+    if (deckGroup) { try { crewAI.spawn(deckGroup, quality); } catch (e) { console.error('[DeckHijack] crewAI.spawn failed:', e); } }
     window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);
     domEl.addEventListener('mousedown', onMouseDown); window.addEventListener('mouseup', onMouseUp); window.addEventListener('mousemove', onMouseMove);
     domEl.addEventListener('pointerdown', onPtrDown, { passive: false }); window.addEventListener('pointermove', onPtrMove, { passive: false });

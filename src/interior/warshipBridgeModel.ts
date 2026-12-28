@@ -118,9 +118,9 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
   const leverGeo = trk(new THREE.CylinderGeometry(0.012, 0.014, 0.24, 6));
   const knobGeo = trk(new THREE.SphereGeometry(0.026, 8, 6));
   const throttleL = new THREE.Mesh(leverGeo, trimMat); throttleL.position.set(0.24, deckY + 0.94, -7.12);
-  throttleL.add(Object.assign(new THREE.Mesh(knobGeo, amberMat), { position: new THREE.Vector3(0, 0.13, 0) }));
+  const knobL = new THREE.Mesh(knobGeo, amberMat); knobL.position.set(0, 0.13, 0); throttleL.add(knobL);
   const throttleR = new THREE.Mesh(leverGeo, trimMat); throttleR.position.set(0.32, deckY + 0.94, -7.12);
-  throttleR.add(Object.assign(new THREE.Mesh(knobGeo, amberMat), { position: new THREE.Vector3(0, 0.13, 0) }));
+  const knobR = new THREE.Mesh(knobGeo, amberMat); knobR.position.set(0, 0.13, 0); throttleR.add(knobR);
   root.add(throttleL, throttleR);
   // Compass binnacle on port edge of helm stand
   const binnacle = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.09, 0.10, 0.16, 12)), brassMat);

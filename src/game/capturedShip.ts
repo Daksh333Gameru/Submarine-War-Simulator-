@@ -101,7 +101,8 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
     reloadTotal = getEffectiveReloadSec(BASE_RELOAD); reloadLeft = 0;
     if (!camera.parent) scene.add(camera); if (chairRig.root.parent !== camera) camera.add(chairRig.root);
     chairRig.root.visible = seated && sitBlend > 0.35 && !zoomed; savedNear = camera.near; savedFov = camera.fov; camera.near = 0.05; camera.updateProjectionMatrix();
-    cb.bridge.mount(ship); cb.bridge.setDoorOpen(true); cb.bridge.setOpticView(false); cb.convertToFriendly(ship);
+    try { cb.bridge.mount(ship); cb.bridge.setDoorOpen(true); cb.bridge.setOpticView(false); } catch (e) { console.error('[CapturedShip] bridge.mount failed:', e); }
+    try { cb.convertToFriendly(ship); } catch (e) { console.error('[CapturedShip] convertToFriendly failed:', e); }
     const enemies = getEnemies();
     if (enemies.length > 0) {
       let best = enemies[0], bd = Infinity;
