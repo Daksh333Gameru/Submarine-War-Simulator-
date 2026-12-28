@@ -1,0 +1,48 @@
+{
+  "source": "Poly Haven (CC0)",
+  "resolution": "512x512 WebP",
+  "sets": {
+    "hull_steel": {
+      "id": "painted_metal_shutter",
+      "source": "https://polyhaven.com/a/painted_metal_shutter",
+      "maps": {
+        "albedo": "hull_steel_albedo.webp",
+        "normal": "hull_steel_normal.webp",
+        "rough": "hull_steel_rough.webp",
+        "roughType": "Rough"
+      }
+    },
+    "gunmetal": {
+      "id": "metal_plate_02",
+      "source": "https://polyhaven.com/a/metal_plate_02",
+      "maps": {
+        "albedo": "gunmetal_albedo.webp",
+        "normal": "gunmetal_normal.webp",
+        "rough": "gunmetal_rough.webp",
+        "roughType": "Rough"
+      }
+    },
+    "diamond_plate": {
+      "id": "metal_grate_rusty",
+      "source": "https://polyhaven.com/a/metal_grate_rusty",
+      "maps": {
+        "albedo": "diamond_plate_albedo.webp",
+        "normal": "diamond_plate_normal.webp",
+        "rough": "diamond_plate_rough.webp",
+        "roughType": "Rough"
+      }
+    },
+    "deck_metal": {
+      "id": "rough_concrete",
+      "source": "https://polyhaven.com/a/rough_concrete",
+      "maps": {
+        "albedo": "deck_metal_albedo.webp",
+        "normal": "deck_metal_normal.webp",
+        "rough": "deck_metal_rough.webp",
+        "roughType": "Rough"
+      }
+    }
+  },
+  "totalBytes": 350050,
+  "totalMB": 0.334
+}

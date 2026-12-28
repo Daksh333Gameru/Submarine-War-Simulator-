@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { safeStorage } from '../utils/safeStorage.js';
 import { OCEAN_COLORS, OCEAN_TIER_CONFIG } from './oceanConfig.ts';
+import { syncNavalPbrTier } from '../materials/navalPbr.ts';
 
 export type QualityTier = 'low' | 'high' | 'ultra';
 
@@ -190,6 +191,7 @@ interface PbrBackup {
  * across a scene or group without reallocating materials or leaking textures.
  */
 export function applyMaterialQuality(root: THREE.Object3D, preset: GraphicsPreset): void {
+  syncNavalPbrTier(preset.tier);
   const seen = new Set<THREE.Material>();
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;
@@ -203,6 +205,7 @@ export function applyMaterialQuality(root: THREE.Object3D, preset: GraphicsPrese
       if (!m || seen.has(m)) continue;
       seen.add(m);
       if (!('isMeshStandardMaterial' in m) && !('isMeshPhysicalMaterial' in m)) continue;
+      if (m.userData?.managedByNavalPbr) continue;
 
       if (typeof m.envMapIntensity === 'number') {
         m.envMapIntensity = preset.envMapIntensity;

@@ -75,6 +75,7 @@ export function createSettingsModal(parentEl, options) {
           <button type="button" data-btn-main-menu class="hidden min-h-[36px] px-3.5 rounded-[3px] tac-btn text-[11px] font-display font-bold text-red-200 cursor-pointer whitespace-nowrap">Exit Match</button>
           <button type="button" data-btn-resume class="min-h-[36px] px-5 rounded-[3px] bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-[11px] sm:text-xs font-bold uppercase tracking-[0.08em] cursor-pointer whitespace-nowrap">Done</button>
         </div>
+        <p class="mt-2 text-center text-[10px] text-slate-400/80">PBR textures from Poly Haven (CC0)</p>
       </div>
       <div data-ultra-warn class="hidden">
         <div class="flex items-center gap-2.5 border-b border-amber-400/30 pb-2 mb-2.5">
