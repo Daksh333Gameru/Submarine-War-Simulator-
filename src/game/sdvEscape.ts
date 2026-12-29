@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { createHandlebarRig, type HandlebarRig } from './sdvMesh.ts';
+import { createEscapePodCockpit, type EscapePodCockpitRig } from './escapePodCockpit.ts';
 import { createSdvCrewAi } from './sdvCrewAi.ts';
 import { getMultiplayerState } from '../net/squadNet.ts';
 import { createSoftLightShafts, type SoftLightShafts } from '../graphics/underwaterFx.ts';
@@ -8,7 +8,7 @@ import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 
 const O2_BY_DIFF: Record<string, number> = { easy: 34, normal: 28, hard: 23 };
 const BOARD_DIST_M = 14.5, BUBBLE_COUNT = 54, DEBRIS_COUNT = 3, STREAK_COUNT = 36;
-const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v3 = new THREE.Vector3(), _s3 = new THREE.Vector3();
+const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _eu = new THREE.Euler(), _v3 = new THREE.Vector3(), _s3 = new THREE.Vector3();
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _proj = new THREE.Vector3(), _uwColor = new THREE.Color(0x064457), _shipPos = new THREE.Vector3();
 
 export interface SdvHudState {
@@ -25,7 +25,7 @@ export function createSdvEscape(
   let hp = 100, o2 = 28, maxO2 = 28, pulseTimer = 0, shake = 0, warningPulse = 0, elapsed = 0, calloutStage = 0;
   let dragId: number | null = null, lastX = 0, lastY = 0, steerX = 0, steerY = 0, boostTouch = false;
   let savedFogColor: THREE.Color | null = null, savedFogDensity = 0.001, savedBg: THREE.Color | null = null;
-  let handlebars: HandlebarRig | null = null, bubbles: THREE.InstancedMesh | null = null, debris: THREE.InstancedMesh | null = null;
+  let cockpit: EscapePodCockpitRig | null = null, bubbles: THREE.InstancedMesh | null = null, debris: THREE.InstancedMesh | null = null;
   let streaks: THREE.InstancedMesh | null = null, shafts: THREE.Group | null = null, surfacePlane: THREE.Mesh | null = null;
   let ringMesh: THREE.Mesh | null = null, ladderBeacon: THREE.Group | null = null, ringAge = -1, ringTimer = 2.6, bCursor = 0;
   const crewAi = createSdvCrewAi(scene, { onFirstAtLadder: (line) => onCallout?.(line) });
@@ -43,9 +43,9 @@ export function createSdvEscape(
   const onPtrUp = (e: PointerEvent) => { if (dragId === e.pointerId) dragId = null; };
 
   function buildTemporary(_quality: string) {
-    handlebars = createHandlebarRig();
-    handlebars.root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
-    camera.add(handlebars.root);
+    cockpit = createEscapePodCockpit();
+    cockpit.root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
+    camera.add(cockpit.root);
 
     const surfG = new THREE.PlaneGeometry(180, 180); surfG.rotateX(Math.PI / 2);
     const surfM = new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false });
@@ -149,7 +149,8 @@ export function createSdvEscape(
     if (debris) {
       for (let i = 0; i < DEBRIS_COUNT; i++) {
         const d = debrisData[i]; d.y += d.vy * dt; if (d.y < -23) spawnDebrisAhead(i);
-        _q.setFromEuler(new THREE.Euler(elapsed * d.spin, elapsed * 0.7 * d.spin, 0));
+        _eu.set(elapsed * d.spin, elapsed * 0.7 * d.spin, 0);
+        _q.setFromEuler(_eu);
         _v3.set(d.x, d.y, d.z); _s3.setScalar(1.0 + i * 0.22); _m4.compose(_v3, _q, _s3); debris.setMatrixAt(i, _m4);
         if (Math.hypot(d.x - pos.x, d.y - pos.y, d.z - pos.z) < 2.2) { hp = Math.max(0, hp - 12); o2 = Math.max(0, o2 - 1.6); shake = 0.85; warningPulse = 1.0; spawnDebrisAhead(i); if (onSound) onSound('hullHit'); }
       }
@@ -195,9 +196,9 @@ export function createSdvEscape(
     if (onCallout && calloutStage === 0 && distM <= 42) { calloutStage = 1; onCallout('Torpedo: Hull ladder dead ahead!'); }
     else if (onCallout && calloutStage === 1 && distM <= BOARD_DIST_M) { calloutStage = 2; onCallout('Sonar: Boarding ladder in reach!'); }
     const o2Pct = (o2 / maxO2) * 100;
-    if (handlebars) {
-      handlebars.setSteerTilt(moveX, moveY);
-      handlebars.updateDial(targetShip ? Math.atan2(-(targetShip.x - pos.x), -(targetShip.z - pos.z)) - yaw : 0, distM, o2Pct);
+    if (cockpit) {
+      cockpit.setControls(moveX, moveY, boosting);
+      cockpit.updateDial(targetShip ? Math.atan2(-(targetShip.x - pos.x), -(targetShip.z - pos.z)) - yaw : 0, distM, o2Pct, elapsed);
     }
     _proj.set(targetShip ? targetShip.x : 0, -2.5, targetShip ? targetShip.z : 0).project(camera);
     const inFront = _proj.z < 1;
@@ -213,7 +214,7 @@ export function createSdvEscape(
     if (lightPool) lightPool.sdvLamp.intensity = 0;
     active = false; dragId = null; targetShip = null; for (const k of Object.keys(keys)) keys[k] = false;
     crewAi.hideAll();
-    if (handlebars) { camera.remove(handlebars.root); handlebars.dispose(); handlebars = null; }
+    if (cockpit) { camera.remove(cockpit.root); cockpit.dispose(); cockpit = null; }
     if (streaks) { camera.remove(streaks); streaks.dispose(); streaks = null; }
     if (bubbles) { scene.remove(bubbles); bubbles.dispose(); bubbles = null; } if (debris) { scene.remove(debris); debris.dispose(); debris = null; }
     if (surfacePlane) { scene.remove(surfacePlane); surfacePlane = null; } if (shafts) { (shafts as unknown as SoftLightShafts).dispose(); shafts = null; }
