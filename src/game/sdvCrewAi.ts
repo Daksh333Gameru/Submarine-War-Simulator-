@@ -25,28 +25,29 @@ export interface SdvCrewAiApi {
 
 const MAX_BOTS = 3, HOLD_DIST = 9.0, BUBBLES = 36;
 const _dir = new THREE.Vector3(), _target = new THREE.Vector3();
-const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _v = new THREE.Vector3(), _s = new THREE.Vector3();
 
 /**
  * Independent world-space AI crewmates piloting pressurized POD 01-04
- * escape capsules with glowing LED rings, thruster plumes, and feathered bubble trails.
+ * escape capsules with glowing LED rings, thruster plumes, and billboarded feathered bubbles.
  */
 export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = {}): SdvCrewAiApi {
-  const bGeo = new THREE.PlaneGeometry(0.28, 0.28);
   const bTex = acquireSoftParticleTex();
-  const bMat = new THREE.MeshBasicMaterial({
-    map: bTex, color: 0xcffafe, transparent: true, opacity: 0.45,
-    depthWrite: false, side: THREE.DoubleSide,
+  const bMat = new THREE.SpriteMaterial({
+    map: bTex, color: 0xcffafe, transparent: true, opacity: 0.45, depthWrite: false,
   });
   const ringGeo = new THREE.TorusGeometry(0.46, 0.024, 6, 20);
   const ringMat = new THREE.MeshBasicMaterial({
     color: 0x38bdf8, transparent: true, opacity: 0.72,
   });
 
-  const bubbles = new THREE.InstancedMesh(bGeo, bMat, BUBBLES);
-  bubbles.frustumCulled = false;
-  bubbles.visible = false;
-  scene.add(bubbles);
+  const bubbles: THREE.Sprite[] = [];
+  for (let i = 0; i < BUBBLES; i += 1) {
+    const sp = new THREE.Sprite(bMat);
+    sp.frustumCulled = false;
+    sp.visible = false;
+    scene.add(sp);
+    bubbles.push(sp);
+  }
 
   const units: CrewUnit[] = [];
   const spawnSlots: readonly [number, number, number][] = [
@@ -61,11 +62,11 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
     root.name = `ai_escape_pod_0${i + 2}`;
     root.visible = false;
 
-    // Orient vertical escapeCapsuleModel horizontally: nose (+Y) -> forward (+Z), thruster (-Y) -> aft (-Z)
+    // Orient vertical escapeCapsuleModel horizontally: nose (+Y) -> forward (+Z), hatch (+Z) -> up (+Y)
     const pod = createEscapeCapsuleModel(1.05);
     pod.setDoorOpen(0);
     pod.setStatus('launch');
-    pod.root.rotation.x = Math.PI * 0.5;
+    pod.root.rotation.set(Math.PI * 0.5, Math.PI, 0);
     pod.root.position.set(0, 0, -1.05);
 
     const ledRing = new THREE.Mesh(ringGeo, ringMat);
@@ -84,7 +85,6 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
   function launch(origin: THREE.Vector3, playerYaw: number, target: THREE.Vector3, botCount = MAX_BOTS): void {
     active = true;
     announcedLadder = false;
-    bubbles.visible = true;
     const count = Math.max(0, Math.min(MAX_BOTS, botCount));
     const fwdX = -Math.sin(playerYaw), fwdZ = -Math.cos(playerYaw);
     const rightX = Math.cos(playerYaw), rightZ = -Math.sin(playerYaw);
@@ -170,29 +170,26 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
       }
     }
 
-    _q.identity();
     for (let i = 0; i < BUBBLES; i += 1) {
+      const sp = bubbles[i];
       const u = units[i % MAX_BOTS];
-      if (!u.root.visible) { _v.set(0, -999, 0); _s.setScalar(0.001); }
-      else {
-        const p = (elapsed * 1.4 + i / BUBBLES) % 1;
-        _v.set(
-          u.pos.x - Math.sin(u.yaw) * (1.15 + p * 1.6),
-          u.pos.y + Math.sin(p * 3.1 + i) * 0.18 + p * 1.1,
-          u.pos.z - Math.cos(u.yaw) * (1.15 + p * 1.6),
-        );
-        _s.setScalar((1 - p) * 1.6 + 0.35);
-      }
-      _m4.compose(_v, _q, _s);
-      bubbles.setMatrixAt(i, _m4);
+      if (!u.root.visible) { sp.visible = false; continue; }
+      const p = (elapsed * 1.4 + i / BUBBLES) % 1;
+      sp.position.set(
+        u.pos.x - Math.sin(u.yaw) * (1.15 + p * 1.6),
+        u.pos.y + Math.sin(p * 3.1 + i) * 0.18 + p * 1.1,
+        u.pos.z - Math.cos(u.yaw) * (1.15 + p * 1.6),
+      );
+      const sc = ((1 - p) * 0.36) + 0.08;
+      sp.scale.set(sc, sc, 1);
+      sp.visible = true;
     }
-    bubbles.instanceMatrix.needsUpdate = true;
   }
 
   function hideAll(): void {
     active = false;
     announcedLadder = false;
-    bubbles.visible = false;
+    for (let i = 0; i < bubbles.length; i += 1) bubbles[i].visible = false;
     for (let i = 0; i < units.length; i += 1) {
       units[i].root.visible = false;
       units[i].holding = false;
@@ -201,14 +198,14 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
 
   function dispose(): void {
     hideAll();
-    scene.remove(bubbles);
-    bubbles.dispose();
+    for (let i = 0; i < bubbles.length; i += 1) scene.remove(bubbles[i]);
+    bubbles.length = 0;
     for (let i = 0; i < units.length; i += 1) {
       scene.remove(units[i].root);
       units[i].pod.dispose();
     }
     releaseSoftParticleTex();
-    bGeo.dispose(); bMat.dispose(); ringGeo.dispose(); ringMat.dispose();
+    bMat.dispose(); ringGeo.dispose(); ringMat.dispose();
   }
 
   return {

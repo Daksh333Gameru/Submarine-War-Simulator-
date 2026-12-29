@@ -61,34 +61,34 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
   );
   canopy.renderOrder = 3;
 
-  // Slim curved perimeter steel arches framing the viewport edges
-  const archGeo = trk(new THREE.TorusGeometry(0.76, 0.024, 8, 28, Math.PI * 0.88));
+  // Slim curved perimeter steel arches framing the viewport edges (visible at 56deg FOV)
+  const archGeo = trk(new THREE.TorusGeometry(0.40, 0.015, 8, 28, Math.PI * 0.92));
   const topArch = new THREE.Mesh(archGeo, steelMat);
-  topArch.position.set(0, -0.22, -0.58);
-  topArch.rotation.z = Math.PI * 0.06;
+  topArch.position.set(0, -0.115, -0.58);
+  topArch.rotation.z = Math.PI * 0.04;
   topArch.frustumCulled = false;
   root.add(topArch);
 
-  const trimArch = add(new THREE.TorusGeometry(0.735, 0.008, 6, 24, Math.PI * 0.82), yellowMat, 0, -0.22, -0.565, 0, 0, Math.PI * 0.09);
+  const trimArch = add(new THREE.TorusGeometry(0.386, 0.005, 6, 24, Math.PI * 0.86), yellowMat, 0, -0.115, -0.568, 0, 0, Math.PI * 0.07);
   trimArch.name = 'canopy_yellow_trim';
 
   // Left and right slim side canopy struts curving down to the lower console
-  const strutGeo = trk(new THREE.CylinderGeometry(0.018, 0.024, 0.72, 8));
+  const strutGeo = trk(new THREE.CylinderGeometry(0.011, 0.015, 0.42, 8));
   const strutL = new THREE.Mesh(strutGeo, darkMat);
-  strutL.position.set(-0.56, -0.02, -0.50);
-  strutL.rotation.set(0.14, 0, -0.26);
+  strutL.position.set(-0.385, -0.055, -0.54);
+  strutL.rotation.set(0.10, 0, -0.22);
   strutL.frustumCulled = false;
   const strutR = new THREE.Mesh(strutGeo, darkMat);
-  strutR.position.set(0.56, -0.02, -0.50);
-  strutR.rotation.set(0.14, 0, 0.26);
+  strutR.position.set(0.385, -0.055, -0.54);
+  strutR.rotation.set(0.10, 0, 0.22);
   strutR.frustumCulled = false;
   root.add(strutL, strutR);
 
   // Compact lower console coaming lip
-  add(new THREE.BoxGeometry(0.92, 0.09, 0.26), darkMat, 0, -0.34, -0.56, 0.18, 0, 0);
-  add(new THREE.BoxGeometry(0.76, 0.016, 0.04), yellowMat, 0, -0.295, -0.45, 0.18, 0, 0);
+  add(new THREE.BoxGeometry(0.68, 0.068, 0.18), darkMat, 0, -0.246, -0.52, 0.18, 0, 0);
+  add(new THREE.BoxGeometry(0.56, 0.011, 0.025), yellowMat, 0, -0.210, -0.44, 0.18, 0, 0);
 
-  // Bottom-center minimal bearing & distance CanvasTexture indicator
+  // Bottom minimal bearing & distance CanvasTexture indicator (inside viewport)
   const canvas = document.createElement('canvas');
   canvas.width = 160;
   canvas.height = 96;
@@ -96,20 +96,20 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
   const dialTex = trk(new THREE.CanvasTexture(canvas));
   dialTex.colorSpace = THREE.SRGBColorSpace;
   const dialMat = trk(new THREE.MeshBasicMaterial({ map: dialTex }));
-  add(new THREE.PlaneGeometry(0.145, 0.087), dialMat, 0, -0.278, -0.478, -0.34, 0, 0);
-  add(new THREE.BoxGeometry(0.162, 0.102, 0.014), steelMat, 0, -0.279, -0.487, -0.34, 0, 0);
+  add(new THREE.PlaneGeometry(0.118, 0.070), dialMat, 0.085, -0.195, -0.48, -0.28, 0, 0);
+  add(new THREE.BoxGeometry(0.132, 0.082, 0.012), steelMat, 0.085, -0.196, -0.488, -0.28, 0, 0);
 
   // Glowing canopy status LED on right side of console
-  add(new THREE.BoxGeometry(0.056, 0.024, 0.020), steelMat, 0.165, -0.282, -0.482, -0.34, 0, 0);
-  add(new THREE.BoxGeometry(0.036, 0.011, 0.012), ledMat, 0.165, -0.281, -0.470, -0.34, 0, 0);
+  add(new THREE.BoxGeometry(0.046, 0.022, 0.018), steelMat, 0.195, -0.195, -0.482, -0.28, 0, 0);
+  add(new THREE.BoxGeometry(0.030, 0.010, 0.012), ledMat, 0.195, -0.195, -0.472, -0.28, 0, 0);
 
   // Compact bottom thruster stick (tilts smoothly with steering & throttle)
   const stickPivot = new THREE.Group();
-  stickPivot.position.set(0.0, -0.34, -0.38);
-  add(new THREE.CylinderGeometry(0.028, 0.036, 0.024, 10), steelMat, 0, 0.01, 0, 0, 0, 0, stickPivot);
-  add(new THREE.CylinderGeometry(0.010, 0.013, 0.11, 8), darkMat, 0, 0.068, 0, 0, 0, 0, stickPivot);
-  add(new THREE.BoxGeometry(0.030, 0.046, 0.026), darkMat, 0, 0.125, -0.004, 0.12, 0, 0, stickPivot);
-  add(new THREE.BoxGeometry(0.026, 0.012, 0.022), yellowMat, 0, 0.150, -0.008, 0.12, 0, 0, stickPivot);
+  stickPivot.position.set(-0.075, -0.228, -0.40);
+  add(new THREE.CylinderGeometry(0.024, 0.030, 0.020, 10), steelMat, 0, 0.01, 0, 0, 0, 0, stickPivot);
+  add(new THREE.CylinderGeometry(0.009, 0.012, 0.085, 8), darkMat, 0, 0.056, 0, 0, 0, 0, stickPivot);
+  add(new THREE.BoxGeometry(0.028, 0.040, 0.024), darkMat, 0, 0.104, -0.004, 0.12, 0, 0, stickPivot);
+  add(new THREE.BoxGeometry(0.024, 0.011, 0.020), yellowMat, 0, 0.125, -0.008, 0.12, 0, 0, stickPivot);
   root.add(stickPivot);
 
   // Subtle forward searchlight cone matching underwater capsule aesthetic
