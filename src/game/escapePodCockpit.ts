@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+import { createFpsArmRig } from '../models/fpsArmRig.ts';
 
 export interface EscapePodCockpitRig {
   root: THREE.Group;
@@ -10,8 +11,9 @@ export interface EscapePodCockpitRig {
 
 /**
  * First-person pressurized Escape Capsule (POD 01-04) interior canopy cockpit.
- * Slim curved metallic perimeter frame, unobstructed light-tinted canopy glass,
- * compact tilting bottom thruster stick, glowing status LED, and minimal bearing dial.
+ * Clean cohesive curved steel arch, unobstructed light-tinted canopy glass,
+ * coupled fpsArmRig right hand gripping the tilting thruster stick, braced left
+ * arm with dive watch on console bar, glowing status LED, and minimal bearing dial.
  */
 export function createEscapePodCockpit(): EscapePodCockpitRig {
   const disposables: Array<{ dispose: () => void }> = [];
@@ -29,13 +31,13 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
     color: 0xf0b429, roughness: 0.42, metalness: 0.24,
   }));
   const glassMat = trk(new THREE.MeshBasicMaterial({
-    color: 0x5ba3be, transparent: true, opacity: 0.075, depthWrite: false, side: THREE.DoubleSide,
+    color: 0x5ba3be, transparent: true, opacity: 0.07, depthWrite: false, side: THREE.DoubleSide,
   }));
   const ledMat = trk(new THREE.MeshStandardMaterial({
     color: 0x4ade80, emissive: 0x22c55e, emissiveIntensity: 2.2, roughness: 0.2,
   }));
   const beamMat = trk(new THREE.MeshBasicMaterial({
-    color: 0x8be9ff, transparent: true, opacity: 0.07, depthWrite: false,
+    color: 0x8be9ff, transparent: true, opacity: 0.065, depthWrite: false,
     blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
   }));
 
@@ -61,32 +63,24 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
   );
   canopy.renderOrder = 3;
 
-  // Slim curved perimeter steel arches framing the viewport edges (visible at 56deg FOV)
-  const archGeo = trk(new THREE.TorusGeometry(0.40, 0.015, 8, 28, Math.PI * 0.92));
+  // Single cohesive curved perimeter canopy arch sealing smoothly into lower console
+  const archGeo = trk(new THREE.TorusGeometry(0.415, 0.017, 8, 32, Math.PI * 1.12));
   const topArch = new THREE.Mesh(archGeo, steelMat);
-  topArch.position.set(0, -0.115, -0.58);
-  topArch.rotation.z = Math.PI * 0.04;
+  topArch.position.set(0, -0.135, -0.56);
+  topArch.rotation.z = -Math.PI * 0.06;
   topArch.frustumCulled = false;
   root.add(topArch);
 
-  const trimArch = add(new THREE.TorusGeometry(0.386, 0.005, 6, 24, Math.PI * 0.86), yellowMat, 0, -0.115, -0.568, 0, 0, Math.PI * 0.07);
+  const trimArch = add(
+    new THREE.TorusGeometry(0.398, 0.006, 6, 28, Math.PI * 1.06),
+    yellowMat, 0, -0.135, -0.548, 0, 0, -Math.PI * 0.03,
+  );
   trimArch.name = 'canopy_yellow_trim';
 
-  // Left and right slim side canopy struts curving down to the lower console
-  const strutGeo = trk(new THREE.CylinderGeometry(0.011, 0.015, 0.42, 8));
-  const strutL = new THREE.Mesh(strutGeo, darkMat);
-  strutL.position.set(-0.385, -0.055, -0.54);
-  strutL.rotation.set(0.10, 0, -0.22);
-  strutL.frustumCulled = false;
-  const strutR = new THREE.Mesh(strutGeo, darkMat);
-  strutR.position.set(0.385, -0.055, -0.54);
-  strutR.rotation.set(0.10, 0, 0.22);
-  strutR.frustumCulled = false;
-  root.add(strutL, strutR);
-
-  // Compact lower console coaming lip
-  add(new THREE.BoxGeometry(0.68, 0.068, 0.18), darkMat, 0, -0.246, -0.52, 0.18, 0, 0);
-  add(new THREE.BoxGeometry(0.56, 0.011, 0.025), yellowMat, 0, -0.210, -0.44, 0.18, 0, 0);
+  // Compact lower console coaming lip & grab bar
+  add(new THREE.BoxGeometry(0.84, 0.072, 0.20), darkMat, 0, -0.242, -0.51, 0.16, 0, 0);
+  add(new THREE.BoxGeometry(0.68, 0.012, 0.026), yellowMat, 0, -0.204, -0.43, 0.16, 0, 0);
+  add(new THREE.CylinderGeometry(0.011, 0.011, 0.20, 8), steelMat, -0.20, -0.188, -0.41, 0, 0, Math.PI * 0.5);
 
   // Bottom minimal bearing & distance CanvasTexture indicator (inside viewport)
   const canvas = document.createElement('canvas');
@@ -96,21 +90,34 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
   const dialTex = trk(new THREE.CanvasTexture(canvas));
   dialTex.colorSpace = THREE.SRGBColorSpace;
   const dialMat = trk(new THREE.MeshBasicMaterial({ map: dialTex }));
-  add(new THREE.PlaneGeometry(0.118, 0.070), dialMat, 0.085, -0.195, -0.48, -0.28, 0, 0);
-  add(new THREE.BoxGeometry(0.132, 0.082, 0.012), steelMat, 0.085, -0.196, -0.488, -0.28, 0, 0);
+  add(new THREE.PlaneGeometry(0.118, 0.070), dialMat, 0.015, -0.192, -0.475, -0.26, 0, 0);
+  add(new THREE.BoxGeometry(0.132, 0.082, 0.012), steelMat, 0.015, -0.193, -0.483, -0.26, 0, 0);
 
-  // Glowing canopy status LED on right side of console
-  add(new THREE.BoxGeometry(0.046, 0.022, 0.018), steelMat, 0.195, -0.195, -0.482, -0.28, 0, 0);
-  add(new THREE.BoxGeometry(0.030, 0.010, 0.012), ledMat, 0.195, -0.195, -0.472, -0.28, 0, 0);
+  // Glowing canopy status LED beside dial
+  add(new THREE.BoxGeometry(0.044, 0.022, 0.018), steelMat, 0.122, -0.192, -0.476, -0.26, 0, 0);
+  add(new THREE.BoxGeometry(0.028, 0.010, 0.012), ledMat, 0.122, -0.192, -0.466, -0.26, 0, 0);
 
-  // Compact bottom thruster stick (tilts smoothly with steering & throttle)
+  // Compact bottom thruster stick + COUPLED right fpsArmRig hand (zero ghost stick)
   const stickPivot = new THREE.Group();
-  stickPivot.position.set(-0.075, -0.228, -0.40);
+  stickPivot.position.set(0.145, -0.228, -0.37);
   add(new THREE.CylinderGeometry(0.024, 0.030, 0.020, 10), steelMat, 0, 0.01, 0, 0, 0, 0, stickPivot);
-  add(new THREE.CylinderGeometry(0.009, 0.012, 0.085, 8), darkMat, 0, 0.056, 0, 0, 0, 0, stickPivot);
-  add(new THREE.BoxGeometry(0.028, 0.040, 0.024), darkMat, 0, 0.104, -0.004, 0.12, 0, 0, stickPivot);
-  add(new THREE.BoxGeometry(0.024, 0.011, 0.020), yellowMat, 0, 0.125, -0.008, 0.12, 0, 0, stickPivot);
+  add(new THREE.CylinderGeometry(0.010, 0.013, 0.095, 8), darkMat, 0, 0.060, 0, 0, 0, 0, stickPivot);
+  add(new THREE.BoxGeometry(0.030, 0.042, 0.026), darkMat, 0, 0.112, -0.004, 0.10, 0, 0, stickPivot);
+  add(new THREE.BoxGeometry(0.025, 0.012, 0.022), yellowMat, 0, 0.134, -0.008, 0.10, 0, 0, stickPivot);
+
+  const armR = createFpsArmRig(1);
+  armR.setPose('HOLD_STICK');
+  armR.root.position.set(0.022, 0.112, 0.018);
+  armR.root.rotation.set(-0.22, 0.42, 1.38);
+  stickPivot.add(armR.root);
   root.add(stickPivot);
+
+  // Braced left fpsArmRig arm (with glowing cyan dive watch) gripping lower console bar
+  const armL = createFpsArmRig(-1);
+  armL.setPose('HOLD_STICK', 0.78);
+  armL.root.position.set(-0.185, -0.172, -0.39);
+  armL.root.rotation.set(-0.42, -0.36, -0.22);
+  root.add(armL.root);
 
   // Subtle forward searchlight cone matching underwater capsule aesthetic
   const beam = add(new THREE.ConeGeometry(2.6, 12.5, 12, 1, true), beamMat, 0, -0.36, -6.9, -Math.PI * 0.5, 0, 0);
@@ -123,10 +130,18 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
   function setControls(steerX: number, steerY: number, boosting: boolean): void {
     smoothX += (steerX - smoothX) * 0.18;
     smoothY += (steerY - smoothY) * 0.18;
-    stickPivot.rotation.z = -smoothX * 0.42;
-    stickPivot.rotation.x = -smoothY * 0.34 - (boosting ? 0.24 : 0);
-    root.rotation.z = -smoothX * 0.04;
-    root.position.y = -smoothY * 0.012;
+    // Moving stickPivot physically moves the coupled right gloved hand & forearm
+    stickPivot.rotation.z = -smoothX * 0.36;
+    stickPivot.rotation.x = -smoothY * 0.28 - (boosting ? 0.20 : 0);
+    // Subtle braced sway on off-hand left arm
+    armL.root.position.set(
+      -0.185 - smoothX * 0.008,
+      -0.172 - smoothY * 0.008 + (boosting ? 0.006 : 0),
+      -0.39 + (boosting ? -0.012 : 0),
+    );
+    armL.root.rotation.z = -0.22 - smoothX * 0.06;
+    root.rotation.z = -smoothX * 0.035;
+    root.position.y = -smoothY * 0.010;
     beamMat.opacity = boosting ? 0.11 : 0.065;
   }
 
@@ -151,7 +166,6 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
     ctx.lineWidth = 3;
     ctx.strokeRect(4, 4, 152, 88);
 
-    // Mini bearing arrow toward target warship
     ctx.save();
     ctx.translate(42, 48);
     ctx.strokeStyle = 'rgba(56,189,248,0.45)';
@@ -187,6 +201,8 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
     setControls,
     updateDial,
     dispose() {
+      armR.dispose();
+      armL.dispose();
       for (const d of disposables) d.dispose();
     },
   };
