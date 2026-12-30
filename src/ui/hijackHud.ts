@@ -157,14 +157,14 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     sdvO2.style.width = '100%'; sdvHp.style.width = '100%';
   }
 
-  function setMode(mode: 'IDLE' | 'ALERT' | 'SDV_ESCAPE' | 'BOARDING_SHIP' | 'DECK_HIJACK' | 'SURRENDER') {
+  function setMode(mode: 'IDLE' | 'ALERT' | 'SDV_ESCAPE' | 'BOARDING_SHIP' | 'DECK_HIJACK' | 'BREACH_CUTSCENE' | 'SURRENDER') {
     if (mode === 'IDLE' || mode === 'DECK_HIJACK' || mode === 'SDV_ESCAPE') clearDynamicState();
     else resetInputs();
     deckTouch.setEnabled(mode === 'DECK_HIJACK');
     root.classList.toggle('hidden', mode === 'IDLE');
     alertEl.classList.toggle('hidden', mode !== 'ALERT');
     sdvEl.classList.toggle('hidden', mode !== 'SDV_ESCAPE');
-    boardEl.classList.toggle('hidden', mode !== 'BOARDING_SHIP');
+    boardEl.classList.toggle('hidden', mode !== 'BOARDING_SHIP' && mode !== 'BREACH_CUTSCENE');
     deckEl.classList.toggle('hidden', mode !== 'DECK_HIJACK');
     surrEl.classList.toggle('hidden', mode !== 'SURRENDER');
     redEl.classList.toggle('hidden', mode !== 'ALERT');
@@ -225,6 +225,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
         dkWp.style.top = `${(h.wpY * 100).toFixed(1)}%`;
       }
       dkCap.classList.toggle('hidden', !h.canCapture);
+      if (h.canCapture) dkCap.textContent = h.canBreach ? (isPcMode ? '[E] BREACH DOOR' : '[ BREACH DOOR ]') : '[ SIT · TAKE COMMAND ]';
       redEl.classList.toggle('hidden', h.hurtFlash < 0.05);
       if (h.hurtFlash >= 0.05) redEl.style.opacity = String(h.hurtFlash * 0.65);
     },
@@ -239,7 +240,8 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       if (calloutTimer) window.clearTimeout(calloutTimer);
       calloutTimer = rt.setTimeout(() => { calloutEl.classList.add('hidden'); calloutTimer = 0; }, 3200);
     },
-    reset() { calloutTimer = 0; calloutEl.classList.add('hidden'); rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
+    clearCallout() { if (calloutTimer) { window.clearTimeout(calloutTimer); calloutTimer = 0; } calloutEl.classList.add('hidden'); calloutEl.textContent = ''; },
+    reset() { if (calloutTimer) { window.clearTimeout(calloutTimer); calloutTimer = 0; } calloutEl.classList.add('hidden'); calloutEl.textContent = ''; rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
     dispose() { sdvJoy.dispose(); sdvBoostHold.dispose(); deckTouch.dispose(); rt.disposeAll(); root.remove(); },
   };
 }

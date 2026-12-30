@@ -9,11 +9,11 @@ export const BRIDGE_HALF_W = 2.9;
 export const CHAIR_POS = { x: 0, z: -5.55 };
 
 export interface ConsoleSlot { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number; rotY: number; }
-// Allied crew positioned at flanking side consoles so ZERO characters block the forward windshield
+// Helmsman grips center spoked Helm_Wheel from slightly port so center windshield stays unobstructed
 const CONSOLE_SLOTS: readonly ConsoleSlot[] = [
-  { role: 'Helm', x: -2.08, z: -6.78, rotY: Math.PI },
+  { role: 'Helm', x: -0.36, z: -6.58, rotY: Math.PI - 0.76 },
   { role: 'Sonar', x: 2.08, z: -6.78, rotY: Math.PI },
-  { role: 'Torpedo', x: -2.05, z: -4.25, rotY: -Math.PI * 0.5 },
+  { role: 'Torpedo', x: -2.08, z: -6.78, rotY: Math.PI },
 ];
 
 /**
@@ -114,6 +114,7 @@ export function createWarshipBridge() {
   return {
     mount, unmount, update, clampPlayer,
     setDoorOpen: (open: boolean) => { doorOpenTarget = open; },
+    snapDoorOpen: () => { doorOpenTarget = true; doorOpen = 1; if (model) model.doorLeaf.position.x = 1.72; },
     setOpticView: (on: boolean) => { if (model) for (const o of model.opticHidden) o.visible = !on; },
     isDoorOpen: () => doorOpenTarget,
     isMounted: () => Boolean(model && ship),
@@ -122,6 +123,7 @@ export function createWarshipBridge() {
     getChairCamLocal: (out: THREE.Vector3) => out.set(CHAIR_POS.x, BRIDGE_DECK_Y + 1.66, CHAIR_POS.z - 0.08),
     getConsoleSlots: () => CONSOLE_SLOTS,
     getGroup: () => model?.root || null,
+    getModel: () => model,
     dispose() { unmount(); if (radarTex) { radarTex.dispose(); radarTex = null; radarCtx = null; } },
   };
 }

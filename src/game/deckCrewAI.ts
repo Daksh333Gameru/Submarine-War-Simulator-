@@ -8,14 +8,26 @@ const COVER_SLOTS: readonly { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: 
   { role: 'Sonar', x: 2.25, z: 15.2 },
   { role: 'Torpedo', x: -2.45, z: 9.4 },
 ];
+const STACK_SLOTS: readonly { x: number; z: number; yaw: number }[] = [
+  { x: -1.18, z: -0.78, yaw: 2.18 },
+  { x: 1.18, z: -0.78, yaw: -2.18 },
+  { x: -1.32, z: 0.35, yaw: 2.55 },
+];
 const _orig = new THREE.Vector3();
 const _dest = new THREE.Vector3();
 
+export interface CrewActor {
+  role: 'Helm' | 'Sonar' | 'Torpedo';
+  member: any;
+  baseX: number; baseZ: number;
+  fireTimer: number; duckTimer: number; flashTimer: number; phase: number;
+  gunGroup: THREE.Group; muzzle: THREE.Mesh; muzzleMat: THREE.MeshBasicMaterial;
+}
+
 /**
  * Reuses the 3 equipped crewmate sailor rigs from cutsceneWarmup in realistic
- * crouched/aiming combat stances holding compact dark carbines across their chest/shoulder
- * with muzzle flashes, flanking cover (never blocking center aim), light suppression
- * capped at 24% of guard HP, and brief tactical callouts (PEGI 12 — zero deaths/blood).
+ * combat stances, stack-up formation at the closed Bridge door, breach sprint,
+ * and Stage 4 bridge console poses (PEGI 12 — zero deaths/blood).
  */
 export function createDeckCrewAI(
   warmup: { acquire: (q: string) => any } | null,
@@ -25,20 +37,8 @@ export function createDeckCrewAI(
   const savedParents: Array<{ obj: any; parent: any; pos: THREE.Vector3; rot: THREE.Euler; vis: boolean }> = [];
   const attached: THREE.Object3D[] = [];
   const disposables: any[] = [];
-  const actors: Array<{
-    role: 'Helm' | 'Sonar' | 'Torpedo';
-    member: any;
-    baseX: number;
-    baseZ: number;
-    fireTimer: number;
-    duckTimer: number;
-    flashTimer: number;
-    phase: number;
-    gunGroup: THREE.Group;
-    muzzle: THREE.Mesh;
-    muzzleMat: THREE.MeshBasicMaterial;
-  }> = [];
-  let calloutTimer = 2.0, announcedLeft = -1, bridgeMode = false;
+  const actors: CrewActor[] = [];
+  let calloutTimer = 2.0, announcedLeft = -1, bridgeMode = false, stackUpMode = false;
 
   function buildCarbine(darkMat: THREE.MeshStandardMaterial, metalMat: THREE.MeshStandardMaterial, flashGeo: THREE.SphereGeometry) {
     const g = new THREE.Group();
@@ -132,14 +132,24 @@ export function createDeckCrewAI(
     j.leftArm.elbow.rotation.set(-0.92, 0, 0);
   }
 
+  function poseForBreach(a: CrewActor, crouch: number, recoil: number, moveSpeed: number, t: number, idx: number) {
+    poseCrew(a.member, crouch, recoil, t, a.phase + idx * 0.4);
+    const j = a.member.joints, mv = Math.min(1, moveSpeed / 3.8);
+    if (mv > 0.04) {
+      const cy = Math.sin(t * 11.5 + idx * 1.3);
+      j.hips.position.y += Math.abs(cy) * 0.04 * mv;
+      j.leftLeg.hip.rotation.x += cy * 0.56 * mv; j.leftLeg.knee.rotation.x += Math.max(0, -cy) * 0.58 * mv;
+      j.rightLeg.hip.rotation.x -= cy * 0.56 * mv; j.rightLeg.knee.rotation.x += Math.max(0, cy) * 0.58 * mv;
+    }
+  }
+
   function assignToBridge(bridgeGroup: THREE.Group, slots: readonly { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number; rotY: number }[]) {
-    if (!actors.length || bridgeMode) return;
-    bridgeMode = true;
+    if (!actors.length) return;
+    bridgeMode = true; stackUpMode = false;
     for (const a of actors) {
       const slot = slots.find((s) => s.role === a.role) || slots[0];
       if (!slot) continue;
-      a.gunGroup.visible = false;
-      a.muzzleMat.opacity = 0;
+      a.gunGroup.visible = false; a.muzzleMat.opacity = 0;
       bridgeGroup.add(a.member.root);
       a.member.root.visible = true;
       a.member.root.position.set(slot.x, DECK_Y, slot.z);
@@ -155,13 +165,28 @@ export function createDeckCrewAI(
   function update(dt: number, elapsed: number, guards: GuardActor[], fxPool: { spawnTracer: (a: THREE.Vector3, b: THREE.Vector3) => void } | null, playerX = 0, playerZ = 18.2) {
     if (!actors.length) return;
     if (bridgeMode) { updateBridge(elapsed); return; }
+    if (stackUpMode) {
+      for (let i = 0; i < actors.length; i++) {
+        const a = actors[i], sl = STACK_SLOTS[i] || STACK_SLOTS[0];
+        const dx = sl.x - a.member.root.position.x, dz = sl.z - a.member.root.position.z, d = Math.hypot(dx, dz);
+        a.muzzleMat.opacity = 0;
+        if (d > 0.08) {
+          const step = Math.min(d, 6.2 * dt);
+          a.member.root.position.x += (dx / d) * step; a.member.root.position.z += (dz / d) * step;
+          a.member.root.rotation.y = Math.atan2(dx, dz);
+          poseForBreach(a, 0.14, 0, 5.2, elapsed, i);
+        } else {
+          a.member.root.position.set(sl.x, DECK_Y, sl.z); a.member.root.rotation.y = sl.yaw;
+          poseCrew(a.member, 0.22, 0, elapsed, a.phase);
+        }
+      }
+      return;
+    }
     const aliveGuards = guards.filter((g) => g.alive);
     calloutTimer -= dt;
     if (aliveGuards.length > 0 && aliveGuards.length !== announcedLeft && calloutTimer <= 0) {
       announcedLeft = aliveGuards.length; calloutTimer = 4.2;
       if (onCallout) onCallout(aliveGuards.length === 1 ? 'Sonar: One guard left — finish it!' : aliveGuards.length === 2 ? 'Sonar: Two guards left!' : 'Helm: Suppressing from flanks!');
-    } else if (aliveGuards.length === 0 && announcedLeft !== 0) {
-      announcedLeft = 0; if (onCallout) onCallout('Torpedo: Deck clear — enter the bridge!');
     }
 
     for (const a of actors) {
@@ -209,16 +234,10 @@ export function createDeckCrewAI(
   }
 
   function cleanup() {
-    for (const r of attached) { if (r.parent) r.parent.remove(r); }
-    attached.length = 0;
-    for (const s of savedParents) {
-      if (s.parent) s.parent.add(s.obj);
-      s.obj.position.copy(s.pos); s.obj.rotation.copy(s.rot); s.obj.visible = s.vis;
-    }
-    savedParents.length = 0; actors.length = 0; bridgeMode = false;
-    for (const d of disposables) d.dispose();
-    disposables.length = 0;
+    for (const r of attached) if (r.parent) r.parent.remove(r); attached.length = 0;
+    for (const s of savedParents) { if (s.parent) s.parent.add(s.obj); s.obj.position.copy(s.pos); s.obj.rotation.copy(s.rot); s.obj.visible = s.vis; }
+    savedParents.length = 0; actors.length = 0; bridgeMode = false; stackUpMode = false;
+    for (const d of disposables) d.dispose(); disposables.length = 0;
   }
-
-  return { spawn, assignToBridge, updateBridge, update, cleanup, isInBridge: () => bridgeMode, dispose: cleanup };
+  return { spawn, assignToBridge, updateBridge, update, cleanup, setStackUp: (on: boolean) => { stackUpMode = on; }, getActors: () => actors, poseForBreach, poseConsoleFor: (a: CrewActor, t: number, idx: number) => poseConsole(a.member, t, idx), isInBridge: () => bridgeMode, dispose: cleanup };
 }

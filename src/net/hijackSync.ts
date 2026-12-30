@@ -5,7 +5,7 @@ import {
   subscribeNetMessage,
 } from './squadNet.ts';
 
-export type CoopPhase = 'SURRENDER' | 'SDV_ESCAPE' | 'BOARDING' | 'DECK_HIJACK' | 'DECK_CLEARED' | 'HIJACK_FAILED';
+export type CoopPhase = 'SURRENDER' | 'SDV_ESCAPE' | 'BOARDING' | 'DECK_HIJACK' | 'BREACH_CUTSCENE' | 'DECK_CLEARED' | 'HIJACK_FAILED';
 
 export interface RemotePose {
   peerId: string;
@@ -35,6 +35,7 @@ export interface HijackSyncCallbacks {
 export interface HijackSyncApi {
   broadcastPhase: (phase: CoopPhase) => void;
   requestBoardShip: () => void;
+  requestBreachDoor: () => void;
   sendSdvPose: (dt: number, x: number, y: number, z: number, yaw: number, pitch: number) => void;
   sendDeckPose: (dt: number, x: number, y: number, z: number, yaw: number, pitch: number, hp: number, downed: boolean, bleedout: number) => void;
   broadcastGuards: (dt: number, guards: GuardSnap[]) => void;
@@ -93,6 +94,9 @@ export function createHijackSync(initialCb: HijackSyncCallbacks = {}): HijackSyn
     } else if (t === 'REQ_BOARD' && st.isHost) {
       sendNet('reliable', { t: 'PHASE_CHANGE', phase: 'BOARDING' });
       cb.onPhaseChange?.('BOARDING');
+    } else if (t === 'REQ_BREACH' && st.isHost) {
+      sendNet('reliable', { t: 'PHASE_CHANGE', phase: 'BREACH_CUTSCENE' });
+      cb.onPhaseChange?.('BREACH_CUTSCENE');
     } else if (t === 'S2_SDV') {
       const id = String(msg.id || peerId);
       if (id === getLocalPeerId()) return;
@@ -147,6 +151,13 @@ export function createHijackSync(initialCb: HijackSyncCallbacks = {}): HijackSyn
     else sendNet('reliable', { t: 'REQ_BOARD' });
   }
 
+  function requestBreachDoor(): void {
+    const st = getMultiplayerState();
+    if (!st.active) return;
+    if (st.isHost) broadcastPhase('BREACH_CUTSCENE');
+    else sendNet('reliable', { t: 'REQ_BREACH' });
+  }
+
   function sendSdvPose(dt: number, x: number, y: number, z: number, yaw: number, pitch: number): void {
     if (!getMultiplayerState().active) return;
     sdvTimer += dt;
@@ -184,6 +195,7 @@ export function createHijackSync(initialCb: HijackSyncCallbacks = {}): HijackSyn
   return {
     broadcastPhase,
     requestBoardShip,
+    requestBreachDoor,
     sendSdvPose,
     sendDeckPose,
     broadcastGuards,

@@ -101,6 +101,7 @@ export function createMpCoordinator(deps: MpCoordinatorDeps) {
       if (!getMultiplayerState().active) fallback();
       else cutsceneVote.castVote();
     },
+    requestBreachDoor: () => hijackSync.requestBreachDoor(),
     resetRuntime,
     leaveAndReset,
     syncHud,
