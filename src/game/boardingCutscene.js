@@ -16,18 +16,13 @@ const CREW_PLAN = [
 ];
 
 function sampleDeckPath(s, outPos) {
-  if (s < 0.36) {
-    const u = s / 0.36;
-    outPos.set(THREE.MathUtils.lerp(4.05, 1.02, u), THREE.MathUtils.lerp(2.18, 3.42, u), THREE.MathUtils.lerp(9.75, 9.55, u));
-    return -Math.PI * 0.52;
+  if (s < 0.45) {
+    const u = s / 0.45;
+    outPos.set(THREE.MathUtils.lerp(0.28, 0.08, u), 3.42, THREE.MathUtils.lerp(11.4, 8.95, u));
+    return -Math.PI;
   }
-  if (s < 0.52) {
-    const u = (s - 0.36) / 0.16;
-    outPos.set(THREE.MathUtils.lerp(1.02, 0.08, u), 3.42, THREE.MathUtils.lerp(9.55, 8.75, u));
-    return THREE.MathUtils.lerp(-Math.PI * 0.52, -Math.PI, THREE.MathUtils.smoothstep(u, 0, 1));
-  }
-  const u = Math.min(1, (s - 0.52) / 0.48);
-  outPos.set(THREE.MathUtils.lerp(0.08, 0.0, u), 3.42, THREE.MathUtils.lerp(8.75, 6.46, u));
+  const u = Math.min(1, (s - 0.45) / 0.55);
+  outPos.set(THREE.MathUtils.lerp(0.08, 0.0, u), 3.42, THREE.MathUtils.lerp(8.95, 6.46, u));
   return -Math.PI;
 }
 
@@ -185,42 +180,40 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
     }
 
     let openAng = 1.82, wheelAng = 0, glow = 1.0;
-    if (time > 4.44) {
-      const slamU = THREE.MathUtils.clamp((time - 4.44) / 0.32, 0, 1);
+    if (time > 2.50) {
+      const slamU = THREE.MathUtils.clamp((time - 2.50) / 0.34, 0, 1);
       openAng = 1.82 * (1 - slamU * slamU);
-      if (time >= 4.76 && !playedSlam) { playedSlam = true; if (onSound) onSound('slam'); if (onShake) onShake(0.32); }
-      if (time > 4.76 && time < 4.90) openAng = Math.sin(((time - 4.76) / 0.14) * Math.PI) * 0.075;
+      if (time >= 2.84 && !playedSlam) { playedSlam = true; if (onSound) onSound('slam'); if (onShake) onShake(0.28); }
+      if (time > 2.84 && time < 2.98) openAng = Math.sin(((time - 2.84) / 0.14) * Math.PI) * 0.065;
       glow = Math.max(0, 1 - slamU * 1.15);
-      if (time > 4.86) { if (!playedWheel) { playedWheel = true; if (onSound) onSound('wheel'); } wheelAng = THREE.MathUtils.smoothstep(time, 4.86, 5.56) * Math.PI * 2.5; }
+      if (time > 2.88) {
+        if (!playedWheel) { playedWheel = true; if (onSound) onSound('wheel'); }
+        wheelAng = THREE.MathUtils.smoothstep(time, 2.88, 3.38) * Math.PI * 2.5;
+      }
     }
     props.setHatchState(openAng, wheelAng, glow);
-    props.updateRhib(elapsed, submarine.state, THREE.MathUtils.clamp((time - 3.65) / 2.35, 0, 1), rhibBounce, onSplash);
+    props.updateRhib(elapsed, submarine.state, THREE.MathUtils.clamp((time - 2.2) / 1.4, 0, 1), rhibBounce, onSplash);
 
-    // Subtle organic handheld camera breathing (zero allocations)
-    const swayX = Math.sin(time * 2.3) * 0.045, swayY = Math.cos(time * 1.7) * 0.032;
+    // Camera stays 100% OUTSIDE submarine hull at all times (never clips hull skin or hatch shaft)
+    const swayX = Math.sin(time * 2.3) * 0.04, swayY = Math.cos(time * 1.7) * 0.028;
     let targetFov = 46;
-    if (time < 1.75) {
-      const u = THREE.MathUtils.smoothstep(time / 1.75, 0, 1);
-      _camPos.set(THREE.MathUtils.lerp(12.2, 7.0, u) + swayX, THREE.MathUtils.lerp(3.6, 4.9, u) + swayY, THREE.MathUtils.lerp(17.5, 12.2, u));
-      _camLook.set(THREE.MathUtils.lerp(1.8, 0.4, u), 4.05, THREE.MathUtils.lerp(8.8, 6.8, u));
+    if (time < 1.35) {
+      const u = THREE.MathUtils.smoothstep(time / 1.35, 0, 1);
+      _camPos.set(THREE.MathUtils.lerp(11.6, 6.8, u) + swayX, THREE.MathUtils.lerp(5.2, 5.4, u) + swayY, THREE.MathUtils.lerp(14.8, 10.6, u));
+      _camLook.set(THREE.MathUtils.lerp(0.6, 0.0, u), 3.95, THREE.MathUtils.lerp(8.6, 7.1, u));
       targetFov = THREE.MathUtils.lerp(48, 44, u);
-    } else if (time < 3.15) {
-      const u = THREE.MathUtils.smoothstep((time - 1.75) / 1.40, 0, 1), cp = crew[3].root.position;
-      _camPos.set(cp.x + THREE.MathUtils.lerp(1.55, 1.22, u) + swayX * 0.7, cp.y + 1.54 + swayY * 0.7, cp.z - THREE.MathUtils.lerp(1.65, 1.90, u));
-      _camLook.set(cp.x, cp.y + 1.42, cp.z - 0.12);
-      targetFov = 34;
-    } else if (time < 4.55) {
-      const u = THREE.MathUtils.smoothstep((time - 3.15) / 1.40, 0, 1);
-      _camPos.set(THREE.MathUtils.lerp(-2.35, -1.45, u) + swayX * 0.6, THREE.MathUtils.lerp(5.75, 5.15, u) + swayY * 0.6, THREE.MathUtils.lerp(4.0, 4.95, u));
-      _camLook.set(0, THREE.MathUtils.lerp(4.45, 3.85, u), 6.2);
+    } else if (time < 2.45) {
+      const u = THREE.MathUtils.smoothstep((time - 1.35) / 1.10, 0, 1);
+      _camPos.set(THREE.MathUtils.lerp(3.8, 2.6, u) + swayX * 0.7, THREE.MathUtils.lerp(5.55, 5.35, u) + swayY * 0.7, THREE.MathUtils.lerp(8.6, 7.5, u));
+      _camLook.set(0, 3.95, 6.2);
       targetFov = 38;
     } else {
-      const pull = THREE.MathUtils.smoothstep((time - 4.55) / (DURATION - 4.55), 0, 1);
-      _camPos.set(THREE.MathUtils.lerp(-1.45, 0.0, pull), THREE.MathUtils.lerp(5.15, 4.30, pull), THREE.MathUtils.lerp(4.95, 5.95, pull));
-      _camLook.set(0, THREE.MathUtils.lerp(3.85, 2.85, pull), 6.2);
-      targetFov = THREE.MathUtils.lerp(38, 52, pull);
-      if (time > DURATION - 0.30) fadeEl.style.opacity = String(THREE.MathUtils.smoothstep(time, DURATION - 0.30, DURATION));
+      const u = THREE.MathUtils.smoothstep((time - 2.45) / (DURATION - 2.45), 0, 1);
+      _camPos.set(THREE.MathUtils.lerp(-2.55, -2.05, u) + swayX * 0.5, THREE.MathUtils.lerp(6.15, 5.75, u) + swayY * 0.5, THREE.MathUtils.lerp(4.0, 4.45, u));
+      _camLook.set(0, 3.98, 6.2);
+      targetFov = THREE.MathUtils.lerp(38, 42, u);
     }
+    if (time > DURATION - 0.25) fadeEl.style.opacity = String(THREE.MathUtils.smoothstep(time, DURATION - 0.25, DURATION));
     _tmpA.copy(_camPos).applyMatrix4(subRoot.matrixWorld);
     _tmpB.copy(_camLook).applyMatrix4(subRoot.matrixWorld);
     camera.position.copy(_tmpA); camera.lookAt(_tmpB);

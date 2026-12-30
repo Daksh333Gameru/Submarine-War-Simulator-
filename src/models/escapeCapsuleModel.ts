@@ -55,13 +55,12 @@ export function createEscapeCapsuleModel(scale = 1): EscapeCapsuleModel {
     return m;
   };
 
-  // Back curved pressure shell (leaves front opening for seat & hinged glass hatch)
-  add(new THREE.CylinderGeometry(0.41, 0.42, 1.36, 18, 1, true, Math.PI * 0.45, Math.PI * 1.1), hullMat, 0, 1.06, 0);
-  // Inner shell lining so looking in feels solid & recessed
-  const innerMat = trk(new THREE.MeshStandardMaterial({
-    color: 0x16202a, roughness: 0.72, metalness: 0.35, side: THREE.BackSide,
-  }));
-  add(new THREE.CylinderGeometry(0.39, 0.40, 1.34, 16, 1, true, Math.PI * 0.45, Math.PI * 1.1), innerMat, 0, 1.06, 0);
+  // Back curved pressure shell (outer FrontSide + dark BackSide inner lining + thick edge jambs; zero navalPbr mutation)
+  add(new THREE.CylinderGeometry(0.41, 0.42, 1.36, 20, 1, true, Math.PI * 0.42, Math.PI * 1.16), hullMat, 0, 1.06, 0);
+  const innerMat = trk(new THREE.MeshStandardMaterial({ color: 0x16202a, roughness: 0.72, metalness: 0.35, side: THREE.BackSide }));
+  add(new THREE.CylinderGeometry(0.39, 0.40, 1.34, 18, 1, true, Math.PI * 0.42, Math.PI * 1.16), innerMat, 0, 1.06, 0);
+  add(new THREE.BoxGeometry(0.055, 1.36, 0.08), darkMat, -0.385, 1.06, 0.14);
+  add(new THREE.BoxGeometry(0.055, 1.36, 0.08), darkMat, 0.385, 1.06, 0.14);
 
   // Rounded top & bottom pressure bulkheads
   add(new THREE.SphereGeometry(0.41, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), hullMat, 0, 1.74, 0);

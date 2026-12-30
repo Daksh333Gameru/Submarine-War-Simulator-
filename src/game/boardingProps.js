@@ -78,17 +78,7 @@ export function createBoardingProps(scene, subRoot, quality) {
   }
   lidPivot.add(lidDisc, wheelGroup);
 
-  // Slatted Steel Boarding Gangplank linking RHIB to submarine deck
-  const plank = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(3.4, 0.07, 0.92)), darkSteel));
-  plank.position.set(2.45, 2.72, 9.6);
-  plank.rotation.z = -0.34;
-  const railGeo = track(new THREE.CylinderGeometry(0.02, 0.02, 3.4, 6));
-  const rail1 = new THREE.Mesh(railGeo, brightSteel); rail1.rotation.z = Math.PI / 2; rail1.position.set(0, 0.55, -0.44);
-  const rail2 = rail1.clone(); rail2.position.z = 0.44;
-  plank.add(rail1, rail2);
-  subRoot.add(plank);
-
-  // 2. Curved Tactical Naval RHIB Boarding Boat floating on real ocean waves
+  // 2. Curved Tactical Naval RHIB Boarding Boat floating on real ocean waves (no floating plank)
   const rhib = new THREE.Group();
   scene.add(rhib);
   const hs = new THREE.Shape();
@@ -127,30 +117,28 @@ export function createBoardingProps(scene, subRoot, quality) {
   function updateRhib(time, subState, peelProgress, stepBounce = 0, onSplash = null) {
     const sinH = Math.sin(subState.heading), cosH = Math.cos(subState.heading);
     const sideX = cosH, sideZ = -sinH, fwdX = -sinH, fwdZ = -cosH;
-    // Peel smoothly outward to starboard once all 4 crew are safely aboard
-    const sideOffset = 5.45 + peelProgress * peelProgress * 16.0;
-    const aftOffset = 9.8 + peelProgress * 6.5;
+    const sideOffset = 4.65 + peelProgress * peelProgress * 16.0;
+    const aftOffset = 9.2 + peelProgress * 6.5;
     _worldPos.set(
       subState.position.x + sideX * sideOffset - fwdX * aftOffset,
       0,
       subState.position.z + sideZ * sideOffset - fwdZ * aftOffset
     );
     const waveY = getWaveHeight(_worldPos.x, _worldPos.z, time);
-    rhib.position.set(_worldPos.x, waveY - 0.16 - stepBounce * 0.18, _worldPos.z);
+    rhib.position.set(_worldPos.x, waveY - 0.16 - stepBounce * 0.14, _worldPos.z);
     rhib.rotation.order = 'YXZ';
     rhib.rotation.set(
       Math.sin(time * 1.45 + 0.6) * 0.055 + peelProgress * 0.08,
       subState.heading - peelProgress * 0.58,
-      Math.cos(time * 1.7 + 1.1) * 0.075 - stepBounce * 0.09
+      Math.cos(time * 1.7 + 1.1) * 0.075 - stepBounce * 0.07
     );
-    plank.visible = peelProgress < 0.08;
     if (onSplash && Math.random() < (peelProgress > 0.05 ? 0.35 : 0.14)) {
       onSplash(_worldPos.x, _worldPos.z, 3.8, peelProgress > 0.05 ? 0.38 : 0.18);
     }
   }
 
   function dispose() {
-    subRoot.remove(hatchGroup, plank);
+    subRoot.remove(hatchGroup);
     scene.remove(rhib);
     for (const d of disposables) d.dispose();
   }
@@ -158,9 +146,8 @@ export function createBoardingProps(scene, subRoot, quality) {
   function setVisible(vis) {
     const on = Boolean(vis);
     hatchGroup.visible = on;
-    plank.visible = on;
     rhib.visible = on;
   }
 
-  return { hatchGroup, plank, rhib, setHatchState, updateRhib, setVisible, dispose };
+  return { hatchGroup, rhib, setHatchState, updateRhib, setVisible, dispose };
 }

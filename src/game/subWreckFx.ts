@@ -78,21 +78,27 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
   bayRoot.visible = false;
   subRoot.add(bayRoot);
 
-  // 2. Realistic 4-Seat Naval Rescue Craft (matte slate hull + rounded bow, zero cartoon orange arrow)
+  // 2. Rounded Tubular Inflatable Zodiac Rescue Raft (zero rectangular box hull)
   const boatRoot = new THREE.Group(); boatRoot.name = 'surrender_escape_boat';
-  const bHull = new THREE.Mesh(track(new THREE.BoxGeometry(2.05, 0.56, 4.75)), hullMat); bHull.position.y = 0.28;
-  const bBow = new THREE.Mesh(track(new THREE.SphereGeometry(1.02, 14, 10)), hullMat);
-  bBow.scale.set(1.0, 0.34, 1.15); bBow.position.set(0, 0.28, -2.35);
-  const bDeck = new THREE.Mesh(track(new THREE.BoxGeometry(1.76, 0.14, 4.45)), darkMat); bDeck.position.y = 0.55;
-  const bStrake = new THREE.Mesh(track(new THREE.BoxGeometry(2.12, 0.09, 4.65)), poleMat); bStrake.position.y = 0.44;
-  const bRailL = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 0.36, 4.45)), steelMat); bRailL.position.set(-0.96, 0.72, 0);
-  const bRailR = new THREE.Mesh(track(new THREE.BoxGeometry(0.12, 0.36, 4.45)), steelMat); bRailR.position.set(0.96, 0.72, 0);
-  const bSternRail = new THREE.Mesh(track(new THREE.BoxGeometry(2.04, 0.38, 0.14)), steelMat); bSternRail.position.set(0, 0.72, 2.28);
-  const bFwdRail = new THREE.Mesh(track(new THREE.BoxGeometry(2.04, 0.38, 0.14)), steelMat); bFwdRail.position.set(0, 0.72, -2.28);
-  const propGeo = track(new THREE.CylinderGeometry(0.20, 0.20, 0.16, 6)); propGeo.rotateX(Math.PI / 2);
-  const propL = new THREE.Mesh(propGeo, steelMat); propL.position.set(-0.52, 0.22, 2.48);
-  const propR = new THREE.Mesh(propGeo, steelMat); propR.position.set(0.52, 0.22, 2.48);
-  boatRoot.add(bHull, bBow, bDeck, bStrake, bRailL, bRailR, bSternRail, bFwdRail, propL, propR);
+  const zTubeMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.78, metalness: 0.08 }));
+  const zOrangeMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.62, metalness: 0.10 }));
+  const zCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.98, 0.36, 2.15), new THREE.Vector3(-1.08, 0.36, 0.4),
+    new THREE.Vector3(-0.96, 0.38, -1.65), new THREE.Vector3(0, 0.46, -2.75),
+    new THREE.Vector3(0.96, 0.38, -1.65), new THREE.Vector3(1.08, 0.36, 0.4),
+    new THREE.Vector3(0.98, 0.36, 2.15),
+  ]);
+  const zTube = new THREE.Mesh(track(new THREE.TubeGeometry(zCurve, 32, 0.34, 12, false)), zTubeMat);
+  const zFloor = new THREE.Mesh(track(new THREE.BoxGeometry(1.72, 0.14, 4.1)), darkMat); zFloor.position.set(0, 0.22, 0.12);
+  const zBowCap = new THREE.Mesh(track(new THREE.SphereGeometry(0.84, 12, 8)), zTubeMat); zBowCap.scale.set(1.08, 0.28, 1.02); zBowCap.position.set(0, 0.26, -1.92);
+  const zTransom = new THREE.Mesh(track(new THREE.BoxGeometry(1.88, 0.56, 0.16)), steelMat); zTransom.position.set(0, 0.36, 2.12);
+  const zBandL = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.14, 1.45)), zOrangeMat); zBandL.position.set(-1.34, 0.42, -0.35);
+  const zBandR = new THREE.Mesh(track(new THREE.BoxGeometry(0.08, 0.14, 1.45)), zOrangeMat); zBandR.position.set(1.34, 0.42, -0.35);
+  const zMotor = new THREE.Mesh(track(new THREE.BoxGeometry(0.38, 0.68, 0.42)), darkMat); zMotor.position.set(0, 0.48, 2.42);
+  const propGeo = track(new THREE.CylinderGeometry(0.16, 0.16, 0.14, 6)); propGeo.rotateX(Math.PI / 2);
+  const propL = new THREE.Mesh(propGeo, steelMat); propL.position.set(-0.34, 0.18, 2.48);
+  const propR = new THREE.Mesh(propGeo, steelMat); propR.position.set(0.34, 0.18, 2.48);
+  boatRoot.add(zTube, zFloor, zBowCap, zTransom, zBandL, zBandR, zMotor, propL, propR);
   boatRoot.visible = false;
   scene.add(boatRoot);
 

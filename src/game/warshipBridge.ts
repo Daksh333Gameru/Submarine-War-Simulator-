@@ -9,11 +9,11 @@ export const BRIDGE_HALF_W = 2.9;
 export const CHAIR_POS = { x: 0, z: -5.55 };
 
 export interface ConsoleSlot { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number; rotY: number; }
-// Helmsman grips center spoked Helm_Wheel from slightly port so center windshield stays unobstructed
+// Helmsman sits offset port beside helm wheel; Sonar & Torpedo man far flanking consoles (0% center windshield block)
 const CONSOLE_SLOTS: readonly ConsoleSlot[] = [
-  { role: 'Helm', x: -0.36, z: -6.58, rotY: Math.PI - 0.76 },
-  { role: 'Sonar', x: 2.08, z: -6.78, rotY: Math.PI },
-  { role: 'Torpedo', x: -2.08, z: -6.78, rotY: Math.PI },
+  { role: 'Helm', x: -1.12, z: -6.95, rotY: Math.PI - 0.45 },
+  { role: 'Sonar', x: 2.18, z: -6.72, rotY: Math.PI },
+  { role: 'Torpedo', x: -2.18, z: -6.72, rotY: Math.PI },
 ];
 
 /**

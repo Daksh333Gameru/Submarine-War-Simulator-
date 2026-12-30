@@ -107,16 +107,19 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
 
   const armR = createFpsArmRig(1);
   armR.setPose('HOLD_STICK');
-  armR.root.position.set(0.022, 0.112, 0.018);
-  armR.root.rotation.set(-0.22, 0.42, 1.38);
+  // Palm anchored cleanly onto stick grip; bent forearm slopes downward/outward to bottom-right
+  armR.root.position.set(0.018, 0.112, 0.014);
+  armR.root.rotation.set(0.32, 0.48, 1.08);
+  armR.setElbow(0.92, 0.48, 0);
   stickPivot.add(armR.root);
   root.add(stickPivot);
 
-  // Braced left fpsArmRig arm (with glowing cyan dive watch) gripping lower console bar
+  // Braced left fpsArmRig arm (watch subtly angled toward pilot) gripping lower console bar
   const armL = createFpsArmRig(-1);
-  armL.setPose('HOLD_STICK', 0.78);
-  armL.root.position.set(-0.185, -0.172, -0.39);
-  armL.root.rotation.set(-0.42, -0.36, -0.22);
+  armL.setPose('HOLD_STICK', 0.80);
+  armL.root.position.set(-0.185, -0.176, -0.395);
+  armL.root.rotation.set(0.34, -0.44, -0.24);
+  armL.setElbow(0.92, -0.46, 0);
   root.add(armL.root);
 
   // Subtle forward searchlight cone matching underwater capsule aesthetic
@@ -130,18 +133,16 @@ export function createEscapePodCockpit(): EscapePodCockpitRig {
   function setControls(steerX: number, steerY: number, boosting: boolean): void {
     smoothX += (steerX - smoothX) * 0.18;
     smoothY += (steerY - smoothY) * 0.18;
-    // Moving stickPivot physically moves the coupled right gloved hand & forearm
-    stickPivot.rotation.z = -smoothX * 0.36;
-    stickPivot.rotation.x = -smoothY * 0.28 - (boosting ? 0.20 : 0);
-    // Subtle braced sway on off-hand left arm
-    armL.root.position.set(
-      -0.185 - smoothX * 0.008,
-      -0.172 - smoothY * 0.008 + (boosting ? 0.006 : 0),
-      -0.39 + (boosting ? -0.012 : 0),
-    );
-    armL.root.rotation.z = -0.22 - smoothX * 0.06;
-    root.rotation.z = -smoothX * 0.035;
-    root.position.y = -smoothY * 0.010;
+    // Moving stickPivot tilts the stick and naturally flexes the coupled right wrist & elbow
+    stickPivot.rotation.z = -smoothX * 0.34;
+    stickPivot.rotation.x = -smoothY * 0.26 - (boosting ? 0.18 : 0);
+    armR.root.rotation.set(0.32 - smoothY * 0.12, 0.48 + smoothX * 0.10, 1.08 + smoothX * 0.16);
+    armR.setElbow(0.92 + smoothY * 0.14, 0.48 - smoothX * 0.12, 0);
+    // Subtle braced sway on off-hand left arm resting on lower console bar
+    armL.root.position.set(-0.185 - smoothX * 0.006, -0.176 - smoothY * 0.006 + (boosting ? 0.005 : 0), -0.395 + (boosting ? -0.010 : 0));
+    armL.root.rotation.z = -0.24 - smoothX * 0.05;
+    root.rotation.z = -smoothX * 0.032;
+    root.position.y = -smoothY * 0.009;
     beamMat.opacity = boosting ? 0.11 : 0.065;
   }
 
