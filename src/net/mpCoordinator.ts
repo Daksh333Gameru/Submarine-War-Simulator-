@@ -77,8 +77,8 @@ export function createMpCoordinator(deps: MpCoordinatorDeps) {
     void leaveRoom();
   }
 
-  function syncHud(inMatch: boolean, inMenu: boolean, inCutscene: boolean, inPeriscope: boolean): void {
-    radioComms.syncVisibility({ inMatch, inMenu, inCutscene, inPeriscope });
+  function syncHud(inMatch: boolean, inMenu: boolean, inCutscene: boolean, inPeriscope: boolean, ordersOpen = false): void {
+    radioComms.syncVisibility({ inMatch, inMenu, inCutscene, inPeriscope, ordersOpen });
   }
 
   function tick(dt: number, playingNow: boolean, subState: any, ships: any[], hullHp: number, onClientHull: (hp: number) => void, abActive: boolean): boolean {
@@ -102,6 +102,7 @@ export function createMpCoordinator(deps: MpCoordinatorDeps) {
       else cutsceneVote.castVote();
     },
     requestBreachDoor: () => hijackSync.requestBreachDoor(),
+    canOperateBridgeStation: (role: 'captain' | 'helmsman' | 'weapons') => bridgeSync.canOperateBridgeStation(role),
     resetRuntime,
     leaveAndReset,
     syncHud,

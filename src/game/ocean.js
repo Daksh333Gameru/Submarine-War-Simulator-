@@ -113,22 +113,30 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
   rocks.computeBoundingSphere();
   scene.add(rocks);
 
-  const bHullMat = track(new THREE.MeshStandardMaterial({ color: 0xe86a24, roughness: 0.42, metalness: 0.18 }));
-  const bStripeMat = track(new THREE.MeshStandardMaterial({ color: 0xf2f6fa, roughness: 0.38, metalness: 0.12 }));
-  const bDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x24323f, roughness: 0.5, metalness: 0.55 }));
-  const bBeaconMat = track(new THREE.MeshBasicMaterial({ color: 0xffd166 }));
-  const bBaseGeo = track(new THREE.CylinderGeometry(1.15, 1.35, 2.4, 14));
-  const bBandGeo = track(new THREE.CylinderGeometry(1.18, 1.18, 0.55, 14));
-  const bTowerGeo = track(new THREE.CylinderGeometry(0.18, 0.72, 2.8, 8));
-  const bBeaconGeo = track(new THREE.SphereGeometry(0.32, 10, 8));
+  const bHullMat = track(new THREE.MeshStandardMaterial({ color: 0x323d47, roughness: 0.68, metalness: 0.56 }));
+  const bStripeMat = track(new THREE.MeshStandardMaterial({ color: 0x4c5864, roughness: 0.62, metalness: 0.48 }));
+  const bDarkMat = track(new THREE.MeshStandardMaterial({ color: 0x1e252c, roughness: 0.58, metalness: 0.68 }));
+  const bBeaconMat = track(new THREE.MeshBasicMaterial({ color: 0xb48a3e }));
+  const bBaseGeo = track(new THREE.SphereGeometry(1.18, 12, 10));
+  const bBandGeo = track(new THREE.TorusGeometry(1.18, 0.08, 6, 14));
+  const bHornGeo = track(new THREE.CylinderGeometry(0.06, 0.11, 0.52, 6));
+  const bTowerGeo = track(new THREE.CylinderGeometry(0.14, 0.24, 1.35, 8));
+  const bBeaconGeo = track(new THREE.SphereGeometry(0.16, 8, 8));
 
   const buoyCoords = [[-46, -82], [54, -95], [-86, -210], [92, -230], [-130, 58], [118, 65]];
   const buoys = buoyCoords.map(([bx, bz], i) => {
     const g = new THREE.Group();
-    const base = new THREE.Mesh(bBaseGeo, bHullMat); base.position.y = 0.4;
-    const band = new THREE.Mesh(bBandGeo, bStripeMat); band.position.y = 0.85;
-    const tower = new THREE.Mesh(bTowerGeo, bDarkMat); tower.position.y = 2.6;
-    const beacon = new THREE.Mesh(bBeaconGeo, bBeaconMat); beacon.position.y = 4.15;
+    const base = new THREE.Mesh(bBaseGeo, bHullMat); base.position.y = 0.25;
+    const band = new THREE.Mesh(bBandGeo, bStripeMat); band.rotation.x = Math.PI / 2; band.position.y = 0.25;
+    for (let h = 0; h < 6; h++) {
+      const a = (h / 6) * Math.PI * 2;
+      const horn = new THREE.Mesh(bHornGeo, bDarkMat);
+      horn.position.set(Math.cos(a) * 1.05, 0.72, Math.sin(a) * 1.05);
+      horn.rotation.set(Math.sin(a) * 0.75, 0, -Math.cos(a) * 0.75);
+      g.add(horn);
+    }
+    const tower = new THREE.Mesh(bTowerGeo, bDarkMat); tower.position.y = 1.65;
+    const beacon = new THREE.Mesh(bBeaconGeo, bBeaconMat); beacon.position.y = 2.42;
     g.add(base, band, tower, beacon);
     g.position.set(bx, 0, bz);
     scene.add(g);

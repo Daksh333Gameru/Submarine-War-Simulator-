@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createEscapeArmoryBay } from '../interior/escapeArmoryBay.ts';
 import { getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+import { attachCrewBunkDetails, attachTorpedoRoomDetails, buildDetailedExtinguisher } from '../interior/subRoomDetails.ts';
 
 /**
  * Builds the 4-compartment walkable 3D submarine interior along canonical
@@ -80,8 +81,7 @@ export function buildInteriorModel(textures) {
   const spokeGeo = track(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6));
   const gaugeRingGeo = track(new THREE.CylinderGeometry(0.115, 0.115, 0.055, 18)); gaugeRingGeo.rotateX(Math.PI / 2);
   const gaugeFaceGeo = track(new THREE.CircleGeometry(0.095, 18));
-  const extBodyGeo = track(new THREE.CylinderGeometry(0.085, 0.085, 0.56, 14));
-  const extCapGeo = track(new THREE.CylinderGeometry(0.028, 0.05, 0.12, 10));
+  const detailMats = { steelMat, darkMetalMat, chromeMat, brassMat, pipeRedMat, pipeYellowMat, dialMat };
 
   function addBulkhead(zPos) {
     addMesh(new THREE.BoxGeometry(2.15, 4.6, 0.28), steelMat, -1.9, 2.2, zPos);
@@ -107,9 +107,8 @@ export function buildInteriorModel(textures) {
       const gf = new THREE.Mesh(gaugeFaceGeo, dialMat); gf.position.set(1.34, 1.66, fz + face * 0.03);
       if (face < 0) gf.rotation.y = Math.PI; root.add(gf);
     }
-    const extZ = zPos < 0 ? zPos + 0.21 : zPos - 0.21;
-    const ext = new THREE.Mesh(extBodyGeo, pipeRedMat); ext.position.set(1.34, 0.72, extZ); ext.castShadow = true; root.add(ext);
-    const cap = new THREE.Mesh(extCapGeo, brassMat); cap.position.set(1.34, 1.05, extZ); root.add(cap);
+    const extDir = zPos < 0 ? 1 : -1;
+    root.add(buildDetailedExtinguisher(track, detailMats, 1.34, 0.72, zPos + extDir * 0.24, extDir));
   }
   addBulkhead(-6.2);
   addBulkhead(4.2);
@@ -171,7 +170,7 @@ export function buildInteriorModel(textures) {
     addMesh(new THREE.SphereGeometry(0.065, 10, 10), ledMat, tx, ty + 0.44, -15.3, 0, 0, 0, root, false);
     tubeLeds.push(ledMat);
   }
-  const spareHullMat = track(new THREE.MeshPhysicalMaterial({ color: 0x20332e, roughness: 0.28, metalness: 0.76, clearcoat: 0.48 }));
+  const spareHullMat = track(new THREE.MeshStandardMaterial({ color: 0x20332e, roughness: 0.32, metalness: 0.76 }));
   const warheadBandMat = track(new THREE.MeshStandardMaterial({ color: 0xc98b24, roughness: 0.34, metalness: 0.48 }));
   for (const side of [-1, 1]) {
     const sx = side * 2.02;
@@ -181,6 +180,7 @@ export function buildInteriorModel(textures) {
     addMesh(new THREE.CylinderGeometry(0.276, 0.276, 0.42, 18), warheadBandMat, sx, 0.98, -13.1, Math.PI / 2);
     addMesh(new THREE.SphereGeometry(0.27, 14, 12), darkMetalMat, sx, 0.98, -13.6);
   }
+  attachTorpedoRoomDetails(root, track, detailMats);
 
   // 5. AFT CREW QUARTERS & DETAILED DIESEL-ELECTRIC ENGINE ROOM (Z: +4.2 to +13.8)
   addMesh(new THREE.BoxGeometry(0.95, 2.35, 2.3), steelMat, -2.25, 1.18, 6.2);
@@ -189,6 +189,7 @@ export function buildInteriorModel(textures) {
     addMesh(new THREE.BoxGeometry(0.05, 0.08, 2.15), darkMetalMat, -1.75, by + 0.08, 6.2);
   }
   for (const lz of [5.12, 7.28]) addMesh(new THREE.CylinderGeometry(0.03, 0.03, 2.25, 8), chromeMat, -1.76, 1.12, lz);
+  attachCrewBunkDetails(root, track, detailMats);
   addMesh(new THREE.BoxGeometry(0.54, 1.95, 0.65), darkMetalMat, -2.24, 0.98, 7.82); // crew locker
   addMesh(new THREE.BoxGeometry(0.54, 1.95, 0.65), darkMetalMat, 2.24, 0.98, 7.82); // crew locker
   addMesh(new THREE.BoxGeometry(0.92, 0.08, 1.95), gunmetalMat, 2.1, 0.78, 6.2);

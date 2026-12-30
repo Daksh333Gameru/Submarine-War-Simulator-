@@ -31,7 +31,7 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'low',
 
   const wake = createPool(900, 0xf6fdff, 0.95, 0.68, particleTex);
   const plume = createPool(420, 0xeef5f8, 2.8, 0.55, particleTex);
-  const smoke = createPool(260, 0x3b444d, 9.2, 0.52, smokeTex || particleTex);
+  const smoke = createPool(260, 0x2a3138, 13.5, 0.34, smokeTex || particleTex);
 
   function emit(pool, x, y, z, vx, vy, vz, lifeSec) {
     const idx = pool.cursor * 3;
@@ -54,7 +54,7 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'low',
     const isUltra = quality === 'ultra';
     wake.mat.size = isUltra ? 1.1 : highQuality ? 1.0 : 1.15;
     plume.mat.size = isUltra ? 3.1 : highQuality ? 2.6 : 2.1;
-    smoke.mat.size = isUltra ? 10.6 : highQuality ? 8.8 : 6.4;
+    smoke.mat.size = isUltra ? 16.5 : highQuality ? 14.0 : 10.5;
   }
   applyLimits();
 

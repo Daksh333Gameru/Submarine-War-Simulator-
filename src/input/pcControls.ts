@@ -202,17 +202,13 @@ export function createPcControls(deps: PcControlsDeps) {
       return;
     }
 
-    // Captured Warship Bridge: Tab/B toggles Crew Orders, 1-4 quick radio/crew commands
+    // Captured Warship Bridge: Tab/B toggles Crew Orders; 1/2/3/X handled directly by capturedShip
     if (stage === 'captured_ship') {
       if (code === 'Tab' || code === 'KeyB') {
         e.preventDefault();
         clickVisibleButton('[data-bc-toggle]');
-        return;
       }
-      if (code === 'Digit1' || code === 'Digit2' || code === 'Digit3' || code === 'Digit4') {
-        const slot = Number(code.slice(5)) as 1 | 2 | 3 | 4;
-        deps.onBridgeQuickOrder(slot);
-      }
+      return;
     }
   };
 

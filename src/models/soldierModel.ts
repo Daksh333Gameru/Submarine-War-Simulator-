@@ -27,6 +27,7 @@ export interface SoldierRig {
   muzzleMat: THREE.MeshBasicMaterial;
   visorMat: THREE.MeshBasicMaterial;
   bodyMats: THREE.MeshStandardMaterial[];
+  setHelmetVisible: (visible: boolean) => void;
   dispose: () => void;
 }
 
@@ -192,6 +193,7 @@ export function createSoldierRig(role: SoldierRole): SoldierRig {
     rightThigh: rightLeg.thigh, rightShin: rightLeg.shin,
     weaponGroup, muzzle, muzzleMat, visorMat,
     bodyMats: isEnemy ? [uniMat, vestMat, trimMat, bootMat, skinMat] : [],
+    setHelmetVisible: (visible: boolean) => { helmet.visible = visible; rim.visible = visible; visor.visible = visible; },
     dispose() { carbine.dispose(); for (const m of ownedMats) m.dispose(); releaseGeos(); },
   };
 }

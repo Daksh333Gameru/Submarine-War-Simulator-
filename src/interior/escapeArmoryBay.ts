@@ -130,16 +130,34 @@ export function createEscapeArmoryBay(_textures: any): EscapeArmoryBay {
     root.add(c.root);
     rackRifles.push(c.root);
     rackCarbines.push(c);
-    add(new THREE.BoxGeometry(0.12, 0.04, 0.04), brassMat, -2.24, 1.62, rz, 0, 0, 0, false);
+    add(new THREE.BoxGeometry(0.14, 0.045, 0.05), steelMat, -2.23, 1.62, rz, 0, 0, 0, false);
+    add(new THREE.BoxGeometry(0.16, 0.04, 0.08), darkMat, -2.21, 1.18, rz, 0, 0, 0, false);
+    add(new THREE.BoxGeometry(0.04, 0.50, 0.04), steelMat, -2.27, 1.40, rz, 0, 0, 0, false);
   }
   // Subtle dark crevice-edge AO trim strips along wall-floor seams (grounds geometry even on Low)
   const aoStripMat = trk(new THREE.MeshBasicMaterial({ color: 0x05090e, transparent: true, opacity: 0.42, depthWrite: false }));
   add(new THREE.PlaneGeometry(0.32, 7.6), aoStripMat, -2.25, 0.008, 18.0, -Math.PI / 2, 0, 0, false);
   add(new THREE.PlaneGeometry(0.32, 7.6), aoStripMat, 2.25, 0.008, 18.0, -Math.PI / 2, 0, 0, false);
-  // Ammo crates & tactical helmets on lower shelf
+  // Ammo crates & sculpted curved ballistic helmets resting neatly on gear shelf
+  const helmMat = trk(new THREE.MeshStandardMaterial({ color: 0x2c363e, roughness: 0.62, metalness: 0.28 }));
+  const nvgMat = trk(new THREE.MeshStandardMaterial({ color: 0x11161c, roughness: 0.46, metalness: 0.68 }));
   for (let i = 0; i < 3; i++) {
+    const hz = 16.0 + i * 0.88;
     add(new THREE.BoxGeometry(0.42, 0.28, 0.62), crateMat, -2.12, 0.14, 16.0 + i * 0.92);
-    add(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.6), gunMat, -2.12, 0.78, 16.1 + i * 0.85);
+    const hGrp = new THREE.Group();
+    hGrp.position.set(-2.12, 0.77, hz);
+    hGrp.rotation.y = Math.PI * 0.5 + (i - 1) * 0.18;
+    const dome = new THREE.Mesh(trk(new THREE.SphereGeometry(0.135, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.58)), helmMat);
+    dome.scale.set(0.95, 1.0, 1.12);
+    const brim = new THREE.Mesh(trk(new THREE.TorusGeometry(0.132, 0.015, 7, 16)), darkMat);
+    brim.rotation.x = Math.PI / 2; brim.scale.set(0.96, 1.12, 1); brim.position.y = 0.005;
+    const nvg = new THREE.Mesh(trk(new THREE.BoxGeometry(0.055, 0.048, 0.032)), nvgMat);
+    nvg.position.set(0, 0.055, 0.14);
+    const earL = new THREE.Mesh(trk(new THREE.BoxGeometry(0.025, 0.075, 0.095)), darkMat);
+    earL.position.set(-0.125, 0.02, -0.02);
+    const earR = earL.clone(); earR.position.x = 0.125;
+    hGrp.add(dome, brim, nvg, earL, earR);
+    root.add(hGrp);
   }
 
   // 3. 4 Side-by-Side Recessed Launch Bays + Emergency Escape Capsules (POD 01..04)

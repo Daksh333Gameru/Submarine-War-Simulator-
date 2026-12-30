@@ -23,7 +23,7 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
   }));
   const stripeMat = track(new THREE.MeshStandardMaterial({ color: 0xe84d27, roughness: 0.44, metalness: 0.2 }));
   const friendlyMat = track(new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.25 }));
-  const boatMat = track(new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.38, metalness: 0.12 }));
+  const boatMat = track(new THREE.MeshStandardMaterial({ color: 0x8b96a1, roughness: 0.56, metalness: 0.22 }));
   const whiteMat = track(new THREE.MeshStandardMaterial({ color: 0xdce6f0, roughness: 0.45, metalness: 0.18 }));
   const glassMat = track(new THREE.MeshStandardMaterial({ color: 0x091c2a, roughness: 0.10, metalness: 0.84 }));
   const bronzeMat = track(new THREE.MeshStandardMaterial({ color: 0xd8a85c, roughness: 0.22, metalness: 0.9 }));

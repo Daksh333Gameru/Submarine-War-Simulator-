@@ -161,6 +161,22 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
   capBadge.position.set(0, 0.024, 0.098);
   capGroup.add(capCrown, capBand, capBrim, capVisorShade, capBadge);
 
+  // Sculpted ballistic tactical helmet (toggled ON during Stage 3 Deck Hijack only)
+  const tacHelmetGroup = new THREE.Group(); tacHelmetGroup.position.set(0, 0.168, -0.004); tacHelmetGroup.visible = false;
+  const tacHelmMat = track(new THREE.MeshStandardMaterial({ color: 0x26313c, roughness: 0.58, metalness: 0.30 }));
+  const tacDome = shadowize(new THREE.Mesh(track(new THREE.SphereGeometry(0.118, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.58)), tacHelmMat));
+  tacDome.scale.set(0.98, 1.0, 1.12);
+  const tacRim = shadowize(new THREE.Mesh(track(new THREE.TorusGeometry(0.116, 0.013, 6, 16)), gearDarkMat));
+  tacRim.rotation.x = Math.PI / 2; tacRim.scale.set(0.99, 1.12, 1); tacRim.position.y = 0.004;
+  const tacNvg = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.038, 0.026)), gearDarkMat);
+  tacNvg.position.set(0, 0.052, 0.122);
+  const tacVisor = new THREE.Mesh(track(new THREE.BoxGeometry(0.145, 0.036, 0.038)), visorMat);
+  tacVisor.position.set(0, -0.016, 0.088);
+  tacHelmetGroup.add(tacDome, tacRim, tacNvg, tacVisor);
+  head.add(tacHelmetGroup);
+
+  const setTacticalHelmet = (on) => { capGroup.visible = !on; tacHelmetGroup.visible = Boolean(on); };
+
   // 5–8. Nested Arms: Shoulder -> Upper Arm -> Elbow Pivot -> Forearm -> Dark Gloved Hand
   const makeArm = (side) => {
     const shoulder = new THREE.Group(); shoulder.position.set(side * 0.214, 0.43, 0); spine.add(shoulder);
@@ -204,6 +220,7 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
   return {
     root,
     joints: { hips, spine, neck, head, eyelids, leftArm, rightArm, leftLeg, rightLeg },
+    setTacticalHelmet,
     dispose() { for (const d of disposables) d.dispose(); },
   };
 }

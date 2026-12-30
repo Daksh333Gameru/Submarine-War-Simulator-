@@ -187,6 +187,20 @@ export function createEnemyProjectileSystem(scene, particleTex, callbacks = {}) 
     id: m.id, x: m.targetX, z: m.targetZ, y: m.y, targetY: 0, armed: m.age >= ARM_GRACE_SEC, kind: 'missile',
   }));
 
+  const interceptNear = (x, z, maxRange = 280) => {
+    let count = 0;
+    for (let i = shots.length - 1; i >= 0; i--) {
+      const m = shots[i];
+      if (!m.launched) continue;
+      if (Math.hypot(m.x - x, m.z - z) <= maxRange) {
+        scene.remove(m.mesh);
+        shots.splice(i, 1);
+        count++;
+      }
+    }
+    return count;
+  };
+
   function reset() {
     for (const m of shots) scene.remove(m.mesh);
     for (const s of smoke) scene.remove(s.sp);
@@ -198,5 +212,5 @@ export function createEnemyProjectileSystem(scene, particleTex, callbacks = {}) 
     bodyGeo.dispose(); noseGeo.dispose(); bodyMat.dispose(); noseMat.dispose(); glowMat.dispose(); smokeMat.dispose();
   }
 
-  return { fireFromShip, update, getActiveThreats, reset, dispose };
+  return { fireFromShip, update, getActiveThreats, interceptNear, reset, dispose };
 }

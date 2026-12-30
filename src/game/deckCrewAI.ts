@@ -78,7 +78,7 @@ export function createDeckCrewAI(
         pos: member.root.position.clone(), rot: member.root.rotation.clone(), vis: member.root.visible,
       });
       deckGroup.add(member.root);
-      member.root.visible = true;
+      member.root.visible = true; member.setTacticalHelmet?.(true);
       member.root.position.set(slot.x, DECK_Y, slot.z);
       member.root.rotation.set(0, Math.PI, 0);
       member.root.traverse((o: any) => { if (o.isMesh) o.frustumCulled = false; });
@@ -149,7 +149,7 @@ export function createDeckCrewAI(
     for (const a of actors) {
       const slot = slots.find((s) => s.role === a.role) || slots[0];
       if (!slot) continue;
-      a.gunGroup.visible = false; a.muzzleMat.opacity = 0;
+      a.gunGroup.visible = false; a.muzzleMat.opacity = 0; a.member.setTacticalHelmet?.(false);
       bridgeGroup.add(a.member.root);
       a.member.root.visible = true;
       a.member.root.position.set(slot.x, DECK_Y, slot.z);
@@ -236,6 +236,7 @@ export function createDeckCrewAI(
   function cleanup() {
     for (const r of attached) if (r.parent) r.parent.remove(r); attached.length = 0;
     for (const s of savedParents) { if (s.parent) s.parent.add(s.obj); s.obj.position.copy(s.pos); s.obj.rotation.copy(s.rot); s.obj.visible = s.vis; }
+    for (const a of actors) a.member.setTacticalHelmet?.(false);
     savedParents.length = 0; actors.length = 0; bridgeMode = false; stackUpMode = false;
     for (const d of disposables) d.dispose(); disposables.length = 0;
   }

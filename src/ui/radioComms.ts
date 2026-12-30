@@ -20,6 +20,7 @@ export interface RadioVisibilityFlags {
   inMenu: boolean;
   inCutscene: boolean;
   inPeriscope: boolean;
+  ordersOpen?: boolean;
 }
 
 export interface RadioCommsApi {
@@ -35,6 +36,7 @@ export function createRadioComms(parentEl: HTMLElement, options: RadioCommsOptio
   let inMenu = true;
   let inCutscene = false;
   let inPeriscope = false;
+  let ordersOpen = false;
   let lastSentAt = 0;
   let bannerTimer = 0;
   let fadeTimer = 0;
@@ -67,7 +69,7 @@ export function createRadioComms(parentEl: HTMLElement, options: RadioCommsOptio
   parentEl.append(badge, banner, bar);
 
   const canShow = (st: MultiplayerState): boolean =>
-    st.active === true && inMatch === true && !inMenu && !inCutscene && !inPeriscope;
+    st.active === true && inMatch === true && !inMenu && !inCutscene && !inPeriscope && !ordersOpen;
 
   function showNotice(prefix: string, text: string): void {
     banner.textContent = `${prefix}: ${text}`;
@@ -133,6 +135,7 @@ export function createRadioComms(parentEl: HTMLElement, options: RadioCommsOptio
       inMenu = flags.inMenu;
       inCutscene = flags.inCutscene;
       inPeriscope = flags.inPeriscope;
+      if (typeof flags.ordersOpen === 'boolean') ordersOpen = flags.ordersOpen;
     }
     renderState(getMultiplayerState());
   }
@@ -142,6 +145,7 @@ export function createRadioComms(parentEl: HTMLElement, options: RadioCommsOptio
     inMenu = true;
     inCutscene = false;
     inPeriscope = false;
+    ordersOpen = false;
     lastSentAt = 0;
     window.clearTimeout(bannerTimer);
     window.clearTimeout(fadeTimer);

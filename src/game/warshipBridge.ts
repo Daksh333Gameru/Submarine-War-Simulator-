@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createResourceTracker } from './resourceTracker.ts';
 import { buildWarshipBridgeModel, type WarshipBridgeModel } from '../interior/warshipBridgeModel.ts';
+import { buildWarshipBowWeapons, type WarshipBowWeapons } from '../models/warshipBowWeapons.ts';
 
 export const BRIDGE_DECK_Y = 3.48;
 export const BRIDGE_Z_AFT = -1.6;
@@ -9,20 +10,21 @@ export const BRIDGE_HALF_W = 2.9;
 export const CHAIR_POS = { x: 0, z: -5.55 };
 
 export interface ConsoleSlot { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number; rotY: number; }
-// Helmsman sits offset port beside helm wheel; Sonar & Torpedo man far flanking consoles (0% center windshield block)
+// Helmsman stands offset port beside helm wheel; Weapons/Sonar man far flanking consoles (0% center windshield block)
 const CONSOLE_SLOTS: readonly ConsoleSlot[] = [
   { role: 'Helm', x: -1.12, z: -6.95, rotY: Math.PI - 0.45 },
-  { role: 'Sonar', x: 2.18, z: -6.72, rotY: Math.PI },
-  { role: 'Torpedo', x: -2.18, z: -6.72, rotY: Math.PI },
+  { role: 'Sonar', x: -2.18, z: -6.72, rotY: Math.PI },
+  { role: 'Torpedo', x: 2.18, z: -6.72, rotY: Math.PI },
 ];
 
 /**
  * Walkable open naval destroyer bridge room replacing the solid front box
- * on hijacked warships. Delegates 3D architecture to `warshipBridgeModel.ts`.
+ * on hijacked warships. Delegates 3D architecture to `warshipBridgeModel.ts`
+ * and mounts live animated Bow Turret + VLS Missile Cells (`warshipBowWeapons.ts`).
  */
 export function createWarshipBridge() {
   const rt = createResourceTracker();
-  let ship: any = null, model: WarshipBridgeModel | null = null;
+  let ship: any = null, model: WarshipBridgeModel | null = null, bowWeapons: WarshipBowWeapons | null = null;
   let radarCtx: CanvasRenderingContext2D | null = null, radarTex: THREE.CanvasTexture | null = null;
   let doorOpenTarget = false, doorOpen = 0, radarAngle = 0, radarAccum = 0;
   const hiddenMeshes: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
@@ -47,8 +49,6 @@ export function createWarshipBridge() {
     if (ship === targetShip && model) return;
     unmount();
     ship = targetShip;
-
-    // Hide the solid original bridge box & window strip so the panoramic room is open
     const bow = ship?.parts?.bow;
     if (bow) {
       for (const child of bow.children) {
@@ -59,19 +59,22 @@ export function createWarshipBridge() {
         }
       }
     }
-
     if (!radarTex) {
       const rc = document.createElement('canvas'); rc.width = 128; rc.height = 128;
       radarCtx = rc.getContext('2d'); radarTex = new THREE.CanvasTexture(rc);
     }
     drawRadar(0);
-
     model = buildWarshipBridgeModel(
       { deckY: BRIDGE_DECK_Y, zAft: BRIDGE_Z_AFT, zFwd: BRIDGE_Z_FWD, halfW: BRIDGE_HALF_W, chairX: CHAIR_POS.x, chairZ: CHAIR_POS.z },
       radarTex
     );
     doorOpenTarget = false; doorOpen = 0; radarAngle = 0; radarAccum = 0;
-    ship.parts.root.add(model.root);
+    try {
+      ship.parts.root.add(model.root);
+      bowWeapons = buildWarshipBowWeapons(BRIDGE_DECK_Y);
+      hiddenMeshes.push(...bowWeapons.hidePlaceholderTurret(ship));
+      ship.parts.root.add(bowWeapons.root);
+    } catch (e) { console.error('[WarshipBridge] bowWeapons mount failed:', e); }
   }
 
   function update(dt: number, elapsed: number, showEnterGuide: boolean, highlightChair: boolean, rudder = 0, throttle = 0.5) {
@@ -89,6 +92,7 @@ export function createWarshipBridge() {
       });
     }
     model.chairAccentMat.color.setHex(highlightChair ? 0x67e8f9 : 0x0891b2);
+    bowWeapons?.update(dt);
     radarAngle += dt * 1.65; radarAccum += dt;
     if (radarAccum >= 0.09) { radarAccum = 0; drawRadar(radarAngle); }
   }
@@ -107,6 +111,7 @@ export function createWarshipBridge() {
 
   function unmount() {
     for (const h of hiddenMeshes) h.obj.visible = h.vis; hiddenMeshes.length = 0;
+    if (bowWeapons) { bowWeapons.dispose(); bowWeapons = null; }
     if (model) { if (model.root.parent) model.root.parent.remove(model.root); model.dispose(); model = null; }
     ship = null; doorOpenTarget = false; doorOpen = 0; rt.disposeAll();
   }
@@ -116,6 +121,7 @@ export function createWarshipBridge() {
     setDoorOpen: (open: boolean) => { doorOpenTarget = open; },
     snapDoorOpen: () => { doorOpenTarget = true; doorOpen = 1; if (model) model.doorLeaf.position.x = 1.72; },
     setOpticView: (on: boolean) => { if (model) for (const o of model.opticHidden) o.visible = !on; },
+    setStationHighlight: (st: 'walk' | 'helm' | 'weapons' | 'chair' | null) => { model?.setStationHighlight(st); },
     isDoorOpen: () => doorOpenTarget,
     isMounted: () => Boolean(model && ship),
     isInsideBridge: (_px: number, pz: number) => pz < BRIDGE_Z_AFT - 0.1,
@@ -124,6 +130,7 @@ export function createWarshipBridge() {
     getConsoleSlots: () => CONSOLE_SLOTS,
     getGroup: () => model?.root || null,
     getModel: () => model,
+    getBowWeapons: () => bowWeapons,
     dispose() { unmount(); if (radarTex) { radarTex.dispose(); radarTex = null; radarCtx = null; } },
   };
 }

@@ -18,7 +18,7 @@ export function createHud(parentEl, options) {
       <div class="flex items-center gap-2 min-w-0 flex-1 overflow-hidden">
         <span data-bar-room class="hidden sm:inline px-2 py-0.5 rounded bg-cyan-500/12 border border-cyan-400/25 font-display text-[11px] font-bold tracking-wide text-cyan-200 whitespace-nowrap shrink-0">Control Room</span>
         <span class="hidden sm:inline text-slate-600 shrink-0" aria-hidden="true">|</span>
-        <div class="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-slate-200 font-telemetry whitespace-nowrap truncate min-w-0">
+        <div class="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-slate-200 font-telemetry whitespace-nowrap shrink-0">
           <span data-hdg class="text-slate-100">000°</span><span class="text-slate-500" aria-hidden="true">·</span>
           <span data-spd>4.3kt</span><span class="text-slate-500" aria-hidden="true">·</span>
           <span data-dep>0.0m</span>

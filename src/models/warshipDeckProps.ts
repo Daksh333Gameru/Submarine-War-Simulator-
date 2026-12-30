@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getDeckMetalMat, getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+import { buildWarshipSuperstructure } from './warshipSuperstructure.ts';
 
 export interface WarshipDeckProps {
   root: THREE.Group;
@@ -184,13 +185,17 @@ export function buildWarshipDeckProps(deckY: number, crateSlots: readonly [numbe
     root.add(rhib);
   }
 
+  // 4. Perimeter safety railings, deckhouse portholes/doors/pipes & smokestack louvers/ladder/soot
+  const superDetail = buildWarshipSuperstructure(deckY);
+  root.add(superDetail.root);
+
   function hideOrangeBoats(ship: any): Array<{ obj: THREE.Object3D; vis: boolean }> {
     const saved: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
     const stern = ship?.parts?.stern;
     if (!stern) return saved;
     stern.traverse((o: any) => {
       if (!o.isMesh || o.geometry?.type !== 'CapsuleGeometry') return;
-      if (Math.abs(Math.abs(o.position.x) - 3.65) < 0.35 && Math.abs(o.position.z - 4.4) < 0.6) {
+      if (Math.abs(Math.abs(o.position.x) - 3.65) < 0.85 && Math.abs(o.position.z - 4.4) < 1.2) {
         saved.push({ obj: o, vis: o.visible });
         o.visible = false;
       }
@@ -202,6 +207,7 @@ export function buildWarshipDeckProps(deckY: number, crateSlots: readonly [numbe
     root,
     hideOrangeBoats,
     dispose() {
+      superDetail.dispose();
       if (root.parent) root.parent.remove(root);
       disposables.forEach((d) => d.dispose());
     },

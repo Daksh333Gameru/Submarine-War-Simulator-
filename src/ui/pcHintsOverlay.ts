@@ -63,13 +63,13 @@ const STAGE_HINTS: Record<PcStage, readonly HintRow[]> = {
     ['E', 'Enter Bridge / Sit'],
   ],
   captured_ship: [
-    ['W / S', 'Throttle Step'],
-    ['A / D', 'Steer Ship'],
-    ['Mouse', 'Aim Weapons'],
-    ['Left Click / Space', 'Fire Weapons'],
-    ['Right Click / V', 'Toggle Optic'],
+    ['1 / 2 / 3 / X', 'Helm / Weapons / Chair / Walk'],
+    ['W / S · A / D', 'Throttle / Rudder (Helm)'],
+    ['Space / G / C', 'VLS / Cannon / CIWS (Weps)'],
+    ['Right Click / V', 'Mast OPTIC / Binoc'],
+    ['T', 'Tag Priority Target (Chair)'],
+    ['E', 'Interact Nearby Station'],
     ['Tab / B', 'Crew Orders Panel'],
-    ['1–4', 'Quick Radio Orders'],
   ],
 };
 

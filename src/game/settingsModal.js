@@ -25,12 +25,12 @@ export function createSettingsModal(parentEl, options) {
     `<button type="button" role="option" data-select-opt="${group}:${val}" class="w-full min-h-[32px] px-2.5 rounded-[3px] text-left text-[11px] font-medium flex items-center justify-between gap-2 hover:bg-slate-800/90 ${cls} cursor-pointer whitespace-nowrap"><span>${label}</span><span data-check="${group}:${val}" class="hidden">${ICON_CHECK}</span></button>`;
 
   const root = document.createElement('div');
-  root.className = 'fixed inset-0 z-40 hidden flex-col p-3 bg-[#020c15]/84 backdrop-blur-[6px] touch-control overflow-y-auto overscroll-contain';
+  root.className = 'fixed inset-0 z-40 hidden flex-col p-3 bg-[#020c15]/84 backdrop-blur-[6px] overflow-y-auto overscroll-contain';
   root.setAttribute('data-scrollable', 'true');
   root.style.webkitOverflowScrolling = 'touch';
   root.style.touchAction = 'pan-y';
   root.innerHTML = `
-    <div data-settings-card style="width: min(440px, 88vw); max-height: calc(100dvh - 24px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; margin: auto;" class="settings-card overflow-y-auto tac-panel p-3 sm:p-3.5 text-slate-100 shadow-2xl">
+    <div data-settings-card data-scrollable="true" style="width: min(440px, 88vw); max-height: calc(100dvh - 24px); -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; margin: auto;" class="settings-card shrink-0 overflow-y-auto tac-panel p-3 sm:p-3.5 text-slate-100 shadow-2xl">
       <div data-settings-main>
         <div class="flex items-center justify-between border-b border-slate-700/60 pb-1.5 mb-1.5">
           <h2 data-settings-title class="font-display text-sm font-bold uppercase tracking-[0.09em] text-white">Settings</h2>

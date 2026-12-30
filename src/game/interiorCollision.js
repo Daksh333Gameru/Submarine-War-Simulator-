@@ -41,10 +41,10 @@ const SOLID_BOXES = [
   [1.22, 2.8, 9.15, 13.25],
   [-0.38, 0.38, 10.15, 12.85],
 
-  // Escape Bay & Armory: port gun rack, starboard O2 bench, aft 4-pod launch row
+  // Escape Bay & Armory: port gun rack, starboard O2 bench, aft 4-pod launch row (clear of open canopies)
   [-2.7, -1.92, 15.5, 18.4],
   [1.92, 2.7, 15.7, 18.1],
-  [-2.6, 2.6, 19.35, 21.8],
+  [-2.6, 2.6, 18.80, 21.8],
 ];
 
 // Circular solid obstacles [cx, cz, radius]
