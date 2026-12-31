@@ -27,7 +27,8 @@ export function createBoardingProps(scene, subRoot, quality) {
   const brightSteel = getGunmetalMat({ color: 0x9fb3c4, roughness: 0.26, metalness: 0.88 });
   const brassMat = track(new THREE.MeshStandardMaterial({ color: 0xdca84a, roughness: 0.24, metalness: 0.88 }));
   const rubberMat = getDeckMetalMat({ color: 0x222932, roughness: 0.86, metalness: 0.08 });
-  const trimMat = track(new THREE.MeshStandardMaterial({ color: 0xd9682a, roughness: 0.52, metalness: 0.14 }));
+  const trimMat = track(new THREE.MeshStandardMaterial({ color: 0x5c6975, roughness: 0.58, metalness: 0.34 }));
+  const benchMat = track(new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.68, metalness: 0.25 }));
   const shaftMat = track(new THREE.MeshBasicMaterial({ color: 0x160e07 }));
   const warmGlowMat = track(new THREE.MeshBasicMaterial({ color: 0xffb85c }));
 
@@ -78,7 +79,7 @@ export function createBoardingProps(scene, subRoot, quality) {
   }
   lidPivot.add(lidDisc, wheelGroup);
 
-  // 2. Curved Tactical Naval RHIB Boarding Boat floating on real ocean waves (no floating plank)
+  // 2. Curved Tactical Naval RHIB Boarding Boat floating on real ocean waves (clean low-poly deck & benches)
   const rhib = new THREE.Group();
   scene.add(rhib);
   const hs = new THREE.Shape();
@@ -97,13 +98,15 @@ export function createBoardingProps(scene, subRoot, quality) {
     new THREE.Vector3(1.14, 0.50, 2.55),
   ]);
   const sponson = shadowize(new THREE.Mesh(track(new THREE.TubeGeometry(tubeCurve, 28, 0.36, 10, false)), rubberMat));
-  const stripe = new THREE.Mesh(track(new THREE.BoxGeometry(2.35, 0.14, 0.9)), trimMat);
-  stripe.position.set(0, 0.66, -1.65);
-  const consoleBox = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(0.86, 1.05, 0.72)), darkSteel));
-  consoleBox.position.set(0, 0.94, -0.5);
-  const outboard = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(0.42, 0.95, 0.52)), rubberMat));
-  outboard.position.set(0, 0.56, 2.88);
-  rhib.add(hull, sponson, stripe, consoleBox, outboard);
+  const stripe = new THREE.Mesh(track(new THREE.BoxGeometry(1.75, 0.08, 0.55)), trimMat);
+  stripe.position.set(0, 0.62, -1.75);
+  const benchF = new THREE.Mesh(track(new THREE.BoxGeometry(1.85, 0.12, 0.42)), benchMat); benchF.position.set(0, 0.62, -0.75);
+  const benchA = new THREE.Mesh(track(new THREE.BoxGeometry(1.85, 0.12, 0.42)), benchMat); benchA.position.set(0, 0.62, 0.85);
+  const helmStand = new THREE.Mesh(track(new THREE.BoxGeometry(0.46, 0.56, 0.34)), trimMat); helmStand.position.set(0, 0.88, -0.15);
+  const helmWheel = new THREE.Mesh(track(new THREE.TorusGeometry(0.14, 0.018, 6, 14)), brassMat); helmWheel.position.set(0, 1.02, 0.06); helmWheel.rotation.x = -0.35;
+  const outboard = shadowize(new THREE.Mesh(track(new THREE.BoxGeometry(0.38, 0.72, 0.42)), benchMat));
+  outboard.position.set(0, 0.52, 2.86);
+  rhib.add(hull, sponson, stripe, benchF, benchA, helmStand, helmWheel, outboard);
 
   const _worldPos = new THREE.Vector3();
 

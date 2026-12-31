@@ -95,7 +95,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     try { sdv.cleanup(); } catch (e) { console.error('[AbandonShip] sdv.cleanup:', e); }
     try { board.cleanup(); } catch (e) { console.error('[AbandonShip] board.cleanup:', e); }
     deps.onStopEnemyFire(); deps.onSound('stopAllCutscene', 150);
-    state = 'DECK_HIJACK'; breachTransitioned = false; transitionFade = 0.7;
+    state = 'DECK_HIJACK'; breachTransitioned = false; transitionFade = 0.12;
     hud.clearCallout(); hud.setSkipLabel(''); hud.updateSurrender('', 0); hud.setMode('DECK_HIJACK');
     try { deck.start(targetShip, deps.getDifficulty(), deps.getQuality()); hud.updateDeck(deck.getInitialHud()); } catch (e) { console.error('[AbandonShip] deck.start failed:', e); }
     deckTransitioning = false; deps.onSound('spray'); deps.onPhaseChange?.(state);

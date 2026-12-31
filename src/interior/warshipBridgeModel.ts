@@ -16,6 +16,7 @@ export interface WarshipBridgeModel {
   setRudder: (rudder: number) => void;
   setThrottleVisual: (level01: number) => void;
   setStationHighlight: (station: 'walk' | 'helm' | 'weapons' | 'chair' | null) => void;
+  setRingsVisible: (visible: boolean) => void;
   dispose: () => void;
 }
 
@@ -57,9 +58,9 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
   const greenMat = trk(new THREE.MeshBasicMaterial({ color: 0x4ade80 }));
   const amberMat = trk(new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
   const doorBeaconMat = trk(new THREE.MeshBasicMaterial({ color: 0xfbbf24 }));
-  const chairAccentMat = trk(new THREE.MeshBasicMaterial({ color: 0x22d3ee }));
-  const helmAccentMat = trk(new THREE.MeshBasicMaterial({ color: 0x0891b2 }));
-  const weaponsAccentMat = trk(new THREE.MeshBasicMaterial({ color: 0x92400e }));
+  const chairAccentMat = trk(new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.28, depthWrite: false }));
+  const helmAccentMat = trk(new THREE.MeshBasicMaterial({ color: 0x0e7490, transparent: true, opacity: 0.28, depthWrite: false }));
+  const weaponsAccentMat = trk(new THREE.MeshBasicMaterial({ color: 0xb45309, transparent: true, opacity: 0.28, depthWrite: false }));
   const radarMat = trk(new THREE.MeshBasicMaterial({ map: radarTex }));
 
   const addBox = (w: number, h: number, d: number, x: number, y: number, z: number, mat: THREE.Material, rx = 0, ry = 0, parent: THREE.Object3D = root) => {
@@ -110,8 +111,8 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
   const helmPed = addBox(0.76, 0.80, 0.48, 0, deckY + 0.40, -7.25, darkMat);
   addBox(0.82, 0.07, 0.54, 0, deckY + 0.82, -7.25, trimMat);
   addBox(0.60, 0.04, 0.16, 0, deckY + 0.86, -7.36, helmAccentMat);
-  const helmRing = new THREE.Mesh(trk(new THREE.TorusGeometry(0.42, 0.02, 6, 20)), helmAccentMat);
-  helmRing.rotation.x = Math.PI / 2; helmRing.position.set(0, deckY + 0.03, -6.78); root.add(helmRing);
+  const helmRing = new THREE.Mesh(trk(new THREE.TorusGeometry(0.42, 0.012, 6, 20)), helmAccentMat);
+  helmRing.rotation.x = Math.PI / 2; helmRing.position.set(0, deckY + 0.025, -6.78); helmRing.visible = false; root.add(helmRing);
   const wheelGroup = new THREE.Group();
   wheelGroup.position.set(0, deckY + 0.96, -6.96); wheelGroup.rotation.x = -0.32;
   const rim = new THREE.Mesh(trk(new THREE.TorusGeometry(0.24, 0.022, 8, 20)), brassMat);
@@ -148,8 +149,8 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
       addBox(0.04, 0.025, 0.025, cx - 0.28 + i * 0.18, deckY + 0.80, -7.36, i % 2 === 0 ? greenMat : amberMat);
     }
   }
-  const wpRing = new THREE.Mesh(trk(new THREE.TorusGeometry(0.44, 0.02, 6, 20)), weaponsAccentMat);
-  wpRing.rotation.x = Math.PI / 2; wpRing.position.set(2.02, deckY + 0.03, -6.92); root.add(wpRing);
+  const wpRing = new THREE.Mesh(trk(new THREE.TorusGeometry(0.44, 0.012, 6, 20)), weaponsAccentMat);
+  wpRing.rotation.x = Math.PI / 2; wpRing.position.set(2.02, deckY + 0.025, -6.92); wpRing.visible = false; root.add(wpRing);
   addBox(0.58, 0.86, 1.55, -2.48, deckY + 0.43, -4.25, darkMat);
   addBox(0.05, 0.34, 1.15, -2.18, deckY + 1.06, -4.25, amberMat);
   addBox(0.58, 0.86, 1.55, 2.48, deckY + 0.43, -4.25, darkMat);
@@ -158,8 +159,8 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
   // 6. Captain's Command Chair
   const ch = new THREE.Group(); ch.position.set(chairX, deckY, chairZ);
   const ped = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.18, 0.28, 0.56, 10)), trimMat); ped.position.y = 0.28;
-  const ring = new THREE.Mesh(trk(new THREE.TorusGeometry(0.46, 0.024, 6, 20)), chairAccentMat);
-  ring.rotation.x = Math.PI / 2; ring.position.y = 0.03;
+  const ring = new THREE.Mesh(trk(new THREE.TorusGeometry(0.46, 0.012, 6, 20)), chairAccentMat);
+  ring.rotation.x = Math.PI / 2; ring.position.y = 0.025; ring.visible = false;
   ch.add(ped, ring);
   addBox(0.68, 0.14, 0.62, 0, 0.58, 0, seatMat, 0, 0, ch);
   addBox(0.66, 0.82, 0.14, 0, 1.02, 0.26, seatMat, 0.12, 0, ch);
@@ -177,6 +178,7 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
     guideGroup.add(m);
   }
   guideGroup.visible = false; root.add(guideGroup);
+  helmRing.visible = false;
 
   return {
     root, doorLeaf, doorBeaconMat, chairAccentMat, helmAccentMat, weaponsAccentMat,
@@ -188,9 +190,13 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
     },
     setStationHighlight: (st) => {
       helmAccentMat.color.setHex(st === 'helm' ? 0x67e8f9 : 0x0e7490);
+      helmAccentMat.opacity = st === 'helm' ? 0.38 : 0.16;
       weaponsAccentMat.color.setHex(st === 'weapons' ? 0xfbbf24 : 0x92400e);
+      weaponsAccentMat.opacity = st === 'weapons' ? 0.38 : 0.16;
       chairAccentMat.color.setHex(st === 'chair' ? 0x67e8f9 : 0x0891b2);
+      chairAccentMat.opacity = st === 'chair' ? 0.38 : 0.16;
     },
+    setRingsVisible: (vis) => { helmRing.visible = vis; wpRing.visible = vis; ring.visible = vis; },
     dispose() { disposables.forEach((d) => d.dispose()); },
   };
 }

@@ -59,7 +59,7 @@ export function createBridgeBreachCutscene(
     doorPivot.add(doorMesh, barMesh, latch); fxRoot.add(doorPivot);
 
     // Full grounded camera-anchored first-person kick leg (hip -> thigh -> knee -> shin -> boot; zero floating limb!)
-    kickHip = new THREE.Group(); kickHip.position.set(0.18, -0.62, -0.08);
+    kickHip = new THREE.Group(); kickHip.position.set(0.16, -0.42, -0.04);
     const legMat = rt.track(new THREE.MeshStandardMaterial({ color: 0x1a2d45, roughness: 0.82, metalness: 0.08 }));
     const bootMat = rt.track(new THREE.MeshStandardMaterial({ color: 0x14181e, roughness: 0.68, metalness: 0.18 }));
     const thigh = new THREE.Mesh(rt.track(new THREE.CapsuleGeometry(0.082, 0.36, 4, 8)), legMat); thigh.rotation.x = Math.PI * 0.5; thigh.position.set(0, 0, -0.22);
@@ -99,7 +99,7 @@ export function createBridgeBreachCutscene(
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i]; if (p.active) continue;
       p.active = true; p.age = 0; p.life = life; p.vx = vx; p.vy = vy; p.vz = vz; p.s0 = s0; p.s1 = s1; p.grav = grav;
-      p.mat.color.setHex(col); p.mat.opacity = add ? 0.95 : 0.85; p.mat.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
+      p.mat.color.setHex(col); p.mat.opacity = add ? 0.88 : 0.38; p.mat.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
       p.spr.position.set(x, y, z); p.spr.scale.setScalar(s0); p.spr.visible = true; return;
     }
   }
@@ -116,7 +116,7 @@ export function createBridgeBreachCutscene(
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i]; if (!p.active) continue; p.age += dt; if (p.age >= p.life) { p.active = false; p.spr.visible = false; continue; }
       const u = p.age / p.life; p.vy -= p.grav * dt; p.spr.position.x += p.vx * dt; p.spr.position.y += p.vy * dt; p.spr.position.z += p.vz * dt;
-      p.spr.scale.setScalar(p.s0 + (p.s1 - p.s0) * u); p.mat.opacity = (1 - u) * (1 - u) * 0.9;
+      p.spr.scale.setScalar(p.s0 + (p.s1 - p.s0) * u); p.mat.opacity = (1 - u) * (1 - u) * 0.44;
     }
     for (let i = 0; i < tracers.length; i++) {
       const tr = tracers[i]; if (!tr.active) continue; tr.age += dt; if (tr.age >= 0.11) { tr.active = false; tr.mesh.visible = false; continue; }
@@ -130,6 +130,7 @@ export function createBridgeBreachCutscene(
     savedFov = camera.fov || 52; savedNear = camera.near || 0.5; camera.fov = 58; camera.near = 0.04; camera.updateProjectionMatrix();
     bGroup = bridge.getGroup(); if (!bGroup) { finish(); return; }
     const model = bridge.getModel(); if (model) model.doorLeaf.visible = false;
+    bridge.setRingsVisible?.(false);
     bridge.setDoorOpen(false); buildStageAssets(bGroup); savedParents.length = 0;
     const actors = crewAI.getActors();
     for (let i = 0; i < actors.length; i++) {
@@ -152,12 +153,11 @@ export function createBridgeBreachCutscene(
     if (opts.lightPool && opts.lightPool.muzzleFlash.intensity > 0) opts.lightPool.muzzleFlash.intensity = Math.max(0, opts.lightPool.muzzleFlash.intensity - dt * 26);
 
     if (t < B1) {
-      const kickIn = t < 0.24 ? sm(t / 0.24) : 1 - sm((t - 0.24) / 0.26);
-      if (kickHip && kickKnee) { kickHip.visible = t < 0.56; kickHip.rotation.x = THREE.MathUtils.lerp(-0.42, 0.48, kickIn); kickKnee.rotation.x = THREE.MathUtils.lerp(-0.58, 0.06, kickIn); }
+      const kickIn = t < 0.24 ? sm(t / 0.24) : 1 - sm((t - 0.24) / 0.28);
+      if (kickHip && kickKnee) { kickHip.visible = t < 0.62; kickHip.rotation.x = THREE.MathUtils.lerp(-0.35, 0.58, kickIn); kickKnee.rotation.x = THREE.MathUtils.lerp(-0.62, 0.08, kickIn); }
       if (!kicked && t >= 0.24) {
         kicked = true; shakeT = 0.28; opts.onSound?.('hatch'); opts.onSound?.('steelHit'); opts.onSound?.('bootStep');
-        for (let i = 0; i < 8; i++) spawnPt((Math.random() - 0.5) * 0.9, BRIDGE_DECK_Y + 0.8 + Math.random() * 0.6, BRIDGE_Z_AFT + 0.14, (Math.random() - 0.5) * 1.1, 0.35 + Math.random() * 0.8, 0.9 + Math.random() * 0.9, 0x9aa5b1, 0.18, 0.68, 0.55, 0.6);
-        for (let i = 0; i < 6; i++) spawnPt(0.32 + (Math.random() - 0.5) * 0.2, BRIDGE_DECK_Y + 1.0, BRIDGE_Z_AFT + 0.12, (Math.random() - 0.5) * 2.8, 0.8 + Math.random() * 1.6, 1.5 + Math.random() * 1.6, 0xffd166, 0.08, 0.02, 0.28, 4.8, true);
+        for (let i = 0; i < 5; i++) spawnPt((Math.random() - 0.5) * 0.7, BRIDGE_DECK_Y + 0.5 + Math.random() * 0.5, BRIDGE_Z_AFT + 0.14, (Math.random() - 0.5) * 0.9, 0.25 + Math.random() * 0.6, 0.7 + Math.random() * 0.7, 0x5c6874, 0.24, 0.78, 0.48, 0.6);
       }
       if (doorPivot && t >= 0.24) doorPivot.rotation.y = sm((t - 0.24) / 0.28) * 1.83 - Math.sin(c01((t - 0.52) / 0.32) * Math.PI) * 0.11;
       const pull = sm((t - 0.28) / 0.62);

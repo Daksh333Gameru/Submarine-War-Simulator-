@@ -122,6 +122,7 @@ export function createWarshipBridge() {
     snapDoorOpen: () => { doorOpenTarget = true; doorOpen = 1; if (model) model.doorLeaf.position.x = 1.72; },
     setOpticView: (on: boolean) => { if (model) for (const o of model.opticHidden) o.visible = !on; },
     setStationHighlight: (st: 'walk' | 'helm' | 'weapons' | 'chair' | null) => { model?.setStationHighlight(st); },
+    setRingsVisible: (on: boolean) => { model?.setRingsVisible(on); },
     isDoorOpen: () => doorOpenTarget,
     isMounted: () => Boolean(model && ship),
     isInsideBridge: (_px: number, pz: number) => pz < BRIDGE_Z_AFT - 0.1,

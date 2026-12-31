@@ -155,7 +155,7 @@ export function createTacticalCarbineRig(): SmgRig {
   root.add(gun);
   root.traverse((o) => { if ((o as THREE.Mesh).isMesh) o.frustumCulled = false; });
 
-  const ADS_X = -OPTIC_DOT_GUN_X, ADS_Y = -OPTIC_DOT_GUN_Y, ADS_Z = -0.25 - OPTIC_DOT_GUN_Z;
+  const ADS_X = -OPTIC_DOT_GUN_X, ADS_Y = -OPTIC_DOT_GUN_Y, ADS_Z = -0.27 - OPTIC_DOT_GUN_Z;
   const sm = THREE.MathUtils.smoothstep;
 
   function setRecoil(kick: number, reloadT: number, bobX: number, bobY: number, flashOn = false, adsWeight = 0) {
@@ -163,16 +163,21 @@ export function createTacticalCarbineRig(): SmgRig {
     const bobMul = 1.0 - a * 0.78, kickMul = 1.0 - a * 0.42;
     let rPosX = 0, rPosY = 0, rPosZ = 0, rRotX = 0, rRotY = 0, rRotZ = 0, boltZ = 0;
     dropMag.visible = false;
+    stock.visible = a < 0.52;
     if (reloadT > 0 && reloadT < 1) {
       // Beat 1: Cant & Dip left | Beat 2: Mag Drop | Beat 3: Mag Insert | Beat 4: Bolt Rack & Settle
       const cant = reloadT < 0.22 ? sm(reloadT, 0, 0.22) : reloadT < 0.84 ? 1 : 1 - sm(reloadT, 0.84, 1);
-      rRotZ = cant * 0.56; rRotY = cant * 0.20; rRotX = -cant * 0.26;
-      rPosX = -cant * 0.032; rPosY = -cant * 0.078;
+      rRotZ = cant * 0.44; rRotY = cant * 0.16; rRotX = -cant * 0.20;
+      rPosX = -cant * 0.028; rPosY = -cant * 0.088; rPosZ = -cant * 0.14;
       if (reloadT >= 0.22 && reloadT < 0.46) {
         const u = (reloadT - 0.22) / 0.24;
-        magGrp.position.set(0, -0.044 - u * 0.22, -0.072 + u * 0.03);
+        magGrp.position.set(0, -0.044 - u * 0.24, -0.072 - u * 0.02);
         armL.position.set(-0.024 - u * 0.03, -0.062 - u * 0.18, -0.215 + u * 0.13);
-        if (u > 0.35) { dropMag.visible = true; const du = (u - 0.35) / 0.65; dropMag.position.set(-du * 0.05, -0.26 - du * 0.42, -0.04); dropMag.rotation.set(du * 0.9, 0, du * 0.5); }
+        if (a < 0.22 && u > 0.35) {
+          dropMag.visible = true; const du = (u - 0.35) / 0.65;
+          dropMag.position.set(-du * 0.03, -0.34 - du * 0.46, -0.14);
+          dropMag.rotation.set(du * 0.55, 0, du * 0.28);
+        }
       } else if (reloadT >= 0.46 && reloadT < 0.72) {
         const u = (reloadT - 0.46) / 0.26;
         const snap = u > 0.82 ? Math.sin(((u - 0.82) / 0.18) * Math.PI) * 0.022 : 0;
@@ -182,7 +187,7 @@ export function createTacticalCarbineRig(): SmgRig {
       } else if (reloadT >= 0.72) {
         const u = (reloadT - 0.72) / 0.28;
         const rack = u < 0.55 ? Math.sin((u / 0.55) * Math.PI) : 0;
-        boltZ = rack * 0.052; rPosZ = rack * 0.028; rRotX += rack * 0.09;
+        boltZ = rack * 0.052; rPosZ += rack * 0.024; rRotX += rack * 0.09;
         magGrp.position.set(0, -0.044, -0.072);
         armL.position.set(-0.024 - rack * 0.035, -0.062 + rack * 0.05, -0.215 + rack * 0.16);
       } else {

@@ -15,8 +15,8 @@ export interface WarshipBowWeapons {
   dispose: () => void;
 }
 
-const VLS_Z = -11.4;
-const TURRET_Z = -14.2;
+const VLS_Z = -12.4;
+const TURRET_Z = -16.8;
 
 /**
  * Detailed physical bow naval gun turret (rotates to locked bearing, recoils on fire,
@@ -108,15 +108,15 @@ export function buildWarshipBowWeapons(deckY: number): WarshipBowWeapons {
   barrelSlide.position.set(0, 0.68, -1.15);
   const sleeve = add(new THREE.CylinderGeometry(0.24, 0.28, 1.15, 12), darkMat, 0, 0, -0.48, barrelSlide);
   sleeve.rotation.x = Math.PI / 2;
-  const tube = add(new THREE.CylinderGeometry(0.135, 0.175, 4.35, 12), barrelMat, 0, 0.08, -2.55, barrelSlide);
+  const tube = add(new THREE.CylinderGeometry(0.14, 0.18, 3.95, 12), barrelMat, 0, 0.08, -2.35, barrelSlide);
   tube.rotation.x = Math.PI / 2 - 0.05;
-  const fume = add(new THREE.CylinderGeometry(0.21, 0.21, 0.68, 12), darkMat, 0, 0.05, -2.05, barrelSlide);
+  const fume = add(new THREE.CylinderGeometry(0.21, 0.21, 0.68, 12), darkMat, 0, 0.05, -1.90, barrelSlide);
   fume.rotation.x = Math.PI / 2 - 0.05;
-  const muzzle = add(new THREE.CylinderGeometry(0.19, 0.16, 0.36, 12), brassMat, 0, 0.17, -4.68, barrelSlide);
+  const muzzle = add(new THREE.CylinderGeometry(0.19, 0.16, 0.36, 12), brassMat, 0, 0.16, -4.32, barrelSlide);
   muzzle.rotation.x = Math.PI / 2 - 0.05;
 
-  const flashMesh = new THREE.Mesh(trk(new THREE.OctahedronGeometry(0.75, 1)), flashMat);
-  flashMesh.position.set(0, 0.20, -5.05);
+  const flashMesh = new THREE.Mesh(trk(new THREE.OctahedronGeometry(1.05, 1)), flashMat);
+  flashMesh.position.set(0, 0.20, -4.75);
   barrelSlide.add(flashMesh);
   turretPivot.add(barrelSlide);
 
@@ -135,7 +135,7 @@ export function buildWarshipBowWeapons(deckY: number): WarshipBowWeapons {
   const _localMuz = new THREE.Vector3();
 
   function getCannonMuzzleLocalPos(out: THREE.Vector3): THREE.Vector3 {
-    _localMuz.set(0, 0.88, -6.15);
+    _localMuz.set(0, 0.88, -5.65);
     const s = Math.sin(turretYaw), c = Math.cos(turretYaw);
     return out.set(_localMuz.x * c + _localMuz.z * s, turretPivot.position.y + _localMuz.y, TURRET_Z + (-_localMuz.x * s + _localMuz.z * c));
   }
@@ -143,9 +143,9 @@ export function buildWarshipBowWeapons(deckY: number): WarshipBowWeapons {
   function update(dt: number) {
     recoil = Math.max(0, recoil - dt * 3.2);
     barrelSlide.position.z = -1.15 + recoil * 0.68;
-    flashT = Math.max(0, flashT - dt * 7.5);
-    flashMat.opacity = Math.min(1, flashT * 1.4);
-    flashMesh.scale.setScalar(0.65 + flashT * 0.9);
+    flashT = Math.max(0, flashT - dt * 6.0);
+    flashMat.opacity = Math.min(1, flashT * 1.6);
+    flashMesh.scale.setScalar(0.75 + flashT * 1.25);
     ciwsT = Math.max(0, ciwsT - dt * 5.0);
     (ciwsFlash.material as THREE.MeshBasicMaterial).opacity = ciwsT > 0 ? Math.abs(Math.sin(ciwsT * 38)) * 0.95 : 0;
     for (let i = 0; i < 8; i++) {
@@ -153,7 +153,7 @@ export function buildWarshipBowWeapons(deckY: number): WarshipBowWeapons {
       const open01 = Math.min(1, hatchTimers[i] / 0.35);
       hatches[i].rotation.x = THREE.MathUtils.damp(hatches[i].rotation.x, -open01 * 1.38, 10, dt);
       const gm = vlsGlows[i].material as THREE.MeshBasicMaterial;
-      gm.opacity = hatchTimers[i] > 1.2 ? (hatchTimers[i] - 1.2) * 1.15 : 0;
+      gm.opacity = hatchTimers[i] > 1.05 ? Math.min(1, (hatchTimers[i] - 1.05) * 1.35) : 0;
     }
   }
 
@@ -164,7 +164,7 @@ export function buildWarshipBowWeapons(deckY: number): WarshipBowWeapons {
     for (const child of bow.children) {
       if (!child.isMesh) continue;
       const p = child.position;
-      if ((Math.abs(p.y - 4.0) < 0.35 && Math.abs(p.z + 14.2) < 0.5) || (Math.abs(p.y - 4.3) < 0.45 && Math.abs(p.z + 16.8) < 0.6)) {
+      if ((Math.abs(p.y - 4.0) < 0.35 && Math.abs(p.z + 14.2) < 0.6) || (Math.abs(p.y - 4.3) < 0.45 && Math.abs(p.z + 16.8) < 0.8)) {
         saved.push({ obj: child, vis: child.visible });
         child.visible = false;
       }
@@ -177,12 +177,12 @@ export function buildWarshipBowWeapons(deckY: number): WarshipBowWeapons {
     getVlsCellLocalPos: (idx, out) => out.copy(cellPositions[((idx % 8) + 8) % 8]),
     getCannonMuzzleLocalPos,
     aimTurret: (localYaw, dt) => {
-      const clamped = THREE.MathUtils.clamp(localYaw, -1.95, 1.95);
+      const clamped = THREE.MathUtils.clamp(localYaw, -1.92, 1.92);
       turretYaw = THREE.MathUtils.damp(turretYaw, clamped, 7.5, dt);
       turretPivot.rotation.y = turretYaw;
     },
     triggerCannon: () => { recoil = 1.0; flashT = 1.0; },
-    triggerVls: (cellIdx) => { hatchTimers[((cellIdx % 8) + 8) % 8] = 1.95; },
+    triggerVls: (cellIdx) => { hatchTimers[((cellIdx % 8) + 8) % 8] = 2.05; },
     triggerCiws: () => { ciwsT = 0.85; },
     update, hidePlaceholderTurret,
     dispose: () => { if (root.parent) root.parent.remove(root); disposables.forEach((d) => d.dispose()); },

@@ -163,27 +163,29 @@ export function createFireCrisisCutscene(
     }
     glowMat.opacity = 0.07 + pulse * 0.11;
 
-    // Animated varied flickering flame tongues anchored tightly to consoles & overhead pipes
+    // Compact low layered flickering flames anchored tightly to consoles & pipes (zero pointy icicles!)
     for (let i = 0; i < flames.length; i++) {
       const f = flames[i], visible = i < Math.ceil(flames.length * spread);
       f.sp.visible = visible; if (!visible) continue;
-      const a = FLAME_ANCHORS[f.anchor], flick = 0.72 + Math.sin(elapsed * (17 + (i % 5) * 2.7) + f.phase) * 0.28;
-      f.mat.rotation = Math.sin(elapsed * 8.5 + f.phase) * 0.22;
-      f.mat.color.setHex(i % 3 === 0 ? 0xffd27a : i % 3 === 1 ? 0xff8c2b : 0xff5a18);
-      f.sp.position.set(a[0] + Math.sin(elapsed * 9 + f.phase) * 0.04, a[1] + 0.22 + flick * 0.14, a[2] + Math.cos(elapsed * 10 + f.phase) * 0.04);
-      f.sp.scale.set(f.baseScale * (0.46 + (i % 3) * 0.14) * flick, f.baseScale * (1.15 + (i % 4) * 0.28) * (0.85 + flick * 0.35), 1);
-      f.mat.opacity = 0.62 + flick * 0.30;
+      const a = FLAME_ANCHORS[f.anchor], flick = 0.78 + Math.sin(elapsed * (15 + (i % 5) * 2.4) + f.phase) * 0.22;
+      f.mat.rotation = Math.sin(elapsed * 6.5 + f.phase) * 0.14;
+      f.mat.color.setHex(i % 3 === 0 ? 0xffd27a : i % 3 === 1 ? 0xff8c2b : 0xe85a1c);
+      f.sp.position.set(a[0] + Math.sin(elapsed * 7 + f.phase) * 0.05, a[1] + 0.08 + flick * 0.08, a[2] + Math.cos(elapsed * 8 + f.phase) * 0.05);
+      const w = f.baseScale * (0.58 + (i % 3) * 0.10) * flick;
+      const h = f.baseScale * (0.54 + (i % 3) * 0.12) * (0.88 + flick * 0.18);
+      f.sp.scale.set(w, h, 1);
+      f.mat.opacity = 0.48 + flick * 0.24;
     }
 
-    // Soft wispy dark feathered smoke rising to the ceiling
+    // Soft wispy dark feathered smoke rising gently to the ceiling
     for (let i = 0; i < smokes.length; i++) {
       const sm = smokes[i];
-      const p = (elapsed * 0.36 + sm.phase) % 1;
+      const p = (elapsed * 0.34 + sm.phase) % 1;
       const a = FLAME_ANCHORS[sm.anchor];
-      sm.sp.position.set(a[0] + Math.sin(elapsed * 1.2 + i) * 0.28, a[1] + 0.22 + p * 1.9, a[2] + Math.cos(i * 2.3) * 0.22);
-      const sc = 0.85 + p * 1.55;
+      sm.sp.position.set(a[0] + Math.sin(elapsed * 1.2 + i) * 0.28, a[1] + 0.16 + p * 1.65, a[2] + Math.cos(i * 2.3) * 0.22);
+      const sc = 0.90 + p * 1.45;
       sm.sp.scale.set(sc, sc, 1);
-      sm.mat.opacity = Math.sin(p * Math.PI) * 0.36 * spread;
+      sm.mat.opacity = Math.sin(p * Math.PI) * 0.38 * spread;
     }
 
     // Bursting electrical sparks

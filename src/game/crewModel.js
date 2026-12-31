@@ -89,7 +89,7 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
   belt.scale.set(1.12, 1.0, 0.76); belt.position.y = 0.03;
   const buckle = new THREE.Mesh(track(new THREE.BoxGeometry(0.055, 0.042, 0.02)), badgeMat);
   buckle.position.set(0, 0.03, 0.115);
-  const collar = shadowize(new THREE.Mesh(track(new THREE.CylinderGeometry(0.076, 0.092, 0.065, seg)), capFabricMat));
+  const collar = shadowize(new THREE.Mesh(track(new THREE.CylinderGeometry(0.088, 0.104, 0.068, seg)), capFabricMat));
   collar.position.y = 0.495;
   spine.add(jacketPlacket, belt, buckle, collar);
 
@@ -113,10 +113,10 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
 
   // 3. Neck & 4. Sculpted Head + Dark Navy Officer Cap, Brim & Subtle Dark Visor
   const neck = new THREE.Group(); neck.position.set(0, 0.51, 0.01); spine.add(neck);
-  const neckMesh = shadowize(new THREE.Mesh(track(new THREE.CylinderGeometry(0.052, 0.060, 0.095, 12)), handSkinMat));
+  const neckMesh = shadowize(new THREE.Mesh(track(new THREE.CylinderGeometry(0.068, 0.076, 0.095, 12)), handSkinMat));
   neckMesh.position.y = 0.04; neck.add(neckMesh);
 
-  const head = new THREE.Group(); head.position.set(0, 0.08, 0.01); neck.add(head);
+  const head = new THREE.Group(); head.position.set(0, 0.072, 0.01); neck.add(head);
   const headProfile = [
     new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.046, 0.018), new THREE.Vector2(0.072, 0.048),
     new THREE.Vector2(0.084, 0.098), new THREE.Vector2(0.090, 0.145), new THREE.Vector2(0.086, 0.192),
@@ -162,16 +162,16 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
   capGroup.add(capCrown, capBand, capBrim, capVisorShade, capBadge);
 
   // Sculpted ballistic tactical helmet (toggled ON during Stage 3 Deck Hijack only)
-  const tacHelmetGroup = new THREE.Group(); tacHelmetGroup.position.set(0, 0.168, -0.004); tacHelmetGroup.visible = false;
+  const tacHelmetGroup = new THREE.Group(); tacHelmetGroup.position.set(0, 0.132, -0.003); tacHelmetGroup.visible = false;
   const tacHelmMat = track(new THREE.MeshStandardMaterial({ color: 0x26313c, roughness: 0.58, metalness: 0.30 }));
-  const tacDome = shadowize(new THREE.Mesh(track(new THREE.SphereGeometry(0.118, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.58)), tacHelmMat));
-  tacDome.scale.set(0.98, 1.0, 1.12);
-  const tacRim = shadowize(new THREE.Mesh(track(new THREE.TorusGeometry(0.116, 0.013, 6, 16)), gearDarkMat));
-  tacRim.rotation.x = Math.PI / 2; tacRim.scale.set(0.99, 1.12, 1); tacRim.position.y = 0.004;
-  const tacNvg = new THREE.Mesh(track(new THREE.BoxGeometry(0.044, 0.038, 0.026)), gearDarkMat);
-  tacNvg.position.set(0, 0.052, 0.122);
-  const tacVisor = new THREE.Mesh(track(new THREE.BoxGeometry(0.145, 0.036, 0.038)), visorMat);
-  tacVisor.position.set(0, -0.016, 0.088);
+  const tacDome = shadowize(new THREE.Mesh(track(new THREE.SphereGeometry(0.108, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.60)), tacHelmMat));
+  tacDome.scale.set(0.95, 0.96, 1.07);
+  const tacRim = shadowize(new THREE.Mesh(track(new THREE.TorusGeometry(0.106, 0.012, 6, 16)), gearDarkMat));
+  tacRim.rotation.x = Math.PI / 2; tacRim.scale.set(0.96, 1.07, 1); tacRim.position.y = 0.002;
+  const tacNvg = new THREE.Mesh(track(new THREE.BoxGeometry(0.042, 0.034, 0.024)), gearDarkMat);
+  tacNvg.position.set(0, 0.050, 0.108);
+  const tacVisor = new THREE.Mesh(track(new THREE.BoxGeometry(0.134, 0.034, 0.034)), visorMat);
+  tacVisor.position.set(0, -0.012, 0.082);
   tacHelmetGroup.add(tacDome, tacRim, tacNvg, tacVisor);
   head.add(tacHelmetGroup);
 

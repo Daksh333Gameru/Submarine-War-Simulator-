@@ -168,6 +168,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     deckEl.classList.toggle('hidden', mode !== 'DECK_HIJACK');
     surrEl.classList.toggle('hidden', mode !== 'SURRENDER');
     redEl.classList.toggle('hidden', mode !== 'ALERT');
+    if (mode !== 'ALERT') redEl.style.opacity = '0';
     if (mode !== 'SURRENDER') { surrSub.classList.add('hidden'); flashEl.style.opacity = '0'; }
     if (mode === 'ALERT') { grabBtn.disabled = false; surrBtn.disabled = false; alertBarEl.style.width = '100%'; alertTimerEl.textContent = '5.0s'; }
     syncInputUi();
@@ -178,7 +179,10 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     setFade: (v: number) => { flashEl.style.opacity = String(Math.max(0, Math.min(1, v))); },
     setBlastFlash: (v: number) => { blastEl.style.opacity = String(Math.max(0, Math.min(1, v))); },
     lockAlert: () => { grabBtn.disabled = true; surrBtn.disabled = true; },
-    setSkipLabel: (label: string) => { boardSkipBtn.textContent = label; surrSkipBtn.textContent = label; },
+    setSkipLabel: (label: string) => {
+      boardSkipBtn.textContent = label; boardSkipBtn.classList.toggle('hidden', !label);
+      surrSkipBtn.textContent = label; surrSkipBtn.classList.toggle('hidden', !label);
+    },
     updateAlert(secLeft: number, elapsed: number) {
       const clamped = Math.max(0, Math.min(5.0, secLeft));
       alertTimerEl.textContent = `${clamped.toFixed(1)}s`;
@@ -189,57 +193,31 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       redEl.style.opacity = String((urgent ? 0.62 : 0.45) + Math.sin(elapsed * (urgent ? 14 : 8.5)) * 0.3);
     },
     updateSdv(h: SdvHudState) {
-      sdvO2.style.width = `${Math.round(h.o2Pct)}%`;
-      sdvO2.style.backgroundColor = h.o2Pct < 25 ? '#f87171' : '#67e8f9';
-      sdvHp.style.width = `${Math.round(h.hpPct)}%`;
-      sdvDepth.textContent = `${Math.round(h.depthM)}m`;
-      sdvDist.textContent = `${Math.round(h.distM)}m`;
-      sdvMarker.style.left = `${(h.markerX * 100).toFixed(1)}%`;
-      sdvMarker.style.top = `${(h.markerY * 100).toFixed(1)}%`;
-      sdvBoard.classList.toggle('hidden', !h.canBoard);
-      redEl.classList.toggle('hidden', h.warningPulse < 0.05);
+      sdvO2.style.width = `${Math.round(h.o2Pct)}%`; sdvO2.style.backgroundColor = h.o2Pct < 25 ? '#f87171' : '#67e8f9';
+      sdvHp.style.width = `${Math.round(h.hpPct)}%`; sdvDepth.textContent = `${Math.round(h.depthM)}m`; sdvDist.textContent = `${Math.round(h.distM)}m`;
+      sdvMarker.style.left = `${(h.markerX * 100).toFixed(1)}%`; sdvMarker.style.top = `${(h.markerY * 100).toFixed(1)}%`;
+      sdvBoard.classList.toggle('hidden', !h.canBoard); redEl.classList.toggle('hidden', h.warningPulse < 0.05);
       if (h.warningPulse >= 0.05) redEl.style.opacity = String(h.warningPulse * 0.75);
     },
     updateDeck(h: HijackHudState) {
-      dkHp.textContent = String(Math.round(h.hpPct));
-      dkGuards.textContent = `${h.guardsAlive}/${h.guardsTotal}`;
+      dkHp.textContent = String(Math.round(h.hpPct)); dkGuards.textContent = `${h.guardsAlive}/${h.guardsTotal}`;
       dkAmmo.textContent = h.reloading ? 'RLD' : `${h.ammo}/${h.magSize}`;
-      const cr = Boolean(h.crouched);
-      dkCrouch.setAttribute('aria-pressed', cr ? 'true' : 'false');
-      dkCrouch.style.borderColor = cr ? '#22d3ee' : '';
-      dkCrouch.style.backgroundColor = cr ? 'rgba(6,182,212,0.34)' : '';
-      const scoped = Boolean(h.adsActive), adsW = h.adsWeight ?? 0;
-      dkScope.setAttribute('aria-pressed', scoped ? 'true' : 'false');
-      dkScope.style.borderColor = scoped ? '#22d3ee' : '';
-      dkScope.style.backgroundColor = scoped ? 'rgba(6,182,212,0.36)' : '';
+      const cr = Boolean(h.crouched); dkCrouch.setAttribute('aria-pressed', cr ? 'true' : 'false');
+      dkCrouch.style.borderColor = cr ? '#22d3ee' : ''; dkCrouch.style.backgroundColor = cr ? 'rgba(6,182,212,0.34)' : '';
+      const scoped = Boolean(h.adsActive), adsW = h.adsWeight ?? 0; dkScope.setAttribute('aria-pressed', scoped ? 'true' : 'false');
+      dkScope.style.borderColor = scoped ? '#22d3ee' : ''; dkScope.style.backgroundColor = scoped ? 'rgba(6,182,212,0.36)' : '';
       dkCross.style.opacity = String(Math.max(0, Math.min(1, 1 - adsW * 1.35)));
-      const hm = h.hitFlash;
-      dkCross.style.borderColor = hm > 0.2 ? (h.hitHeadshot ? '#fbbf24' : '#bbf7d0') : 'rgba(186,230,253,0.85)';
-      dkHit.style.opacity = hm > 0.04 ? String(Math.min(1, hm * 1.15)) : '0';
-      dkHit.style.color = h.hitHeadshot ? '#fbbf24' : '#bbf7d0';
+      const hm = h.hitFlash; dkCross.style.borderColor = hm > 0.2 ? (h.hitHeadshot ? '#fbbf24' : '#bbf7d0') : 'rgba(186,230,253,0.85)';
+      dkHit.style.opacity = hm > 0.04 ? String(Math.min(1, hm * 1.15)) : '0'; dkHit.style.color = h.hitHeadshot ? '#fbbf24' : '#bbf7d0';
       dkHit.style.transform = `scale(${(0.92 + hm * 0.42).toFixed(2)})`;
       dkWp.classList.toggle('hidden', !h.bridgeReady || !h.wpOnScreen);
-      if (h.bridgeReady && h.wpOnScreen) {
-        dkWp.textContent = h.wpLabel || 'ENTER BRIDGE';
-        dkWp.style.left = `${(h.wpX * 100).toFixed(1)}%`;
-        dkWp.style.top = `${(h.wpY * 100).toFixed(1)}%`;
-      }
+      if (h.bridgeReady && h.wpOnScreen) { dkWp.textContent = h.wpLabel || 'ENTER BRIDGE'; dkWp.style.left = `${(h.wpX * 100).toFixed(1)}%`; dkWp.style.top = `${(h.wpY * 100).toFixed(1)}%`; }
       dkCap.classList.toggle('hidden', !h.canCapture);
       if (h.canCapture) dkCap.textContent = h.canBreach ? (isPcMode ? '[E] BREACH DOOR' : '[ BREACH DOOR ]') : '[ SIT · TAKE COMMAND ]';
-      redEl.classList.toggle('hidden', h.hurtFlash < 0.05);
-      if (h.hurtFlash >= 0.05) redEl.style.opacity = String(h.hurtFlash * 0.65);
+      redEl.classList.toggle('hidden', h.hurtFlash < 0.05); if (h.hurtFlash >= 0.05) redEl.style.opacity = String(h.hurtFlash * 0.65);
     },
-    updateSurrender(radioText: string, fade: number) {
-      surrSub.classList.toggle('hidden', !radioText);
-      if (radioText) surrSub.textContent = radioText;
-      flashEl.style.opacity = String(fade);
-    },
-    showCallout(text: string) {
-      if (!text) return;
-      calloutEl.textContent = text; calloutEl.classList.remove('hidden');
-      if (calloutTimer) window.clearTimeout(calloutTimer);
-      calloutTimer = rt.setTimeout(() => { calloutEl.classList.add('hidden'); calloutTimer = 0; }, 3200);
-    },
+    updateSurrender(radioText: string, fade: number) { surrSub.classList.toggle('hidden', !radioText); if (radioText) surrSub.textContent = radioText; flashEl.style.opacity = String(fade); },
+    showCallout(text: string) { if (!text) return; calloutEl.textContent = text; calloutEl.classList.remove('hidden'); if (calloutTimer) window.clearTimeout(calloutTimer); calloutTimer = rt.setTimeout(() => { calloutEl.classList.add('hidden'); calloutTimer = 0; }, 3200); },
     clearCallout() { if (calloutTimer) { window.clearTimeout(calloutTimer); calloutTimer = 0; } calloutEl.classList.add('hidden'); calloutEl.textContent = ''; },
     reset() { if (calloutTimer) { window.clearTimeout(calloutTimer); calloutTimer = 0; } calloutEl.classList.add('hidden'); calloutEl.textContent = ''; rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
     dispose() { sdvJoy.dispose(); sdvBoostHold.dispose(); deckTouch.dispose(); rt.disposeAll(); root.remove(); },

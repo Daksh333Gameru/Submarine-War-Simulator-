@@ -49,13 +49,13 @@ export const BRIDGE_STATIONS: Record<Exclude<BridgeStation, 'walk'>, BridgeStati
     role: 'weapons',
     x: 2.02,
     z: -6.92,
-    camX: 1.98,
-    camY: BRIDGE_DECK_Y + 1.50,
-    camZ: -6.82,
-    defaultYaw: -0.22,
-    defaultPitch: -0.14,
-    minYaw: -1.25,
-    maxYaw: 0.95,
+    camX: 1.56,
+    camY: BRIDGE_DECK_Y + 1.58,
+    camZ: -7.14,
+    defaultYaw: -0.18,
+    defaultPitch: -0.10,
+    minYaw: -1.15,
+    maxYaw: 0.85,
     interactRadius: 1.65,
     fov: 58,
   },
@@ -81,7 +81,7 @@ export const BRIDGE_STATIONS: Record<Exclude<BridgeStation, 'walk'>, BridgeStati
 export const STATION_ORDER: ReadonlyArray<Exclude<BridgeStation, 'walk'>> = ['helm', 'weapons', 'chair'];
 
 /** Unobstructed mast-mounted Electro-Optical camera position in ship-local space. */
-export const MAST_OPTIC_LOCAL = new THREE.Vector3(0, BRIDGE_DECK_Y + 4.95, BRIDGE_Z_FWD + 0.15);
+export const MAST_OPTIC_LOCAL = new THREE.Vector3(0, BRIDGE_DECK_Y + 5.15, BRIDGE_Z_FWD - 0.15);
 
 /** Finds the closest interactive bridge station within reach of (px, pz). */
 export function findNearbyBridgeStation(px: number, pz: number): Exclude<BridgeStation, 'walk'> | null {

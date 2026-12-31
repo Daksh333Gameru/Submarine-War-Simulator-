@@ -167,7 +167,7 @@ export function createDeckCrewAI(
     if (bridgeMode) { updateBridge(elapsed); return; }
     if (stackUpMode) {
       for (let i = 0; i < actors.length; i++) {
-        const a = actors[i], sl = STACK_SLOTS[i] || STACK_SLOTS[0];
+        const a = actors[i], sl = STACK_SLOTS[i] || STACK_SLOTS[0]; a.member.setTacticalHelmet?.(true);
         const dx = sl.x - a.member.root.position.x, dz = sl.z - a.member.root.position.z, d = Math.hypot(dx, dz);
         a.muzzleMat.opacity = 0;
         if (d > 0.08) {
@@ -190,6 +190,7 @@ export function createDeckCrewAI(
     }
 
     for (const a of actors) {
+      a.member.setTacticalHelmet?.(true);
       a.phase += dt * 1.4;
       if (a.duckTimer > 0) a.duckTimer -= dt;
       if (a.flashTimer > 0) { a.flashTimer -= dt; a.muzzleMat.opacity = Math.max(0, a.flashTimer / 0.08); }
@@ -240,5 +241,8 @@ export function createDeckCrewAI(
     savedParents.length = 0; actors.length = 0; bridgeMode = false; stackUpMode = false;
     for (const d of disposables) d.dispose(); disposables.length = 0;
   }
-  return { spawn, assignToBridge, updateBridge, update, cleanup, setStackUp: (on: boolean) => { stackUpMode = on; }, getActors: () => actors, poseForBreach, poseConsoleFor: (a: CrewActor, t: number, idx: number) => poseConsole(a.member, t, idx), isInBridge: () => bridgeMode, dispose: cleanup };
+  const setRoleVisible = (role: 'Helm' | 'Sonar' | 'Torpedo', visible: boolean) => {
+    for (let i = 0; i < actors.length; i++) if (actors[i].role === role) actors[i].member.root.visible = visible;
+  };
+  return { spawn, assignToBridge, updateBridge, update, cleanup, setRoleVisible, setStackUp: (on: boolean) => { stackUpMode = on; }, getActors: () => actors, poseForBreach, poseConsoleFor: (a: CrewActor, t: number, idx: number) => poseConsole(a.member, t, idx), isInBridge: () => bridgeMode, dispose: cleanup };
 }

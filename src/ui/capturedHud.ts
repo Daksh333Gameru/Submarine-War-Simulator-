@@ -45,11 +45,11 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
     </div>
 
     <!-- Compact non-overlapping Station Switcher Bar -->
-    <div class="pointer-events-auto fixed bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 flex items-center gap-1 px-1.5 py-1 tac-panel border-cyan-300/45 bg-[#03131f]/90 z-[41]">
-      <button type="button" data-cs-st="helm" class="min-h-[34px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[1] HELM</button>
-      <button type="button" data-cs-st="weapons" class="min-h-[34px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[2] WEAPONS</button>
-      <button type="button" data-cs-st="chair" class="min-h-[34px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[3] CHAIR</button>
-      <button type="button" data-cs-st="walk" class="min-h-[34px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[X] WALK</button>
+    <div class="pointer-events-auto fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 flex items-center gap-1 px-1.5 py-0.5 tac-panel border-cyan-300/45 bg-[#03131f]/92 z-[41]">
+      <button type="button" data-cs-st="helm" class="min-h-[30px] px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[1] HELM</button>
+      <button type="button" data-cs-st="weapons" class="min-h-[30px] px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[2] WEAPONS</button>
+      <button type="button" data-cs-st="chair" class="min-h-[30px] px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[3] CHAIR</button>
+      <button type="button" data-cs-st="walk" class="min-h-[30px] px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[X] WALK</button>
     </div>
 
     <!-- Center crosshair + lead diamond (Weapons / Chair only) -->
@@ -60,20 +60,20 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
     <div data-cs-lead class="fixed -translate-x-1/2 -translate-y-1/2 hidden w-4 h-4 border-2 border-amber-300 rotate-45 pointer-events-none"></div>
 
     <!-- Callout & Walk Interact Prompt -->
-    <div data-cs-callout class="hidden fixed left-1/2 bottom-[max(4.6rem,calc(env(safe-area-inset-bottom)+4.1rem))] -translate-x-1/2 max-w-[min(88vw,460px)] px-3 py-1 tac-panel border-cyan-300/40 font-telemetry text-[11px] text-cyan-50 text-center whitespace-nowrap truncate"></div>
-    <button type="button" data-cs-interact class="pointer-events-auto hidden fixed left-1/2 bottom-[max(6.8rem,calc(env(safe-area-inset-bottom)+6.2rem))] -translate-x-1/2 min-h-[38px] px-4 tac-panel border-cyan-300/85 text-cyan-100 font-display text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap cursor-pointer"></button>
+    <div data-cs-callout class="hidden fixed left-1/2 bottom-[max(3.6rem,calc(env(safe-area-inset-bottom)+3.2rem))] -translate-x-1/2 max-w-[min(88vw,460px)] px-3 py-1 tac-panel border-cyan-300/40 font-telemetry text-[11px] text-cyan-50 text-center whitespace-nowrap truncate"></div>
+    <button type="button" data-cs-interact class="pointer-events-auto hidden fixed left-1/2 bottom-[max(6.2rem,calc(env(safe-area-inset-bottom)+5.6rem))] -translate-x-1/2 min-h-[38px] px-4 tac-panel border-cyan-300/85 text-cyan-100 font-display text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap cursor-pointer"></button>
 
     <!-- Standing walk joystick (mobile only) -->
-    <div data-cs-walkpad class="pointer-events-auto hidden fixed left-[max(0.9rem,env(safe-area-inset-left))] bottom-[max(0.9rem,env(safe-area-inset-bottom))] w-24 h-24 rounded-full bg-[#041320]/62 border border-cyan-300/35 flex items-center justify-center touch-control">
+    <div data-cs-walkpad class="pointer-events-auto hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] w-24 h-24 rounded-full bg-[#041320]/62 border border-cyan-300/35 flex items-center justify-center touch-control">
       <div data-cs-walkknob class="w-10 h-10 rounded-full bg-cyan-300/45 border border-cyan-100/75 pointer-events-none"></div>
     </div>
 
-    <!-- HELM Station Controls (Bottom Left) -->
-    <div data-cs-helm class="pointer-events-auto hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] bottom-[max(0.85rem,env(safe-area-inset-bottom))] flex flex-col gap-1.5">
+    <!-- HELM Station Controls (Bottom Left — lifted strictly clear of [1] HELM bar so REV is 100% visible) -->
+    <div data-cs-helm class="pointer-events-auto hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] flex flex-col gap-1.5 z-[40]">
       <div class="flex items-center gap-1.5">
-        <button type="button" data-cs-left-btn class="w-11 h-10 tac-btn font-display text-xs font-bold text-cyan-100 whitespace-nowrap cursor-pointer touch-control">◄</button>
-        <button type="button" data-cs-right-btn class="w-11 h-10 tac-btn font-display text-xs font-bold text-cyan-100 whitespace-nowrap cursor-pointer touch-control">►</button>
-        <button type="button" data-cs-evade class="px-3 h-10 tac-btn border-cyan-300/45 font-display text-[11px] font-bold text-cyan-100 whitespace-nowrap cursor-pointer">EVADE</button>
+        <button type="button" data-cs-left-btn class="w-11 h-9 tac-btn font-display text-xs font-bold text-cyan-100 whitespace-nowrap cursor-pointer touch-control">◄</button>
+        <button type="button" data-cs-right-btn class="w-11 h-9 tac-btn font-display text-xs font-bold text-cyan-100 whitespace-nowrap cursor-pointer touch-control">►</button>
+        <button type="button" data-cs-evade class="px-3 h-9 tac-btn border-cyan-300/45 font-display text-[11px] font-bold text-cyan-100 whitespace-nowrap cursor-pointer">EVADE</button>
       </div>
       <div class="flex items-center gap-1">
         <button type="button" data-cs-thr="FULL" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">FULL</button>
@@ -83,23 +83,23 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
       </div>
     </div>
 
-    <!-- WEAPONS Console Controls (Bottom Right) -->
-    <div data-cs-weapons class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.85rem,env(safe-area-inset-bottom))] flex flex-col items-end gap-1.5">
+    <!-- WEAPONS Console Controls (Bottom Right — lifted strictly clear of station bar) -->
+    <div data-cs-weapons class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] flex flex-col items-end gap-1.5 z-[40]">
       <div class="flex items-center gap-1.5">
-        <button type="button" data-cs-next class="min-h-[36px] px-2.5 tac-btn border-amber-300/50 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">NEXT</button>
-        <button type="button" data-cs-zoom class="min-h-[36px] px-2.5 tac-btn border-cyan-300/50 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">OPTIC</button>
-        <button type="button" data-cs-ciws class="min-h-[36px] px-2.5 tac-btn border-emerald-300/55 text-[11px] font-display font-bold text-emerald-100 whitespace-nowrap cursor-pointer">CIWS</button>
+        <button type="button" data-cs-next class="min-h-[34px] px-2.5 tac-btn border-amber-300/50 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">NEXT</button>
+        <button type="button" data-cs-zoom class="min-h-[34px] px-2.5 tac-btn border-cyan-300/50 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">OPTIC</button>
+        <button type="button" data-cs-ciws class="min-h-[34px] px-2.5 tac-btn border-emerald-300/55 text-[11px] font-display font-bold text-emerald-100 whitespace-nowrap cursor-pointer">CIWS</button>
       </div>
       <div class="flex items-center gap-1.5">
-        <button type="button" data-cs-cannon class="min-h-[44px] px-3 tac-btn border-cyan-300/70 bg-cyan-950/60 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">CANNON</button>
-        <button type="button" data-cs-vls class="min-h-[44px] px-3.5 rounded-[4px] bg-amber-400/92 hover:bg-amber-300 border border-amber-100 text-slate-950 text-[11px] font-display font-bold uppercase tracking-wide shadow-lg whitespace-nowrap cursor-pointer">FIRE VLS</button>
+        <button type="button" data-cs-cannon class="min-h-[40px] px-3 tac-btn border-cyan-300/70 bg-cyan-950/60 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">CANNON</button>
+        <button type="button" data-cs-vls class="min-h-[40px] px-3.5 rounded-[4px] bg-amber-400/92 hover:bg-amber-300 border border-amber-100 text-slate-950 text-[11px] font-display font-bold uppercase tracking-wide shadow-lg whitespace-nowrap cursor-pointer">FIRE VLS</button>
       </div>
     </div>
 
     <!-- CAPTAIN CHAIR Controls (Bottom Right — NO direct magic missiles!) -->
-    <div data-cs-chair class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(0.85rem,env(safe-area-inset-bottom))] flex items-center gap-1.5">
-      <button type="button" data-cs-tag class="min-h-[40px] px-3 tac-btn border-amber-300/65 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">TAG TARGET</button>
-      <button type="button" data-cs-binoc class="min-h-[40px] px-3 tac-btn border-cyan-300/65 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">BINOC</button>
+    <div data-cs-chair class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] flex items-center gap-1.5 z-[40]">
+      <button type="button" data-cs-tag class="min-h-[38px] px-3 tac-btn border-amber-300/65 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">TAG TARGET</button>
+      <button type="button" data-cs-binoc class="min-h-[38px] px-3 tac-btn border-cyan-300/65 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">BINOC</button>
     </div>
   `;
   parentEl.appendChild(root);

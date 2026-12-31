@@ -178,7 +178,10 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
     calloutTimer = Math.max(0, calloutTimer - dt); if (calloutTimer <= 0) callout = '';
     launchKick = Math.max(0, launchKick - dt / 0.3); blastShake = Math.max(0, blastShake - dt * 2.2); alertSayCd = Math.max(0, alertSayCd - dt);
     const nearbyStation = station === 'walk' ? findNearbyBridgeStation(px, pz) : null;
+    cb.bridge.setRingsVisible?.(station === 'walk');
     cb.bridge.setStationHighlight(station === 'walk' ? nearbyStation : station);
+    cb.crewAI.setRoleVisible?.('Helm', station !== 'helm');
+    cb.crewAI.setRoleVisible?.('Torpedo', station !== 'weapons');
     cb.bridge.update(dt, elapsed, false, station === 'chair' || nearbyStation === 'chair', rudder, THROTTLE_VAL[throttleMode]);
     cb.bridge.setOpticView(zoomed && (station === 'weapons' || station === 'chair'));
     cb.crewAI.updateBridge(elapsed); ship.parts.root.updateMatrixWorld(true);

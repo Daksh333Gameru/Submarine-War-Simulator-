@@ -22,8 +22,8 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
     map: shipTextures.helipadMap || null, color: 0xffffff, roughness: 0.78, metalness: 0.16,
   }));
   const stripeMat = track(new THREE.MeshStandardMaterial({ color: 0xe84d27, roughness: 0.44, metalness: 0.2 }));
+  const funnelMat = getHullSteelMat({ color: 0x4d5863, roughness: 0.64, metalness: 0.46, normalScale: 0.5 });
   const friendlyMat = track(new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0891b2, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.25 }));
-  const boatMat = track(new THREE.MeshStandardMaterial({ color: 0x8b96a1, roughness: 0.56, metalness: 0.22 }));
   const whiteMat = track(new THREE.MeshStandardMaterial({ color: 0xdce6f0, roughness: 0.45, metalness: 0.18 }));
   const glassMat = track(new THREE.MeshStandardMaterial({ color: 0x091c2a, roughness: 0.10, metalness: 0.84 }));
   const bronzeMat = track(new THREE.MeshStandardMaterial({ color: 0xd8a85c, roughness: 0.22, metalness: 0.9 }));
@@ -67,8 +67,7 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
   const funnelCapGeo = track(new THREE.CylinderGeometry(1.16, 1.16, 0.75, 14));
   const turretGeo = track(new THREE.BoxGeometry(2.6, 1.55, 3.0));
   const barrelGeo = track(new THREE.CylinderGeometry(0.14, 0.16, 4.5, 8));
-  const boatGeo = track(new THREE.CapsuleGeometry(0.45, 1.8, 4, 8)); boatGeo.rotateX(Math.PI / 2);
-  const navGeo = track(new THREE.SphereGeometry(0.24, 8, 8));
+  const navGeo = track(new THREE.SphereGeometry(0.13, 8, 8));
   const helipadGeo = track(new THREE.PlaneGeometry(5.4, 5.4)); helipadGeo.rotateX(-Math.PI / 2);
   const radomeGeo = track(new THREE.SphereGeometry(0.95, 12, 10));
   const foamRingGeo = track(new THREE.RingGeometry(4.4, 5.6, 28)); foamRingGeo.rotateX(-Math.PI / 2); foamRingGeo.scale(1.0, 1.0, 4.4);
@@ -111,10 +110,8 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
     const stern = new THREE.Group();
     const sHull = new THREE.Mesh(sternHullGeo, hullMat); sHull.position.y = 3.2; sHull.castShadow = true; sHull.receiveShadow = true;
     const sKeel = new THREE.Mesh(sternKeelGeo, keelMat); sKeel.scale.set(0.84, 1, 0.96);
-    const funnel = new THREE.Mesh(funnelGeo, stripeMat); funnel.position.set(0, 5.6, 4.4); funnel.castShadow = true;
+    const funnel = new THREE.Mesh(funnelGeo, funnelMat); funnel.position.set(0, 5.6, 4.4); funnel.castShadow = true;
     const fCap = new THREE.Mesh(funnelCapGeo, deckMat); fCap.position.set(0, 8.2, 4.4);
-    const boatL = new THREE.Mesh(boatGeo, boatMat); boatL.position.set(-3.65, 4.2, 4.4);
-    const boatR = new THREE.Mesh(boatGeo, boatMat); boatR.position.set(3.65, 4.2, 4.4);
     const aftDeckhouse = new THREE.Mesh(turretGeo, hullMat); aftDeckhouse.position.set(0, 4.1, 11.2);
     const radome = new THREE.Mesh(radomeGeo, whiteMat); radome.position.set(0, 5.35, 11.2);
     const helipad = new THREE.Mesh(helipadGeo, helipadMat); helipad.position.set(0, 3.5, 17.2);
@@ -123,7 +120,7 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
     const shaftR = new THREE.Mesh(shaftGeo, bronzeMat); shaftR.position.set(1.7, -1.75, 16.0);
     const propL = buildShipProp(); propL.position.set(-1.7, -1.75, 18.7);
     const propR = buildShipProp(); propR.position.set(1.7, -1.75, 18.7);
-    stern.add(sHull, sKeel, funnel, fCap, boatL, boatR, aftDeckhouse, radome, helipad, rudder, shaftL, shaftR, propL, propR);
+    stern.add(sHull, sKeel, funnel, fCap, aftDeckhouse, radome, helipad, rudder, shaftL, shaftR, propL, propR);
 
     const foamCollar = new THREE.Mesh(foamRingGeo, foamMat);
     foamCollar.position.set(0, 0.32, -0.5);

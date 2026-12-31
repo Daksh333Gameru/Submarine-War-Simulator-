@@ -61,7 +61,7 @@ function acquireGeos(): SharedGeoCache {
   const geos: THREE.BufferGeometry[] = [];
   const g = <T extends THREE.BufferGeometry>(x: T): T => { geos.push(x); return x; };
   const pelvisGeo = g(new THREE.CapsuleGeometry(0.115, 0.14, 4, 8)); pelvisGeo.rotateZ(Math.PI / 2);
-  const rimGeo = g(new THREE.TorusGeometry(0.132, 0.014, 6, 12)); rimGeo.rotateX(Math.PI / 2);
+  const rimGeo = g(new THREE.TorusGeometry(0.121, 0.013, 6, 12)); rimGeo.rotateX(Math.PI / 2);
 
   geoCache = {
     refs: 1, geos, pelvisGeo,
@@ -69,10 +69,10 @@ function acquireGeos(): SharedGeoCache {
     pouchGeo: g(bevelBox(0.072, 0.105, 0.052, 0.008)),
     torsoGeo: g(new THREE.CapsuleGeometry(0.155, 0.24, 5, 9)),
     vestGeo: g(bevelBox(0.36, 0.34, 0.24, 0.022)),
-    neckGeo: g(new THREE.CylinderGeometry(0.054, 0.064, 0.09, 8)),
+    neckGeo: g(new THREE.CylinderGeometry(0.066, 0.078, 0.09, 8)),
     headGeo: g(new THREE.SphereGeometry(0.105, 10, 8)),
     jawGeo: g(new THREE.BoxGeometry(0.135, 0.064, 0.118)),
-    helmetGeo: g(new THREE.SphereGeometry(0.135, 11, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)),
+    helmetGeo: g(new THREE.SphereGeometry(0.124, 11, 8, 0, Math.PI * 2, 0, Math.PI * 0.58)),
     rimGeo, visorGeo: g(new THREE.BoxGeometry(0.168, 0.052, 0.052)),
     patchGeo: g(new THREE.BoxGeometry(0.055, 0.044, 0.082)),
     shoulderGeo: g(new THREE.SphereGeometry(0.084, 8, 7)),
@@ -143,13 +143,13 @@ export function createSoldierRig(role: SoldierRole): SoldierRig {
   const neck = new THREE.Mesh(c.neckGeo, skinMat); neck.position.y = 0.02;
   const skull = new THREE.Mesh(c.headGeo, skinMat); skull.scale.set(0.92, 1.06, 0.98); skull.position.y = 0.14;
   const jaw = new THREE.Mesh(c.jawGeo, skinMat); jaw.position.set(0, 0.078, 0.032);
-  const helmet = new THREE.Mesh(c.helmetGeo, vestMat); helmet.scale.set(1.04, 1.0, 1.12); helmet.position.set(0, 0.175, -0.005);
-  const rim = new THREE.Mesh(c.rimGeo, vestMat); rim.scale.set(1.04, 1.0, 1.12); rim.position.set(0, 0.155, -0.005);
-  const visor = new THREE.Mesh(c.visorGeo, visorMat); visor.position.set(0, 0.185, 0.098);
+  const helmet = new THREE.Mesh(c.helmetGeo, vestMat); helmet.scale.set(0.98, 0.96, 1.06); helmet.position.set(0, 0.148, -0.004);
+  const rim = new THREE.Mesh(c.rimGeo, vestMat); rim.scale.set(0.98, 0.96, 1.06); rim.position.set(0, 0.130, -0.004);
+  const visor = new THREE.Mesh(c.visorGeo, visorMat); visor.position.set(0, 0.158, 0.092);
   head.add(neck, skull, jaw, helmet, rim, visor);
   if (!isEnemy) {
     const capPatch = new THREE.Mesh(c.patchGeo, trimMat);
-    capPatch.scale.set(0.75, 0.65, 0.3); capPatch.position.set(0, 0.242, 0.125);
+    capPatch.scale.set(0.75, 0.65, 0.3); capPatch.position.set(0, 0.212, 0.114);
     head.add(capPatch);
   }
   torso.add(head);

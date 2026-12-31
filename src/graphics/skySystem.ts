@@ -67,10 +67,10 @@ void main() {
   vec3 sky = mix(uHorizonColor, COL_MID, smoothstep(0.0, 0.30, h));
   sky = mix(sky, COL_ZENITH, pow(h, 0.78));
 
-  // Crisp small glowing sun disc (never a giant white blob)
-  sky += vec3(1.0, 0.92, 0.76) * pow(sunAmt, 24.0) * 0.16;
-  sky += vec3(1.0, 0.96, 0.85) * pow(sunAmt, 220.0) * 0.45;
-  sky += vec3(1.85, 1.76, 1.54) * smoothstep(0.9992, 0.99985, sunAmt);
+  // Soft radial atmospheric sun glow (zero hard flat white dot under periscope zoom)
+  sky += vec3(1.0, 0.91, 0.74) * pow(sunAmt, 14.0) * 0.16;
+  sky += vec3(1.0, 0.95, 0.84) * pow(sunAmt, 96.0) * 0.34;
+  sky += vec3(1.0, 0.97, 0.90) * pow(sunAmt, 520.0) * 0.52;
 
   // Soft procedural wispy clouds on High (uQuality=1) and Ultra (uQuality=2)
   if (dir.y > 0.03 && uQuality > 0.5 && uSubmerge < 0.95) {
