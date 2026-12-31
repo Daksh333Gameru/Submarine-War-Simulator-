@@ -200,7 +200,7 @@ export function createInteriorTextures(maxAniso = 4) {
     hCtx.strokeStyle = '#1e5b78'; hCtx.lineWidth = 3; hCtx.strokeRect(8, 8, 496, 176);
     hCtx.fillStyle = '#38bdf8'; hCtx.font = 'bold 18px monospace'; hCtx.fillText('TACTICAL HELM & DEPTH CONTROL', 22, 34);
     hCtx.fillStyle = '#e2e8f0'; hCtx.font = 'bold 34px monospace'; hCtx.fillText(`HDG ${String(Math.round(headingDeg) % 360).padStart(3, '0')}°`, 22, 86);
-    hCtx.fillStyle = '#fbbf24'; hCtx.fillText(`SPD ${speedKt.toFixed(1)} kt`, 264, 86);
+    hCtx.fillStyle = '#fbbf24'; hCtx.fillText(`Speed ${Math.round(Math.abs(speedKt))}`, 264, 86);
     hCtx.fillStyle = '#22d3ee'; hCtx.fillText(`DEP ${depthM.toFixed(1)} m`, 22, 142);
     hCtx.fillStyle = '#0f2536'; hCtx.fillRect(22, 156, 210, 14);
     hCtx.fillStyle = '#06b6d4'; hCtx.fillRect(22, 156, Math.min(210, (depthM / 40) * 210), 14);

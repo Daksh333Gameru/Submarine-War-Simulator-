@@ -7,7 +7,7 @@ export const CREW_DIFF_CFG = {
 };
 
 export const STATIONS = {
-  helmSeated: { x: 1.25, y: 0, z: -3.95, yaw: Math.PI },
+  helmSeated: { x: 1.88, y: 0, z: -3.95, yaw: Math.PI },
   helmAside: { x: 2.28, y: 0, z: -3.52, yaw: Math.PI * 0.85 },
   sonar: { x: -1.62, y: 0, z: -4.08, yaw: Math.PI },
   torpedo: { x: -0.55, y: 0, z: -14.15, yaw: Math.PI },

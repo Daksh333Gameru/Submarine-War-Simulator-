@@ -112,7 +112,7 @@ export function createSubDefenseHud(parentEl: HTMLElement, cb: SubDefenseHudCall
       <div data-sd-pad class="pointer-events-auto fixed left-[max(0.9rem,env(safe-area-inset-left))] bottom-[max(0.9rem,env(safe-area-inset-bottom))] w-24 h-24 rounded-full bg-[#041320]/65 border border-cyan-300/40 flex items-center justify-center touch-control">
         <div data-sd-knob class="w-10 h-10 rounded-full bg-cyan-300/50 border border-cyan-100/80 pointer-events-none"></div>
       </div>
-      <div class="pointer-events-auto fixed right-[max(0.9rem,env(safe-area-inset-right))] bottom-[max(1.0rem,env(safe-area-inset-bottom))] flex items-end gap-2">
+      <div data-sd-gun-btns class="pointer-events-auto fixed right-[max(0.9rem,env(safe-area-inset-right))] bottom-[max(1.0rem,env(safe-area-inset-bottom))] flex items-end gap-2">
         <button type="button" data-sd-crouch aria-pressed="false" class="min-w-[52px] h-12 px-2 rounded-full tac-btn text-[11px] font-display font-bold text-slate-100 cursor-pointer whitespace-nowrap">${PLAIN_LABELS.crouch}</button>
         <button type="button" data-sd-reload class="min-w-[52px] h-12 px-2 rounded-full tac-btn text-[11px] font-display font-bold text-slate-100 cursor-pointer whitespace-nowrap">${PLAIN_LABELS.reload}</button>
         <button type="button" data-sd-scope aria-pressed="false" class="w-14 h-14 rounded-full tac-btn border-cyan-300/55 text-[11px] font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap">${PLAIN_LABELS.aim}</button>
@@ -131,12 +131,12 @@ export function createSubDefenseHud(parentEl: HTMLElement, cb: SubDefenseHudCall
   const alertEl = q('[data-sd-alert]'), repEl = q('[data-sd-repelled]'), wpEl = q('[data-sd-wp]');
   const crossWrap = q('[data-sd-cross-wrap]'), crossEl = q('[data-sd-cross]'), hitEl = q('[data-sd-hit]');
   const actBtn = q('[data-sd-act]'), actBar = q('[data-sd-act-bar]'), actTxt = q('[data-sd-act-txt]'), doorBtn = q('[data-sd-door]');
-  const fpsEl = q('[data-sd-fps]'), crouchBtn = q('[data-sd-crouch]'), scopeBtn = q('[data-sd-scope]');
+  const fpsEl = q('[data-sd-fps]'), gunBtns = q('[data-sd-gun-btns]'), crouchBtn = q('[data-sd-crouch]'), scopeBtn = q('[data-sd-scope]');
 
-  let isPc = typeof document !== 'undefined' && document.documentElement?.dataset.inputMode === 'pc';
+  let isPc = typeof document !== 'undefined' && document.documentElement?.dataset.inputMode === 'pc', equippedRef = false;
   const deckTouch = createDeckMultitouch(
     { hudRoot: fpsEl, movePad: q('[data-sd-pad]'), moveKnob: q('[data-sd-knob]'), fireBtn: q('[data-sd-fire]'), scopeBtn, crouchBtn, reloadBtn: q('[data-sd-reload]'), captureBtn: actBtn },
-    { onMove: cb.onMove, onLookDelta: cb.onLookDelta, onFire: cb.onFire, onScopeToggle: cb.onScopeToggle, onCrouchToggle: cb.onCrouchToggle, onReload: cb.onReload, onCaptureTap: () => {} },
+    { onMove: cb.onMove, onLookDelta: (dx, dy) => { if (equippedRef) cb.onLookDelta(dx, dy); }, onFire: cb.onFire, onScopeToggle: cb.onScopeToggle, onCrouchToggle: cb.onCrouchToggle, onReload: cb.onReload, onCaptureTap: () => {} },
   );
   rt.listen(window, 'pelagic:inputmode', ((e: CustomEvent) => { isPc = e.detail === 'pc'; if (isPc) deckTouch.reset(); }) as EventListener);
   rt.listen(actBtn, 'pointerdown', (e) => { e.stopPropagation(); cb.onActionHold(true); cb.onActionTap(); });
@@ -146,7 +146,7 @@ export function createSubDefenseHud(parentEl: HTMLElement, cb: SubDefenseHudCall
 
   function update(d: SubDefenseHudData) {
     root.classList.toggle('hidden', !d.visible);
-    if (!d.visible) { deckTouch.setEnabled(false); return; }
+    if (!d.visible) { equippedRef = false; deckTouch.setEnabled(false); return; }
     hurtEl.style.opacity = String(d.hurtFlash * 0.72);
     const showRaidBar = d.siegePhase !== 'IDLE' || d.equipped;
     barEl.classList.toggle('hidden', !showRaidBar);
@@ -182,14 +182,17 @@ export function createSubDefenseHud(parentEl: HTMLElement, cb: SubDefenseHudCall
     wpEl.classList.toggle('hidden', !d.wpVisible || d.inPeriscope);
     if (d.wpVisible && !d.inPeriscope) wpEl.textContent = d.wpLabel;
     const showFps = d.equipped && !d.inPeriscope;
+    equippedRef = showFps;
     crossWrap.classList.toggle('hidden', !showFps);
     if (showFps) {
       crossEl.style.opacity = String(Math.max(0, 1 - d.adsWeight * 1.35));
       hitEl.style.opacity = String(d.hitFlash); hitEl.style.color = d.hitHeadshot ? '#fbbf24' : '#bbf7d0';
       hitEl.style.transform = `scale(${(0.9 + d.hitFlash * 0.25).toFixed(2)})`;
     }
-    const showTouchFps = showFps && !isPc;
-    fpsEl.classList.toggle('hidden', !showTouchFps); deckTouch.setEnabled(showTouchFps);
+    const showTouchPad = (d.siegePhase !== 'IDLE' || d.equipped) && !d.inPeriscope && !isPc;
+    fpsEl.classList.toggle('hidden', !showTouchPad);
+    gunBtns.classList.toggle('hidden', !(showFps && !isPc));
+    deckTouch.setEnabled(showTouchPad);
     crouchBtn.setAttribute('aria-pressed', d.crouched ? 'true' : 'false');
     scopeBtn.setAttribute('aria-pressed', d.adsActive ? 'true' : 'false');
     actBtn.classList.toggle('hidden', !d.promptText || d.inPeriscope);

@@ -49,6 +49,7 @@ export function createHealthBarSystem(parentEl: HTMLElement) {
 
   let cursor = 0;
   let visible = true;
+  let shipBarsEnabled = true;
 
   function beginFrame() {
     cursor = 0;
@@ -75,6 +76,7 @@ export function createHealthBarSystem(parentEl: HTMLElement) {
     caption = '',
   ) {
     if (!visible || occluded || cursor >= POOL_SIZE || hpRatio <= 0.001) return;
+    if (kind === 'ship' && !shipBarsEnabled) return;
     // Context-only ally clutter rule: hide overhead bar on full-health allies
     if (kind === 'ally' && hpRatio >= 0.999) return;
     const slot = projectSlot(worldPos, camera);
@@ -139,13 +141,14 @@ export function createHealthBarSystem(parentEl: HTMLElement) {
     visible = on;
     if (!on) clear();
   }
+  function setShipBarsEnabled(on: boolean) { shipBarsEnabled = on; }
 
   function dispose() {
     clear();
     root.remove();
   }
 
-  return { beginFrame, pushWorldBar, pushDownedBadge, endFrame, clear, setVisible, dispose };
+  return { beginFrame, pushWorldBar, pushDownedBadge, endFrame, clear, setVisible, setShipBarsEnabled, dispose };
 }
 
 export type HealthBarSystem = ReturnType<typeof createHealthBarSystem>;

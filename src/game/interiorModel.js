@@ -88,7 +88,7 @@ export function buildInteriorModel(textures) {
     addMesh(new THREE.BoxGeometry(2.15, 4.6, 0.28), steelMat, -1.9, 2.2, zPos);
     addMesh(new THREE.BoxGeometry(2.15, 4.6, 0.28), steelMat, 1.9, 2.2, zPos);
     addMesh(new THREE.BoxGeometry(1.75, 2.35, 0.28), steelMat, 0, 3.32, zPos);
-    addMesh(new THREE.BoxGeometry(1.75, 0.14, 0.34), pipeYellowMat, 0, 0.07, zPos);
+    addMesh(new THREE.BoxGeometry(1.75, 0.14, 0.34), darkMetalMat, 0, 0.07, zPos);
     addMesh(new THREE.BoxGeometry(0.12, 2.12, 0.36), darkMetalMat, -0.82, 1.1, zPos);
     addMesh(new THREE.BoxGeometry(0.12, 2.12, 0.36), darkMetalMat, 0.82, 1.1, zPos);
     addMesh(new THREE.BoxGeometry(1.76, 0.12, 0.36), darkMetalMat, 0, 2.16, zPos);
@@ -133,8 +133,8 @@ export function buildInteriorModel(textures) {
 
   // Starboard-Forward Helm & Diving Station
   addMesh(new THREE.BoxGeometry(1.38, 1.02, 0.78), darkMetalMat, 1.56, 0.51, -4.85);
-  addMesh(new THREE.BoxGeometry(1.32, 0.58, 0.1), steelMat, 1.56, 1.28, -5.08, -0.22);
-  addMesh(new THREE.PlaneGeometry(1.22, 0.5), helmMat, 1.56, 1.28, -5.02, -0.22, 0, 0, root, false);
+  addMesh(new THREE.BoxGeometry(1.32, 0.58, 0.1), steelMat, 1.56, 1.48, -5.08, -0.22);
+  addMesh(new THREE.PlaneGeometry(1.22, 0.5), helmMat, 1.56, 1.48, -5.02, -0.22, 0, 0, root, false);
   const ledStripGeo = track(new THREE.BoxGeometry(0.05, 0.028, 0.028));
   for (let i = 0; i < 6; i++) {
     const led = new THREE.Mesh(ledStripGeo, i % 2 === 0 ? ledCyanMat : ledAmberMat);
@@ -176,8 +176,8 @@ export function buildInteriorModel(textures) {
   const warheadBandMat = track(new THREE.MeshStandardMaterial({ color: 0xc98b24, roughness: 0.34, metalness: 0.48 }));
   for (const side of [-1, 1]) {
     const sx = side * 2.02;
-    addMesh(new THREE.BoxGeometry(0.75, 0.72, 0.25), pipeYellowMat, sx, 0.36, -9.2);
-    addMesh(new THREE.BoxGeometry(0.75, 0.72, 0.25), pipeYellowMat, sx, 0.36, -12.8);
+    addMesh(new THREE.BoxGeometry(0.75, 0.72, 0.25), darkMetalMat, sx, 0.36, -9.2);
+    addMesh(new THREE.BoxGeometry(0.75, 0.72, 0.25), darkMetalMat, sx, 0.36, -12.8);
     addMesh(new THREE.CylinderGeometry(0.27, 0.27, 5.2, 18), spareHullMat, sx, 0.98, -11.0, Math.PI / 2);
     addMesh(new THREE.CylinderGeometry(0.276, 0.276, 0.42, 18), warheadBandMat, sx, 0.98, -13.1, Math.PI / 2);
     addMesh(new THREE.SphereGeometry(0.27, 14, 12), darkMetalMat, sx, 0.98, -13.6);

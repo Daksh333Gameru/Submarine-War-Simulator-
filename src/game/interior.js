@@ -35,7 +35,7 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
   scene.add(hemi);
 
   const compLights = [
-    new THREE.PointLight(0xd4eeff, 18, 13, 1.7),
+    new THREE.PointLight(0xd4eeff, 23, 16, 1.5),
     new THREE.PointLight(0xdff2ff, 22, 14, 1.65),
     new THREE.PointLight(0xffdfb8, 16, 12, 1.7),
     new THREE.PointLight(0xffb870, 21, 13, 1.65),
@@ -129,7 +129,7 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
     for (let i = 0; i < compLights.length; i++) {
       compLights[i].color.setHex(cols[i]);
       compLights[i].visible = detailed || i === 1;
-      compLights[i].intensity = isUltra ? 15 : detailed ? 20 : 25;
+      compLights[i].intensity = (isUltra ? 15 : detailed ? 20 : 25) + (i === 0 ? 5 : 0);
     }
     lightCones.setState(detailed, redAlert);
     model.envPolish?.setQualityTier(quality);

@@ -3,7 +3,7 @@ import { getWaveHeight } from '../graphics/oceanMath.ts';
 import { acquireCutsceneSprites } from '../cutscenes/cutsceneSprites.ts';
 import type { LightPool } from './lightPool.ts';
 
-const BEAT_1_END = 2.6, TOTAL_DUR = 5.0, RAFT_START_OFF = 7.6, RAFT_END_OFF = 19.5, SMOKE_N = 14, FIRE_N = 8;
+const BEAT_1_END = 2.0, BEAT_2_END = 4.0, TOTAL_DUR = 6.2, RAFT_START_OFF = 7.6, RAFT_END_OFF = 20.5, SMOKE_N = 14, FIRE_N = 8;
 const _vA = new THREE.Vector3(), _vB = new THREE.Vector3(), _look = new THREE.Vector3();
 const _raftStart = new THREE.Vector3(), _raftEnd = new THREE.Vector3(), _boardStart = new THREE.Vector3(-2.5, 1.5, 0);
 
@@ -30,11 +30,7 @@ function setCrewPose(member: any, mode: 'climb' | 'seated' | 'waveFlag', t: numb
   }
 }
 
-/**
- * Logical 5.0s Surrender Cutscene: spinning gold-wheel top hatch opens with steam,
- * crew emerge, raft drops off the hull side into the ocean with splash, crew board,
- * then wide pull-back as the wave-buoyant raft drifts away waving white flags.
- */
+/** 6.2s 3-beat Surrender Cutscene: hatch open + voice -> Zodiac drop & board -> wave white flag drift + enemy radio. */
 export function createSurrenderCutscene(
   scene: THREE.Scene, camera: THREE.PerspectiveCamera, sub: any,
   warmup: { acquire: (q: string) => any },
@@ -68,7 +64,7 @@ export function createSurrenderCutscene(
   });
 
   let active = false, time = 0, quality = 'high', cached: any = null, ship: any = null;
-  let boatYaw = 0, didHatch = false, didSplash = false, didHorn = false, savedSubVis = true;
+  let boatYaw = 0, didHatch = false, didSplash = false, didHorn = false, didCapVoice = false, savedSubVis = true;
   let savedSubPosY = 0, savedSubRotX = 0, savedSubRotZ = 0, savedSubDepth = 0, savedAlarmHex = 0xef4444;
   let savedShipX = 0, savedShipZ = 0, savedShipValid = false, subH = 0;
   const subOrigin = new THREE.Vector3(), hatchWorld = new THREE.Vector3(), crewSlice: any[] = [];
@@ -84,7 +80,7 @@ export function createSurrenderCutscene(
 
   function start(targetShip: any, nextQuality: string) {
     cleanup(); active = true; time = 0; quality = nextQuality || 'high'; ship = targetShip;
-    didHatch = false; didSplash = false; didHorn = false; cached = warmup.acquire(quality);
+    didHatch = false; didSplash = false; didHorn = false; didCapVoice = false; cached = warmup.acquire(quality);
     const pack = cached?.surrenderPack; if (!pack || !cached?.crew?.length) { finish(); return; }
     if (opts.lightPool) savedAlarmHex = opts.lightPool.alarmGlow.color.getHex();
     savedSubVis = sub.parts.root.visible; savedSubDepth = sub.state.depth || 0; savedSubPosY = Math.max(-0.5, sub.parts.root.position.y);
@@ -114,7 +110,7 @@ export function createSurrenderCutscene(
 
   function update(dt: number, elapsed: number): { active: boolean; beat: number; radioText: string; fade: number } {
     if (!active || !cached?.surrenderPack) return { active: false, beat: 0, radioText: '', fade: 0 };
-    time += dt; if (time >= TOTAL_DUR) { finish(); return { active: false, beat: 2, radioText: '', fade: 0 }; }
+    time += dt; if (time >= TOTAL_DUR) { finish(); return { active: false, beat: 3, radioText: '', fade: 0 }; }
     const pack = cached.surrenderPack, boat = pack.boat;
     boat.propL.rotation.z += dt * 8; boat.propR.rotation.z -= dt * 8; pack.flags.update(elapsed);
     const listU = THREE.MathUtils.smoothstep(time / TOTAL_DUR, 0, 1);
@@ -134,40 +130,49 @@ export function createSurrenderCutscene(
       f.sp.position.set(subOrigin.x + fwdX * f.offZ, 3.0 + Math.sin(elapsed * 11 + f.phase) * 0.18, subOrigin.z + fwdZ * f.offZ);
       f.sp.scale.set(1.65 * flick, 3.2 * flick, 1); f.mat.opacity = 0.72 * flick;
     }
-    let beat = 1, radioText = '', fade = 0;
+    let beat = 1, fade = 0;
     if (time < BEAT_1_END) {
-      const wU = THREE.MathUtils.clamp(time / 0.35, 0, 1), lU = THREE.MathUtils.smoothstep(time, 0.22, 0.72);
+      const wU = THREE.MathUtils.clamp(time / 0.55, 0, 1), lU = THREE.MathUtils.smoothstep(time, 0.35, 1.05);
       wheelGrp.rotation.y = wU * Math.PI * 2.5; hatchPivot.rotation.z = lU * 2.05;
-      if (!didHatch && time > 0.18) { didHatch = true; opts.onSound?.('hatch'); opts.onSound?.('escapeBay'); }
+      if (!didHatch && time > 0.22) { didHatch = true; opts.onSound?.('hatch'); opts.onSound?.('escapeBay'); }
+      if (!didCapVoice && time > 0.35) { didCapVoice = true; opts.onSound?.('voice', { speaker: 'Captain', text: "We're taking water — drop the rescue raft!", dur: 2.3 }); }
       for (let i = 0; i < steamList.length; i++) {
         const st = steamList[i], sp = (time * 1.1 + st.phase) % 1, sc = 0.95 + sp * 1.8;
         st.sp.position.set(hatchWorld.x + Math.sin(i * 3.1) * 0.45, hatchWorld.y + sp * 2.4, hatchWorld.z + Math.cos(i * 2.4) * 0.45);
-        st.sp.scale.set(sc, sc, 1); st.mat.opacity = lU * Math.sin(sp * Math.PI) * 0.18;
+        st.sp.scale.set(sc, sc, 1); st.mat.opacity = lU * Math.sin(sp * Math.PI) * 0.20;
       }
-      const dropU = THREE.MathUtils.clamp((time - 0.55) / 0.85, 0, 1);
+      for (let i = 0; i < crewSlice.length; i++) {
+        const m = crewSlice[i], tStart = 0.8 + i * 0.22, p = THREE.MathUtils.clamp((time - tStart) / 0.9, 0, 1);
+        m.root.visible = time >= tStart;
+        m.root.position.set(0, THREE.MathUtils.lerp(2.2, 3.65, p), 6.2); setCrewPose(m, 'climb', elapsed, i);
+      }
+      _vA.set(subOrigin.x + rX * 13.5 - fwdX * 8.2, 5.2, subOrigin.z + rZ * 13.5 - fwdZ * 8.2);
+      camera.position.lerp(_vA, Math.min(1, dt * 3.0)); camera.lookAt(hatchWorld);
+    } else if (time < BEAT_2_END) {
+      beat = 2; const u = (time - BEAT_1_END) / (BEAT_2_END - BEAT_1_END);
+      const dropU = THREE.MathUtils.clamp(u / 0.45, 0, 1);
       if (dropU < 1) {
         boat.root.position.set(THREE.MathUtils.lerp(subOrigin.x + rX * 3.1, _raftStart.x, dropU), THREE.MathUtils.lerp(savedSubPosY + 2.5, 0.06, dropU * dropU) + Math.sin(dropU * Math.PI) * 1.6, THREE.MathUtils.lerp(subOrigin.z + rZ * 3.1, _raftStart.z, dropU));
         boat.root.rotation.set(0, boatYaw, THREE.MathUtils.lerp(-0.45, 0, dropU));
       } else {
-        if (!didSplash) { didSplash = true; opts.onSplash?.(_raftStart.x, _raftStart.z, 6.2, 0.9); opts.onSound?.('spray'); }
+        if (!didSplash) { didSplash = true; opts.onSplash?.(_raftStart.x, _raftStart.z, 6.2, 0.95); opts.onSound?.('spray'); }
         applyWaveBuoyancy(boat.root, _raftStart.x, _raftStart.z, boatYaw, elapsed);
       }
       for (let i = 0; i < crewSlice.length; i++) {
-        const m = crewSlice[i], tStart = 0.5 + i * 0.22, p = THREE.MathUtils.clamp((time - tStart) / 1.15, 0, 1);
-        m.root.visible = time >= tStart;
-        if (p < 0.45) { m.root.position.set(0, THREE.MathUtils.lerp(2.2, 3.65, p / 0.45), 6.2); setCrewPose(m, 'climb', elapsed, i); }
-        else if (p < 0.98) {
+        const m = crewSlice[i], p = THREE.MathUtils.clamp((u - 0.12 - i * 0.10) / 0.55, 0, 1);
+        m.root.visible = true;
+        if (p < 0.96) {
           if (m.root.parent !== boat.root) boat.root.add(m.root);
-          m.root.position.lerpVectors(_boardStart, boat.anchors[i], (p - 0.45) / 0.53); m.root.rotation.set(0, Math.PI, 0); setCrewPose(m, 'climb', elapsed, i);
+          m.root.position.lerpVectors(_boardStart, boat.anchors[i], p); m.root.rotation.set(0, Math.PI, 0); setCrewPose(m, 'climb', elapsed, i);
         } else { if (m.root.parent !== boat.root) boat.root.add(m.root); m.root.position.copy(boat.anchors[i]); m.root.rotation.set(0, Math.PI, 0); setCrewPose(m, 'seated', elapsed, i); }
       }
-      _vA.set(subOrigin.x + rX * 14.5 - fwdX * 8.5, 5.0, subOrigin.z + rZ * 14.5 - fwdZ * 8.5);
-      _look.lerpVectors(hatchWorld, _raftStart, 0.35); _look.y = 2.0;
+      _vA.set(subOrigin.x + rX * 14.8 - fwdX * 6.5, 4.7, subOrigin.z + rZ * 14.8 - fwdZ * 6.5);
+      _look.lerpVectors(hatchWorld, _raftStart, 0.48); _look.y = 1.9;
       camera.position.lerp(_vA, Math.min(1, dt * 3.0)); camera.lookAt(_look);
     } else {
-      beat = 2; const u = THREE.MathUtils.smoothstep((time - BEAT_1_END) / (TOTAL_DUR - BEAT_1_END), 0, 1);
-      if (!didHorn) { didHorn = true; opts.onSound?.('surrender'); }
-      pack.flags.setVisible(true); for (let i = 0; i < steamList.length; i++) steamList[i].mat.opacity = Math.max(0, 0.14 * (1 - u));
+      beat = 3; const u = THREE.MathUtils.smoothstep((time - BEAT_2_END) / (TOTAL_DUR - BEAT_2_END), 0, 1);
+      if (!didHorn) { didHorn = true; opts.onSound?.('surrender'); opts.onSound?.('voice', { speaker: 'Enemy', text: 'White flag spotted — hold fire!', dur: 2.2 }); }
+      pack.flags.setVisible(true); for (let i = 0; i < steamList.length; i++) steamList[i].mat.opacity = Math.max(0, 0.16 * (1 - u));
       const rx = THREE.MathUtils.lerp(_raftStart.x, _raftEnd.x, u), rz = THREE.MathUtils.lerp(_raftStart.z, _raftEnd.z, u);
       applyWaveBuoyancy(boat.root, rx, rz, boatYaw, elapsed);
       for (let i = 0; i < crewSlice.length; i++) {
@@ -176,13 +181,12 @@ export function createSurrenderCutscene(
       }
       if (savedShipValid) ship.parts.root.position.set(savedShipX + (_raftEnd.x - savedShipX) * u * 0.25, ship.parts.root.position.y, savedShipZ + (_raftEnd.z - savedShipZ) * u * 0.25);
       _vB.subVectors(_raftEnd, subOrigin).setY(0).normalize();
-      _vA.set(rx + _vB.x * THREE.MathUtils.lerp(11.5, 22.0, u) + _vB.z * 8.4, THREE.MathUtils.lerp(4.0, 7.6, u), rz + _vB.z * THREE.MathUtils.lerp(11.5, 22.0, u) - _vB.x * 8.4);
+      _vA.set(rx + _vB.x * THREE.MathUtils.lerp(11.5, 22.0, u) + _vB.z * 8.4, THREE.MathUtils.lerp(4.0, 7.8, u), rz + _vB.z * THREE.MathUtils.lerp(11.5, 22.0, u) - _vB.x * 8.4);
       _look.lerpVectors(boat.root.position, subOrigin, 0.42); _look.y = 1.9;
       camera.position.lerp(_vA, Math.min(1, dt * 2.8)); camera.lookAt(_look);
-      radioText = 'Enemy ship: Cease fire — white flag spotted.';
-      if (time > 4.35) fade = THREE.MathUtils.clamp((time - 4.35) / 0.65, 0, 1);
+      if (time > TOTAL_DUR - 0.55) fade = THREE.MathUtils.clamp((time - (TOTAL_DUR - 0.55)) / 0.55, 0, 1);
     }
-    return { active: true, beat, radioText, fade };
+    return { active: true, beat, radioText: '', fade };
   }
 
   function cleanup() {
@@ -193,7 +197,7 @@ export function createSurrenderCutscene(
     }
     if (savedShipValid && ship?.parts?.root) { ship.parts.root.position.x = savedShipX; ship.parts.root.position.z = savedShipZ; }
     if (opts.lightPool) { opts.lightPool.alarmGlow.intensity = 0; opts.lightPool.alarmGlow.color.setHex(savedAlarmHex); opts.lightPool.surrenderSpot.intensity = 0; }
-    active = false; ship = null; didHatch = false; didSplash = false; didHorn = false; savedShipValid = false; fxRoot.visible = false;
+    active = false; ship = null; didHatch = false; didSplash = false; didHorn = false; didCapVoice = false; savedShipValid = false; fxRoot.visible = false;
     const pack = cached?.surrenderPack; if (pack) { pack.bay.reset(); pack.boat.reset(); pack.flags.setVisible(false); pack.wreck.reset(); }
     sub?.parts?.escapeBay?.reset?.();
     for (const s of savedParents) { if (s.parent) s.parent.add(s.obj); s.obj.position.copy(s.pos); s.obj.rotation.copy(s.rot); s.obj.visible = s.vis; }

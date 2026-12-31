@@ -3,8 +3,8 @@ import { acquireCutsceneSprites } from './cutsceneSprites.ts';
 import { createSubWreckSplit } from '../models/subWreckSplit.ts';
 import type { LightPool } from '../game/lightPool.ts';
 
-const BEAT_1_END = 1.2;
-const TOTAL_DUR = 4.8;
+const BEAT_1_END = 1.8;
+const TOTAL_DUR = 6.2;
 const FIRE_N = 20;
 const SMOKE_N = 22;
 const FOAM_N = 26;
@@ -14,12 +14,12 @@ const _v = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quater
 const _origin = new THREE.Vector3();
 
 /**
- * Violent 4.8s Time's Up (0.0s) Submarine Destruction Cutscene:
- * - Beat 1 (0.0-1.2s): Violent camera shake inside Control Room as ruptured pipes
+ * Violent 6.2s Time's Up (0.0s) Submarine Destruction Cutscene:
+ * - Beat 1 (0.0-1.8s): Violent camera shake inside Control Room as ruptured pipes
  *   blast steam & flames across consoles, blinding orange-white detonation flash.
- * - Beat 2 (1.2-4.8s): Wide exterior detonation swaps intact sub for split-in-two
+ * - Beat 2 (1.8-6.2s): Wide exterior detonation swaps intact sub for split-in-two
  *   scorched wreck (`subWreckSplit.ts`), launches 24 tumbling debris chunks + towering
- *   fireball, smoke & foaming water plumes, and plunges both broken halves 40°-48°
+ *   fireball, smoke & foaming water plumes, and plunges both broken halves 40°-50°
  *   completely beneath the ocean waves until gone underwater.
  */
 export function createSubExplosionCutscene(
@@ -116,7 +116,8 @@ export function createSubExplosionCutscene(
     sub.parts.root.visible = true;
     wreckSplit.hide();
     root.visible = true; intRoot.visible = true;
-    opts.onSound('fireStart', 0.42); opts.onSound('hullCreak');
+    opts.onSound('fireStart', 0.42); opts.onSound('hullCreak'); opts.onSound('klaxon');
+    opts.onSound('voice', { speaker: 'Driver', text: 'Pressure hull rupturing — brace!', dur: 1.7 });
   }
 
   function update(dt: number, interiorCam: THREE.PerspectiveCamera | null): { active: boolean; beat: 1 | 2; flash: number; fade: number } {

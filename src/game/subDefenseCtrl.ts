@@ -37,7 +37,7 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
     onAlert: (txt, dur) => showAlert(txt, dur ?? 3.5), onCameraShake: (amt) => interior.addShake(amt),
     onHatchBreach: (ballastBlown) => { combat.startRaid(difficulty, getMultiplayerState().active); interior.setAutoRedAlert(true); if (ballastBlown) ballastBlowRequest = true; syncNet.sendSiege?.(0, 'INTERIOR_RAID'); },
     onRifleEquipped: (fromBackup) => { interior.escapeBay?.setRackRifleVisible(0, false); combat.equipCarbine(); showAlert(fromBackup ? 'Backup rifle ready!' : 'Rifle ready! Guard the doors!', 3.2); },
-    onHatchPatched: () => { rhib.releaseClamp(); rhib.allowAnotherRaid(); combat.stowCarbine(); combat.setHatchBrokenVisual(false); interior.escapeBay?.setRackRifleVisible(0, true); showAlert('Top door fixed to 60%! Safe to dive.', 3.5); syncNet.sendPatch?.(); },
+    onHatchPatched: () => { holdInteract = false; keyEHeld = false; rhib.releaseClamp(); rhib.allowAnotherRaid(); combat.stowCarbine(); combat.setHatchBrokenVisual(false); interior.escapeBay?.setRackRifleVisible(0, true); showAlert('Top door fixed to 60%! Safe to dive.', 3.5); syncNet.sendPatch?.(); },
   });
   const rhib = createRaiderRhib(worldScene, {
     canLaunch: () => !siege.isActive(),
@@ -103,7 +103,8 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
     difficulty = opts.diff;
     const allow = opts.playing && !opts.subDestroyed && !opts.subAbandoned && !opts.capMode;
     allowKeys = allow && !opts.inPeriscope;
-    if (!allow) { hudData.visible = false; hud.update(hudData); return { equipped: false, hatchBroken: false, crewLost: false, raidBarActive: false, crawlSpeedScale: 1, touchMoveX: 0, touchMoveY: 0 }; }
+    if (!allow) { holdInteract = false; keyEHeld = false; touchMoveX = 0; touchMoveY = 0; hudData.visible = false; hud.update(hudData); return { equipped: false, hatchBroken: false, crewLost: false, raidBarActive: false, crawlSpeedScale: 1, touchMoveX: 0, touchMoveY: 0 }; }
+    if (opts.inPeriscope) { holdInteract = false; keyEHeld = false; }
     if (alertTimer > 0) alertTimer = Math.max(0, alertTimer - dt);
     if (repelledTimer > 0) repelledTimer = Math.max(0, repelledTimer - dt);
     if (diveWarnCd > 0) diveWarnCd -= dt;

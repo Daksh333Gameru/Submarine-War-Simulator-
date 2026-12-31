@@ -72,7 +72,7 @@ export function createSquadMedicalHud(parentEl: HTMLElement, cb: SquadMedicalHud
       <span data-sm-ctx-sub class="hidden font-telemetry text-[11px] text-slate-200 whitespace-nowrap"></span>
     </button>
 
-    <div data-sm-belt class="pointer-events-auto hidden fixed left-1/2 bottom-[max(0.95rem,env(safe-area-inset-bottom))] -translate-x-1/2 flex items-center gap-2">
+    <div data-sm-belt class="pointer-events-auto hidden fixed left-[max(7.6rem,calc(env(safe-area-inset-left)+7.1rem))] bottom-[max(0.95rem,env(safe-area-inset-bottom))] flex items-center gap-2">
       <button type="button" data-sm-bandage class="min-h-[36px] px-3 rounded-full bg-[#041522]/90 border border-teal-300/60 font-display text-[11px] font-bold text-teal-100 cursor-pointer flex items-center gap-1.5 shadow-lg whitespace-nowrap">
         <span class="text-teal-300">+</span><span data-sm-bd-txt>Bandage (0)</span><span data-sm-bd-key class="text-slate-300 text-[11px]">[H]</span>
       </button>

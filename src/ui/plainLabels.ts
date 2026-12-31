@@ -15,6 +15,7 @@ export const PLAIN_LABELS = {
   reloading: 'Reloading...',
   aim: 'Aim',
   drive: 'Drive',
+  driveSub: 'Drive Submarine',
   driveShip: 'Drive Ship',
   driverOrders: 'Driver Orders',
   maxSpeed: 'Max Speed',

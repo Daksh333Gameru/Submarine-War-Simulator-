@@ -124,6 +124,7 @@ export function createFireCrisisCutscene(
     root.visible = true;
     onSound('fireStart', 0.28);
     onSound('klaxon');
+    onSound('voice', { speaker: 'Sonar', text: 'Hull failing — abandon submarine or surrender!', dur: 3.0 });
     burstSparks(4);
   }
 

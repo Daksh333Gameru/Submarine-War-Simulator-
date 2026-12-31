@@ -197,9 +197,12 @@ export function createDeckHijack(
       for (let i = 0; i < allies.length; i++) {
         const a = allies[i]; if (!a.member?.root?.visible) continue;
         const mm = medical?.squad[i + 1]; if (mm?.bledOut) continue;
-        _barPos.set(a.member.root.position.x, DECK_Y + (mm?.downed ? 1.15 : 1.98), a.member.root.position.z).applyMatrix4(ship.parts.root.matrixWorld);
-        if (mm?.downed) healthBars.pushDownedBadge(_barPos, camera, mm.bleedoutSec, false);
-        else if (mm && mm.hp < 99.9) healthBars.pushWorldBar(_barPos, camera, mm.hp / mm.maxHp, 'ally', false);
+        const ax = a.member.root.position.x, az = a.member.root.position.z, ay = DECK_Y + (mm?.downed ? 1.15 : 1.98);
+        _lOrig.set(px, DECK_Y + eyeHeight, pz); _eDir.set(ax - px, ay - 0.28 - _lOrig.y, az - pz); const dA = _eDir.length(); if (dA > 0.1) _eDir.divideScalar(dA);
+        const aOcc = dA > 0.5 && raycastDeckObstacle(_lOrig, _eDir, Math.max(0.1, dA - 0.35), bridge.isDoorOpen(), _obsHit, _obsNorm) !== null;
+        _barPos.set(ax, ay, az).applyMatrix4(ship.parts.root.matrixWorld);
+        if (mm?.downed) healthBars.pushDownedBadge(_barPos, camera, mm.bleedoutSec, aOcc);
+        else if (mm && mm.hp < 99.9) healthBars.pushWorldBar(_barPos, camera, mm.hp / mm.maxHp, 'ally', aOcc);
       }
     }
     const bridgeReady = guardsAlive === 0;

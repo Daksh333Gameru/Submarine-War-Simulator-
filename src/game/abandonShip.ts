@@ -159,7 +159,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
       return false;
     }
     if (state === 'EXPLOSION') { const res = explosion.update(dt, intCam); expBeat = res.beat; hud.setBlastFlash(res.flash); hud.setFade(res.fade); return res.beat === 2; }
-    if (state === 'DEPLOY_CUTSCENE') { const res = deploy.update(dt, deps.camera, deps.submarine.state.position, deps.submarine.state.heading || 0, intCam); return res.beat === 2; }
+    if (state === 'DEPLOY_CUTSCENE') { const res = deploy.update(dt, deps.camera, deps.submarine.state.position, deps.submarine.state.heading || 0, intCam); return res.beat === 3; }
     if (state === 'SDV_ESCAPE') { const res = sdv.update(dt); hud.updateSdv(res.hud); if (res.outcome === 'fail') fail(); return true; }
     if (state === 'BOARDING_SHIP') { try { if (board.update(dt)) startDeck(); } catch (e) { console.error('[AbandonShip] board.update:', e); startDeck(); } return true; }
     if (state === 'DECK_HIJACK') {
@@ -187,8 +187,8 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     triggerCallHelp: () => deck.triggerCallHelp(), setDeckContextHold: (on: boolean) => deck.setContextHold(on),
     isDeckActive: () => state === 'DECK_HIJACK',
     getBridge: () => bridge, getCrewAI: () => crewAI, getState: () => state,
-    ownsInteriorScene: () => state === 'ALERT' || (state === 'EXPLOSION' && expBeat === 1) || (state === 'DEPLOY_CUTSCENE' && deploy.getBeat() === 1),
-    ownsCamera: () => (state === 'EXPLOSION' && expBeat === 2) || (state === 'DEPLOY_CUTSCENE' && deploy.getBeat() === 2) || state === 'SDV_ESCAPE' || state === 'BOARDING_SHIP' || state === 'DECK_HIJACK' || state === 'BREACH_CUTSCENE' || state === 'SURRENDER',
+    ownsInteriorScene: () => state === 'ALERT' || (state === 'EXPLOSION' && expBeat === 1) || (state === 'DEPLOY_CUTSCENE' && deploy.getBeat() <= 2),
+    ownsCamera: () => (state === 'EXPLOSION' && expBeat === 2) || (state === 'DEPLOY_CUTSCENE' && deploy.getBeat() === 3) || state === 'SDV_ESCAPE' || state === 'BOARDING_SHIP' || state === 'DECK_HIJACK' || state === 'BREACH_CUTSCENE' || state === 'SURRENDER',
     isBlockingDefeat: () => state !== 'IDLE' && state !== 'FAILED',
     dispose() { cleanup(true); fireCrisis?.dispose(); explosion.dispose(); deploy.dispose(); sdv.dispose(); board.dispose(); breach.dispose(); deck.dispose(); surrender.dispose(); crewAI.dispose(); bridge.dispose(); hud.dispose(); },
   };

@@ -55,7 +55,7 @@ export function createInteriorHud(parentEl, options) {
     if (hasStation) {
       els.promptBtn.textContent = nearby === 'periscope'
         ? (isTouch ? 'Use Periscope' : 'Use Periscope [F]')
-        : (isTouch ? 'Drive Ship' : 'Drive Ship [E]');
+        : (isTouch ? 'Drive Submarine' : 'Drive Submarine [E]');
     }
     if (hasCrew) {
       els.crewBtn.textContent = nearbyCrew === 'helmsman' ? 'Driver Orders' : 'Torpedoes';

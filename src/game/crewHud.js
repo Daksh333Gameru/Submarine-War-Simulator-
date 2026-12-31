@@ -48,7 +48,7 @@ export function createCrewHud(parentEl, callbacks = {}) {
       </div>
 
       <div class="grid grid-cols-2 gap-1 pt-1 border-t border-slate-600/40">
-        <button type="button" data-ord="take_helm" class="min-h-[32px] rounded-lg bg-cyan-500/25 hover:bg-cyan-400/35 border border-cyan-300/40 text-[11px] font-display font-bold text-cyan-50 cursor-pointer">Drive Ship</button>
+        <button type="button" data-ord="take_helm" class="min-h-[32px] rounded-lg bg-cyan-500/25 hover:bg-cyan-400/35 border border-cyan-300/40 text-[11px] font-display font-bold text-cyan-50 cursor-pointer">Drive Submarine</button>
         <button type="button" data-ord="back" class="min-h-[32px] rounded-lg bg-slate-800/85 hover:bg-slate-700 border border-slate-500/35 text-[11px] font-medium text-slate-200 cursor-pointer">Close</button>
       </div>
     </div>

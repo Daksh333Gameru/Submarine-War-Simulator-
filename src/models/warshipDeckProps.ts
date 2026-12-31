@@ -147,14 +147,14 @@ export function buildWarshipDeckProps(deckY: number, crateSlots: readonly [numbe
   const deckMat = getDeckMetalMat({ color: 0x525f6c, roughness: 0.68, metalness: 0.40, normalScale: 0.62 });
   const darkMat = getDiamondPlateMat({ color: 0x2c343e, roughness: 0.58, metalness: 0.58, normalScale: 0.70 });
   const claspMat = getGunmetalMat({ color: 0x8a99a8, roughness: 0.30, metalness: 0.86, normalScale: 0.40 });
-  const stripeMat = getHullSteelMat({ color: 0xa69454, roughness: 0.72, metalness: 0.16, normalScale: 0.35 });
+  const stripeMat = getGunmetalMat({ color: 0x6f684e, roughness: 0.68, metalness: 0.28, normalScale: 0.42 });
   const rhibHullMat = getHullSteelMat({ color: 0xa4aeb8, roughness: 0.52, metalness: 0.20, normalScale: 0.35 });
   const rhibTubeMat = getDeckMetalMat({ color: 0x2d353e, roughness: 0.86, metalness: 0.08, normalScale: 0.45 });
 
   // 1. Beveled cover crates & angled armored bulkheads matching DECK_CRATE_SLOTS
   crateSlots.forEach(([x, z], i) => {
     const prop = i % 2 === 0
-      ? buildAmmoCrate(trk, i === 0 ? oliveMat : deckMat, darkMat, claspMat, stripeMat)
+      ? buildAmmoCrate(trk, i === 2 ? darkMat : oliveMat, darkMat, claspMat, stripeMat)
       : buildArmoredBulkhead(trk, deckMat, darkMat, claspMat);
     prop.position.set(x, deckY, z);
     root.add(prop);
