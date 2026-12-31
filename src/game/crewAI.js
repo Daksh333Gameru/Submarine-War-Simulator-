@@ -220,14 +220,14 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
     }
   }
 
-  function update(dt, elapsed, station, inputState, subState, ships, alertLevel, weaponStatus, interiorVisible, charges = null) {
+  function update(dt, elapsed, station, inputState, subState, ships, alertLevel, weaponStatus, interiorVisible, charges = null, poseOverrides = null) {
     if (!active || (subState && subState.abandoned)) return;
     if ((station === 'helm') !== (helmOwner === 'PLAYER')) {
       setHelmOwner(station === 'helm' ? 'PLAYER' : 'CREW', subState, inputState);
     }
     updateAutopilot(dt, inputState, subState, charges, ships);
     callouts.update(dt, elapsed, getScaledDiffCfg(), ships, alertLevel, subState, weaponStatus);
-    if (interiorVisible) animateCrewActors(actors, dt, elapsed, station, subState);
+    if (interiorVisible) animateCrewActors(actors, dt, elapsed, station, subState, poseOverrides);
   }
 
   function dispose() {

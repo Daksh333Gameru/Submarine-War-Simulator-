@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createEscapeCapsuleModel, type CapsuleStatus, type EscapeCapsuleModel } from '../models/escapeCapsuleModel.ts';
 import { getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 import { createThirdPersonCarbine, type ThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
+import { createFirstAidBox, type FirstAidBox } from './firstAidBox.ts';
 
 export const POD_X_POSITIONS = [-1.62, -0.54, 0.54, 1.62] as const;
 export const POD_Z_POS = 20.15;
@@ -16,6 +17,7 @@ export interface EscapeArmoryBay {
   root: THREE.Group;
   rackRifles: THREE.Group[];
   capsules: EscapeCapsuleModel[];
+  firstAidBox: FirstAidBox;
   setRackRifleVisible: (idx: number, visible: boolean) => void;
   setPodDoorOpen: (idx: number, open01: number) => void;
   setPodStatus: (idx: number, status: CapsuleStatus) => void;
@@ -189,18 +191,24 @@ export function createEscapeArmoryBay(_textures: any): EscapeArmoryBay {
     add(new THREE.CylinderGeometry(0.11, 0.11, 0.95, 10), pipeYellowMat, 2.24, 0.95, 16.2 + i * 0.72);
   }
 
+  // 4. Wall-Mounted Naval First Aid Box (Starboard side, clear of doorway, O2 bench & POD 01–04)
+  const firstAidBox = createFirstAidBox();
+  root.add(firstAidBox.root);
+
   const resetBay = () => {
     for (let i = 0; i < 4; i++) {
       rackRifles[i].visible = true;
       capsules[i].setDoorOpen(1.0);
       capsules[i].setStatus('standby');
     }
+    firstAidBox.reset();
   };
 
   return {
     root,
     rackRifles,
     capsules,
+    firstAidBox,
     setRackRifleVisible: (idx, vis) => { if (rackRifles[idx]) rackRifles[idx].visible = vis; },
     setPodDoorOpen: (idx, open01) => { capsules[idx]?.setDoorOpen(open01); },
     setPodStatus: (idx, status) => { capsules[idx]?.setStatus(status); },
@@ -212,6 +220,7 @@ export function createEscapeArmoryBay(_textures: any): EscapeArmoryBay {
     dispose() {
       rackCarbines.forEach((c) => c.dispose());
       capsules.forEach((c) => c.dispose());
+      firstAidBox.dispose();
       disposables.forEach((d) => d.dispose());
     },
   };

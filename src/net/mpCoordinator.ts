@@ -34,7 +34,11 @@ export function createMpCoordinator(deps: MpCoordinatorDeps) {
     onSonarPing: deps.onSonarPing,
     onSfxEvent: (k) => { if (k === 'ping') deps.onSonarPing(); },
   });
-  const hijackSync = createHijackSync({ onPhaseChange: (p) => deps.onPhaseSync(p) });
+  const hijackSync = createHijackSync({
+    onPhaseChange: (p) => deps.onPhaseSync(p),
+    onPlayerDowned: () => radioComms.showNotice('[SQUAD]', 'Teammate knocked — needs revive!'),
+    onPlayerRevived: () => radioComms.showNotice('[SQUAD]', 'Teammate revived!'),
+  });
   const cutsceneVote = createCutsceneVote({
     onStatus: (st) => deps.onSkipLabel(st.label),
     onApproved: deps.onSkipApproved,
@@ -102,6 +106,9 @@ export function createMpCoordinator(deps: MpCoordinatorDeps) {
       else cutsceneVote.castVote();
     },
     requestBreachDoor: () => hijackSync.requestBreachDoor(),
+    notifyDowned: () => { if (getMultiplayerState().active) hijackSync.sendPlayerDowned(); },
+    notifyRevived: (peerId = 'local') => { if (getMultiplayerState().active) hijackSync.sendPlayerRevived(peerId); },
+    pingCallForHelp: () => { if (getMultiplayerState().active) { hijackSync.sendPlayerDowned(); radioComms.showNotice('[SQUAD]', 'Help ping sent to squad!'); } },
     canOperateBridgeStation: (role: 'captain' | 'helmsman' | 'weapons') => bridgeSync.canOperateBridgeStation(role),
     bindDefense: (cb: { onRhib: (id: string, x: number, z: number) => void; onSiege: (hp: number, ph: string) => void; onDoor: (i: number, s: boolean) => void; onPatch: () => void }) => {
       subSync.setCallbacks({ onFireTorpedo: deps.onFireTorpedo, onSonarPing: deps.onSonarPing, onSfxEvent: (k) => { if (k === 'ping') deps.onSonarPing(); }, onDefRhib: cb.onRhib, onDefSiege: cb.onSiege, onDefDoor: cb.onDoor, onDefPatch: cb.onPatch });

@@ -164,14 +164,14 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
   function resize(width, height) { camera.aspect = Math.max(1, width) / Math.max(1, height); camera.updateProjectionMatrix(); }
   let lastScreenDraw = 0;
 
-  function update(dt, elapsed, walkInput, sub, weaponStatus, closedDoorZs = null) {
+  function update(dt, elapsed, walkInput, sub, weaponStatus, closedDoorZs = null, speedScale = 1) {
     if (!active) return;
     if (station === 'walk') {
-      const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
+      const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw), ws = WALK_SPEED * speedScale;
       const inX = walkInput.walkX || 0, inZ = walkInput.walkZ || 0, mag = Math.hypot(inX, inZ);
       const normX = mag > 1 ? inX / mag : inX, normZ = mag > 1 ? inZ / mag : inZ;
-      player.vx = THREE.MathUtils.damp(player.vx, (normX * cosY - normZ * sinY) * WALK_SPEED, 11, dt);
-      player.vz = THREE.MathUtils.damp(player.vz, (-normX * sinY - normZ * cosY) * WALK_SPEED, 11, dt);
+      player.vx = THREE.MathUtils.damp(player.vx, (normX * cosY - normZ * sinY) * ws, 11, dt);
+      player.vz = THREE.MathUtils.damp(player.vz, (-normX * sinY - normZ * cosY) * ws, 11, dt);
       const prevX = player.x, prevZ = player.z, res = resolveInteriorMove(prevX, prevZ, prevX + player.vx * dt, prevZ + player.vz * dt, closedDoorZs);
       player.x = res.x; player.z = res.z;
       player.room = player.z < -6.2 ? 'Torpedo Room' : player.z <= 4.2 ? 'Control Room' : player.z <= 8.4 ? 'Crew Quarters' : player.z <= 14.2 ? 'Engine Room' : 'Escape Bay';

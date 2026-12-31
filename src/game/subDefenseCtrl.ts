@@ -7,99 +7,65 @@ import { getMultiplayerState } from '../net/squadNet.ts';
 import { isTypingTarget } from '../input/inputMode.ts';
 import { PLAIN_LABELS } from '../ui/plainLabels.ts';
 import type { HealthBarSystem } from '../ui/healthBarSystem.ts';
+import type { MedicalSystem } from './medicalSystem.ts';
+import type { SquadReviveAi } from './squadReviveAi.ts';
+import type { SquadMedicalHud } from '../ui/squadMedicalHud.ts';
+import { FIRST_AID_WORLD_POS } from '../interior/firstAidBox.ts';
 
 export interface SubDefenseDeps {
-  container: HTMLElement;
-  worldScene: any;
-  interior: any;
-  audio: any;
-  domElement: HTMLElement;
-  healthBars?: HealthBarSystem;
-  onSyncCoins?: (balance: number) => void;
-  onCrewLost?: () => void;
+  container: HTMLElement; worldScene: any; interior: any; audio: any; domElement: HTMLElement;
+  healthBars?: HealthBarSystem; medical?: MedicalSystem; reviveAi?: SquadReviveAi; squadHud?: SquadMedicalHud;
+  onSyncCoins?: (balance: number) => void; onCrewLost?: () => void; onCallForHelp?: () => void;
 }
+const _dirArrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'] as const;
 
-/**
- * Clean single orchestrator for Part 3 (Persistent Raider Boat -> Top Door Siege
- * -> Inside-Submarine 5-Room FPS Defense -> [E] Fix Top Door recovery).
- * Keeps main.js concise and strictly under 250 lines.
- */
+/** Orchestrator for Part 3 (Raider Boat -> Top Door Siege -> Sub FPS) + Part 4 Medical/First Aid Box. */
 export function createSubDefenseCtrl(deps: SubDefenseDeps) {
-  const { container, worldScene, interior, audio, domElement } = deps;
+  const { container, worldScene, interior, audio, domElement, medical, reviveAi, squadHud } = deps;
+  const firstAidBox = interior.escapeBay?.firstAidBox;
   let alertText = '', alertTimer = 0, repelledTimer = 0, holdInteract = false, keyEHeld = false;
-  let touchMoveX = 0, touchMoveY = 0, diveWarnCd = 0;
-  let difficulty = 'normal';
-  let onCrewLostFired = false;
-  let syncNet: {
-    sendRhib?: (shipId: string, x: number, z: number) => void;
-    sendSiege?: (hp: number, phase: string) => void;
-    sendDoor?: (idx: number, sealed: boolean) => void;
-    sendPatch?: () => void;
-  } = {};
+  let touchMoveX = 0, touchMoveY = 0, diveWarnCd = 0, difficulty = 'normal', onCrewLostFired = false;
+  let ballastBlowRequest = false, lastActionPos = { x: 0, z: 0 };
+  let syncNet: { sendRhib?: (s: string, x: number, z: number) => void; sendSiege?: (hp: number, p: string) => void; sendDoor?: (i: number, s: boolean) => void; sendPatch?: () => void } = {};
   const showAlert = (txt: string, dur = 3.5) => { alertText = txt; alertTimer = dur; };
 
-  const combat = createSubInteriorCombat(
-    interior.scene, interior.camera, domElement,
-    (k, a) => audio.playAbandon(k, a),
-    (amt) => interior.addShake(amt),
-  );
-
+  const combat = createSubInteriorCombat(interior.scene, interior.camera, domElement, (k, a) => audio.playAbandon(k, a), (amt) => interior.addShake(amt), medical, reviveAi);
   const siege = createSubHatchSiege({
-    getAudioCtx: () => audio.getRawContext?.() ?? null,
-    getAudioOut: () => audio.getMasterBus?.() ?? null,
-    onAlert: (txt, dur) => showAlert(txt, dur ?? 3.5),
-    onCameraShake: (amt) => interior.addShake(amt),
-    onHatchBreach: (ballastBlown) => {
-      const mpSt = getMultiplayerState();
-      combat.startRaid(difficulty, mpSt.active);
-      interior.setAutoRedAlert(true);
-      if (ballastBlown) ballastBlowRequest = true;
-      syncNet.sendSiege?.(0, 'INTERIOR_RAID');
-    },
-    onRifleEquipped: (fromBackup) => {
-      interior.escapeBay?.setRackRifleVisible(0, false);
-      combat.equipCarbine();
-      showAlert(fromBackup ? 'Backup rifle ready!' : 'Rifle ready! Guard the doors!', 3.2);
-    },
-    onHatchPatched: () => {
-      rhib.releaseClamp();
-      rhib.allowAnotherRaid();
-      combat.stowCarbine();
-      combat.setHatchBrokenVisual(false);
-      interior.escapeBay?.setRackRifleVisible(0, true);
-      showAlert('Top door fixed to 60%! Safe to dive.', 3.5);
-      syncNet.sendPatch?.();
-    },
+    getAudioCtx: () => audio.getRawContext?.() ?? null, getAudioOut: () => audio.getMasterBus?.() ?? null,
+    onAlert: (txt, dur) => showAlert(txt, dur ?? 3.5), onCameraShake: (amt) => interior.addShake(amt),
+    onHatchBreach: (ballastBlown) => { combat.startRaid(difficulty, getMultiplayerState().active); interior.setAutoRedAlert(true); if (ballastBlown) ballastBlowRequest = true; syncNet.sendSiege?.(0, 'INTERIOR_RAID'); },
+    onRifleEquipped: (fromBackup) => { interior.escapeBay?.setRackRifleVisible(0, false); combat.equipCarbine(); showAlert(fromBackup ? 'Backup rifle ready!' : 'Rifle ready! Guard the doors!', 3.2); },
+    onHatchPatched: () => { rhib.releaseClamp(); rhib.allowAnotherRaid(); combat.stowCarbine(); combat.setHatchBrokenVisual(false); interior.escapeBay?.setRackRifleVisible(0, true); showAlert('Top door fixed to 60%! Safe to dive.', 3.5); syncNet.sendPatch?.(); },
   });
-
   const rhib = createRaiderRhib(worldScene, {
     canLaunch: () => !siege.isActive(),
-    onLaunch: (shipId, x, z) => {
-      showAlert(`${PLAIN_LABELS.enemyBoatComing} — dive deep to hide!`, 3.5);
-      audio.playAlertCue('ping');
-      syncNet.sendRhib?.(shipId, x, z);
-    },
+    onLaunch: (shipId, x, z) => { showAlert(`${PLAIN_LABELS.enemyBoatComing} — dive deep to hide!`, 3.5); audio.playAlertCue('ping'); syncNet.sendRhib?.(shipId, x, z); },
     onSearchStart: () => showAlert('Enemy boat searching surface — stay deep!', 3.5),
     onRelock: () => { showAlert('Enemy boat spotted you again — dive deep!', 3.5); audio.playAlertCue('ping'); },
     onDisengaged: () => showAlert('Enemy boat left the area!', 3.5),
-    onClamp: () => {
-      siege.startSiege();
-      syncNet.sendSiege?.(100, 'HATCH_SIEGE');
-    },
+    onClamp: () => { siege.startSiege(); syncNet.sendSiege?.(100, 'HATCH_SIEGE'); },
   });
 
-  let ballastBlowRequest = false;
-  let lastActionPos = { x: 0, z: 0 };
-
+  const triggerCallHelp = () => {
+    if (!medical?.squad[0].downed) return;
+    deps.onCallForHelp?.();
+    const name = reviveAi?.callForHelp();
+    medical.setToast(name ? `${name} is coming to help!` : medical.getTotalMedkits() <= 0 ? 'No Medkits remaining!' : 'No crewmates standing!', 2.2);
+  };
   const triggerDoorToggle = () => {
     const nd = combat.getNearbyDoor(lastActionPos.x, lastActionPos.z);
-    if (siege.isActive() && nd >= 0) {
-      const sealed = combat.toggleDoor(nd);
-      syncNet.sendDoor?.(nd, sealed);
-    }
+    if (siege.isActive() && nd >= 0) { const sealed = combat.toggleDoor(nd); syncNet.sendDoor?.(nd, sealed); }
+  };
+  const triggerFirstAidBox = () => {
+    if (!firstAidBox || !medical) return;
+    if (!firstAidBox.isOpen()) firstAidBox.setOpen(true);
+    medical.restockFromBox();
   };
   const triggerContextAction = () => {
     const px = lastActionPos.x, pz = lastActionPos.z;
+    if (medical?.squad[0].downed) { triggerCallHelp(); return; }
+    if (reviveAi && medical && reviveAi.findNearbyDownedAlly(px, pz) >= 1) return;
+    if (firstAidBox?.isNear(px, pz)) { triggerFirstAidBox(); return; }
     if (siege.isNearArmoryRack(px, pz)) { siege.grabRifle(false); return; }
     triggerDoorToggle();
   };
@@ -112,62 +78,50 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
     raidersAlive: 0, raidersTotal: 0, promptText: '', promptProgress01: 0, doorPromptText: '',
     wpLabel: PLAIN_LABELS.gunRoom, wpVisible: false, alertText: '', alertTimer: 0, repelledBannerTimer: 0,
   };
-
   const hud = createSubDefenseHud(container, {
     onMove: (x, y) => { touchMoveX = x; touchMoveY = y; },
     onLookDelta: (dx, dy) => combat.applyLookDelta(dx, dy, true, (dY, dP) => interior.applyLookDelta?.(dY, dP)),
-    onFire: (on) => combat.setTouchFire(on),
-    onScopeToggle: () => combat.toggleAds(),
-    onCrouchToggle: () => combat.toggleCrouch(),
-    onReload: () => combat.triggerReload(),
-    onActionTap: triggerContextAction,
-    onActionHold: (on) => { holdInteract = on; },
-    onDoorTap: triggerDoorToggle,
+    onFire: (on) => combat.setTouchFire(on), onScopeToggle: () => combat.toggleAds(), onCrouchToggle: () => combat.toggleCrouch(),
+    onReload: () => combat.triggerReload(), onActionTap: triggerContextAction, onActionHold: (on) => { holdInteract = on; }, onDoorTap: triggerDoorToggle,
   });
 
+  let allowKeys = false;
   const onKeyDown = (e: KeyboardEvent) => {
-    if (isTypingTarget(e.target)) return;
-    if (e.code === 'KeyE') {
-      keyEHeld = true;
-      if (!e.repeat && (siege.isActive() || rhib.getPhase() === 'APPROACHING')) triggerContextAction();
-    }
+    if (!allowKeys || isTypingTarget(e.target)) return;
+    if (e.code === 'KeyE') { keyEHeld = true; if (!e.repeat) triggerContextAction(); }
+    else if (e.code === 'KeyH' && !e.repeat && medical) { if (medical.startBandage()) combat.setAds(false); }
   };
   const onKeyUp = (e: KeyboardEvent) => { if (e.code === 'KeyE') keyEHeld = false; };
-  window.addEventListener('keydown', onKeyDown);
-  window.addEventListener('keyup', onKeyUp);
+  window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp);
 
   function update(dt: number, elapsed: number, opts: {
     playing: boolean; inPeriscope: boolean; subState: any; inputState: any;
     subDestroyed: boolean; subAbandoned: boolean; capMode: boolean; diff: string;
-  }): { equipped: boolean; hatchBroken: boolean; crewLost: boolean; raidBarActive: boolean; touchMoveX: number; touchMoveY: number } {
+  }): { equipped: boolean; hatchBroken: boolean; crewLost: boolean; raidBarActive: boolean; crawlSpeedScale: number; touchMoveX: number; touchMoveY: number } {
     difficulty = opts.diff;
     const allow = opts.playing && !opts.subDestroyed && !opts.subAbandoned && !opts.capMode;
-    if (!allow) {
-      hudData.visible = false; hud.update(hudData);
-      return { equipped: false, hatchBroken: false, crewLost: false, raidBarActive: false, touchMoveX: 0, touchMoveY: 0 };
-    }
+    allowKeys = allow && !opts.inPeriscope;
+    if (!allow) { hudData.visible = false; hud.update(hudData); return { equipped: false, hatchBroken: false, crewLost: false, raidBarActive: false, crawlSpeedScale: 1, touchMoveX: 0, touchMoveY: 0 }; }
     if (alertTimer > 0) alertTimer = Math.max(0, alertTimer - dt);
     if (repelledTimer > 0) repelledTimer = Math.max(0, repelledTimer - dt);
     if (diveWarnCd > 0) diveWarnCd -= dt;
-    const mpSt = getMultiplayerState();
-    const isHost = !mpSt.active || mpSt.isHost;
-
+    const mpSt = getMultiplayerState(), isHost = !mpSt.active || mpSt.isHost;
     const rStat = rhib.update(dt, elapsed, opts.subState, !opts.subDestroyed && !opts.subAbandoned);
-    const pPos = interior.getPlayerPos();
-    lastActionPos = pPos;
+    const pPos = interior.getPlayerPos(); lastActionPos = pPos;
     const sStat = siege.update(dt, opts.subState.depth || 0, holdInteract || keyEHeld, pPos.x, pPos.z, isHost);
 
-    // Emergency ballast blow on mid-dive breach + hard-lock depth while top door is broken
-    if (ballastBlowRequest) {
-      ballastBlowRequest = false; opts.inputState.depthTarget = 0; opts.subState.depthTarget = 0;
-      opts.subState.position.y = Math.min(-0.8, opts.subState.position.y + 4.5);
+    if (firstAidBox) {
+      firstAidBox.update(dt);
+      if (firstAidBox.isOpen() && Math.hypot(pPos.x - FIRST_AID_WORLD_POS.x, pPos.z - FIRST_AID_WORLD_POS.z) > 5.0) firstAidBox.setOpen(false);
     }
-    if (sStat.hatchBroken && opts.inputState.depthTarget > 0.5) {
-      opts.inputState.depthTarget = 0.0; opts.subState.depthTarget = 0.0;
-      if (diveWarnCd <= 0) { diveWarnCd = 3.2; showAlert('Top door broken! Patch it before diving!', 3.5); }
-    }
-    if (sStat.phase === 'PATCH_REQUIRED' && (holdInteract || keyEHeld) && siege.isNearPatchHatch(pPos.x, pPos.z) && Math.random() < dt * 8) {
-      combat.spawnPatchSparks();
+    if (ballastBlowRequest) { ballastBlowRequest = false; opts.inputState.depthTarget = 0; opts.subState.depthTarget = 0; opts.subState.position.y = Math.min(-0.8, opts.subState.position.y + 4.5); }
+    if (sStat.hatchBroken && opts.inputState.depthTarget > 0.5) { opts.inputState.depthTarget = 0; opts.subState.depthTarget = 0; if (diveWarnCd <= 0) { diveWarnCd = 3.2; showAlert('Top door broken! Patch it before diving!', 3.5); } }
+    if (sStat.phase === 'PATCH_REQUIRED' && (holdInteract || keyEHeld) && siege.isNearPatchHatch(pPos.x, pPos.z) && Math.random() < dt * 8) combat.spawnPatchSparks();
+
+    const nearDownIdx = reviveAi && medical && !medical.squad[0].downed && interior.isActive() ? reviveAi.findNearbyDownedAlly(pPos.x, pPos.z) : -1;
+    if (medical) {
+      medical.setPlayerReviveHold(nearDownIdx >= 1 && (holdInteract || keyEHeld) ? nearDownIdx : -1);
+      medical.update(dt);
     }
 
     const moving = Math.hypot(opts.inputState.walkX || 0, opts.inputState.walkZ || 0) > 0.12;
@@ -176,14 +130,8 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
       const eo = combat.getEyeOffset(), ro = combat.getRecoilOffsets();
       interior.camera.position.y += eo; interior.camera.rotation.x += ro.pitch; interior.camera.rotation.y += ro.yaw;
     }
-    if (deps.healthBars && interior.isActive() && !opts.inPeriscope && combat.isRaidActive()) {
-      combat.pushHealthBars(deps.healthBars, interior.camera);
-    }
-
-    if (cRes.cleared) {
-      siege.onBoardersCleared(); repelledTimer = 3.5;
-      const bal = addCoins(350); showCoinToast(container, 350); deps.onSyncCoins?.(bal);
-    }
+    if (deps.healthBars && interior.isActive() && !opts.inPeriscope && combat.isRaidActive()) combat.pushHealthBars(deps.healthBars, interior.camera);
+    if (cRes.cleared) { siege.onBoardersCleared(); repelledTimer = 3.5; const bal = addCoins(350); showCoinToast(container, 350); deps.onSyncCoins?.(bal); }
     if (cRes.crewLost && !onCrewLostFired) { onCrewLostFired = true; deps.onCrewLost?.(); }
 
     let promptText = '', promptProgress01 = 0, doorPromptText = '', wpVisible = false, wpLabel = '';
@@ -191,11 +139,33 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
     else if (siege.isNearPatchHatch(pPos.x, pPos.z)) { promptText = '[E] Fix Top Door (Hold)'; promptProgress01 = sStat.patchProgress01; }
     else if (siege.isNearBackupGrab(pPos.x, pPos.z)) { promptText = '[E] Backup Rifle (Hold)'; promptProgress01 = sStat.backupGrab01; }
     if (siege.isActive() && cRes.hud.nearDoorIdx >= 0) doorPromptText = cRes.hud.nearDoorSealed ? '[E] Open Door' : '[E] Seal Door';
+    if (sStat.phase !== 'IDLE' && !sStat.hasRifle && !siege.isNearArmoryRack(pPos.x, pPos.z)) { wpVisible = true; wpLabel = `${PLAIN_LABELS.gunRoom} · ${Math.round(Math.hypot(pPos.x - ARMORY_RACK_POS.x, pPos.z - ARMORY_RACK_POS.z))}m`; }
+    else if (sStat.phase === 'PATCH_REQUIRED' && !siege.isNearPatchHatch(pPos.x, pPos.z)) { wpVisible = true; wpLabel = `Top Door · ${Math.round(Math.hypot(pPos.x - HATCH_POS.x, pPos.z - HATCH_POS.z))}m`; }
 
-    if (sStat.phase !== 'IDLE' && !sStat.hasRifle && !siege.isNearArmoryRack(pPos.x, pPos.z)) {
-      wpVisible = true; wpLabel = `${PLAIN_LABELS.gunRoom} · ${Math.round(Math.hypot(pPos.x - ARMORY_RACK_POS.x, pPos.z - ARMORY_RACK_POS.z))}m`;
-    } else if (sStat.phase === 'PATCH_REQUIRED' && !siege.isNearPatchHatch(pPos.x, pPos.z)) {
-      wpVisible = true; wpLabel = `Top Door · ${Math.round(Math.hypot(pPos.x - HATCH_POS.x, pPos.z - HATCH_POS.z))}m`;
+    if (squadHud && medical) {
+      let ctxMain = '', ctxSub = '', rescuerText = '', rev01 = 0, revLbl = '';
+      if (nearDownIdx >= 1 && !opts.inPeriscope) {
+        const tm = medical.squad[nearDownIdx];
+        ctxMain = medical.getTotalMedkits() > 0 ? `[E] Revive ${tm.label} (Hold)` : `Need Medkit to Revive ${tm.label}`;
+        if (tm.reviveProgress > 0) { rev01 = tm.reviveProgress; revLbl = `Reviving ${tm.label}...`; }
+      } else if (firstAidBox?.isNear(pPos.x, pPos.z) && !opts.inPeriscope && !promptText) {
+        ctxMain = '[E] First Aid Box'; ctxSub = `Medkits: ${medical.locker.medkits} · Bandages: ${medical.locker.bandages}`;
+      }
+      if (medical.squad[0].downed && !medical.squad[0].bledOut) {
+        const inc = reviveAi?.getIncomingRescuer();
+        if (inc) {
+          const ang = Math.atan2(inc.dx, inc.dz) - (interior.camera.rotation.y || 0);
+          const ai = ((Math.round((Math.atan2(-Math.sin(ang), Math.cos(ang)) * 4) / Math.PI) % 8) + 8) % 8;
+          rescuerText = `${_dirArrows[ai]} ${inc.label} coming to help · ${inc.distM}m`;
+        }
+        if (medical.squad[0].reviveProgress > 0) { rev01 = medical.squad[0].reviveProgress; revLbl = 'Being revived...'; }
+      }
+      squadHud.update({
+        suppressOverlay: opts.inPeriscope, combatMode: combat.isEquipped() || combat.isRaidActive(),
+        squad: medical.squad, beltMedkits: medical.belt.medkits, beltBandages: medical.belt.bandages,
+        bandage01: medical.getBandage01(), revive01: rev01, reviveLabel: revLbl, healPulse: medical.getHealPulse(),
+        toastText: medical.getToast(), contextPrompt: ctxMain, contextSub: ctxSub, rescuerText, noMedkitsWarn: medical.getTotalMedkits() <= 0,
+      });
     }
 
     const raidBarActive = sStat.phase !== 'IDLE' || combat.isEquipped();
@@ -203,33 +173,29 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
     hudData.rhibPhase = rStat.phase; hudData.rhibDistM = rStat.distM; hudData.rhibSide = rStat.sideLabel; hudData.rhibSearchLeft = rStat.searchTimeLeft;
     hudData.siegePhase = sStat.phase; hudData.hatchHp = sStat.hatchHp; hudData.c4Armed = sStat.c4Armed;
     hudData.equipped = combat.isEquipped(); hudData.inPeriscope = opts.inPeriscope;
-    hudData.playerHp = cRes.hud.playerHp;
-    hudData.subHpPct = opts.subState.maxHull ? (opts.subState.hull / opts.subState.maxHull) * 100 : (opts.subState.hull ?? 100);
+    hudData.playerHp = cRes.hud.playerHp; hudData.subHpPct = opts.subState.maxHull ? (opts.subState.hull / opts.subState.maxHull) * 100 : (opts.subState.hull ?? 100);
     hudData.ammo = cRes.hud.ammo; hudData.magSize = cRes.hud.magSize; hudData.reloading = cRes.hud.reloading;
     hudData.crouched = cRes.hud.crouched; hudData.adsActive = cRes.hud.adsActive; hudData.adsWeight = cRes.hud.adsWeight;
     hudData.hitFlash = cRes.hud.hitFlash; hudData.hitHeadshot = cRes.hud.hitHeadshot; hudData.hurtFlash = cRes.hud.hurtFlash;
     hudData.raidersAlive = cRes.hud.raidersAlive; hudData.raidersTotal = cRes.hud.raidersTotal;
     hudData.promptText = promptText; hudData.promptProgress01 = promptProgress01; hudData.doorPromptText = doorPromptText;
-    hudData.wpVisible = wpVisible; hudData.wpLabel = wpLabel;
-    hudData.alertText = alertText; hudData.alertTimer = alertTimer; hudData.repelledBannerTimer = repelledTimer;
+    hudData.wpVisible = wpVisible; hudData.wpLabel = wpLabel; hudData.alertText = alertText; hudData.alertTimer = alertTimer; hudData.repelledBannerTimer = repelledTimer;
     hud.update(hudData);
-    return { equipped: combat.isEquipped(), hatchBroken: sStat.hatchBroken, crewLost: cRes.crewLost, raidBarActive, touchMoveX, touchMoveY };
+    return { equipped: combat.isEquipped(), hatchBroken: sStat.hatchBroken, crewLost: cRes.crewLost, raidBarActive, crawlSpeedScale: medical?.squad[0].downed ? 0.36 : 1, touchMoveX, touchMoveY };
   }
 
   function abortForHullCritical() { reset(); }
   function reset() {
     alertText = ''; alertTimer = 0; repelledTimer = 0; holdInteract = false; keyEHeld = false;
     touchMoveX = 0; touchMoveY = 0; diveWarnCd = 0; ballastBlowRequest = false; onCrewLostFired = false;
-    rhib.reset(); siege.reset(); combat.reset(); hud.reset(); interior.escapeBay?.setRackRifleVisible(0, true);
+    rhib.reset(); siege.reset(); combat.reset(); hud.reset(); interior.escapeBay?.setRackRifleVisible(0, true); firstAidBox?.reset();
   }
   function dispose() { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); rhib.dispose(); combat.dispose(); hud.dispose(); }
   return {
-    update, abortForHullCritical, reset, dispose,
-    isFpsEquipped: () => combat.isEquipped(),
-    isRaidActive: () => siege.isActive(),
-    isHatchBroken: () => siege.isHatchBroken(),
-    getClosedDoorZs: () => combat.getClosedDoorZs(),
-    setNetSenders: (s: typeof syncNet) => { syncNet = s; },
+    update, abortForHullCritical, reset, dispose, triggerFirstAidOrContext: triggerContextAction, triggerCallHelp,
+    setContextHold: (on: boolean) => { holdInteract = on; },
+    isFpsEquipped: () => combat.isEquipped(), isRaidActive: () => siege.isActive(), isHatchBroken: () => siege.isHatchBroken(),
+    getClosedDoorZs: () => combat.getClosedDoorZs(), setNetSenders: (s: typeof syncNet) => { syncNet = s; },
     onRemoteRhib: (shipId: string, x: number, z: number) => rhib.launchFrom(x, z, shipId),
     onRemoteSiege: (hp: number, phase: string) => siege.applyRemoteHatchHp(hp, phase as any),
     onRemoteDoor: (idx: number, sealed: boolean) => { if (combat.isRaidActive()) { const cur = combat.getClosedDoorZs().includes(idx === 0 ? -6.2 : idx === 1 ? 4.2 : 14.2); if (cur !== sealed) combat.toggleDoor(idx); } },

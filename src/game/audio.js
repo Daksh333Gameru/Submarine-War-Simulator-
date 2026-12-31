@@ -16,7 +16,7 @@ function loadMutedPref() {
  * and realistic physical torpedo launch/explosion acoustics.
  */
 export function createAudioEngine() {
-  let ctx = null, busGain = null, limiter = null, comp = null, masterGain = null, noiseBuffers = null;
+  let ctx = null, busGain = null, limiter = null, comp = null, muffleFilter = null, masterGain = null, noiseBuffers = null;
   let oceanFilter = null, oceanGain = null;
   let engineOsc1 = null, engineOsc2 = null, engineGain = null;
   let muted = loadMutedPref(), started = false, tabSuspended = false, ambMode = 'sub';
@@ -71,11 +71,16 @@ export function createAudioEngine() {
       limiter = ctx.createWaveShaper();
       limiter.curve = createLimiterCurve();
       limiter.oversample = 'none';
+      muffleFilter = ctx.createBiquadFilter();
+      muffleFilter.type = 'lowpass';
+      muffleFilter.frequency.value = 20000;
+      muffleFilter.Q.value = 0.7;
       masterGain = ctx.createGain();
       masterGain.gain.value = muted ? 0 : 0.78;
       busGain.connect(comp);
       comp.connect(limiter);
-      limiter.connect(masterGain);
+      limiter.connect(muffleFilter);
+      muffleFilter.connect(masterGain);
       masterGain.connect(ctx.destination);
       noiseBuffers = createNoiseBuffers(ctx);
 
@@ -213,6 +218,11 @@ export function createAudioEngine() {
     else if (kind === 'swell') cutsceneAudio.playSwell();
   }
 
+  function setMuffled(on) {
+    if (!ctx || !muffleFilter) return;
+    muffleFilter.frequency.setTargetAtTime(on ? 540 : 20000, ctx.currentTime, 0.14);
+  }
+
   function dispose() {
     abandonAudio.stopAlarm();
     if (ctx) { ctx.close().catch(() => {}); ctx = null; }
@@ -224,7 +234,7 @@ export function createAudioEngine() {
 
   return {
     unlock, update, setAmbienceMode, stopAlarm, playClick, playCutscene, playAlertCue, playAbandon,
-    playTorpedoLaunch, playSupersonicLaunch, playTorpedoExplosion,
+    playTorpedoLaunch, playSupersonicLaunch, playTorpedoExplosion, setMuffled,
     getRawContext: getActiveCtx, getMasterBus: getActiveMaster,
     setMuted, setTabSuspended, toggleMuted, isMuted: () => muted, dispose,
   };
