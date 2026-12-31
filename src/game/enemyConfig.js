@@ -2,7 +2,7 @@
  * Difficulty scaling config and per-ship AI state initializer
  * for the fair 4-state enemy warship AI.
  */
-export const ARENA_LIMIT = 560;
+export const ARENA_LIMIT = 960;
 
 export const DIFF_CFG = {
   easy: {

@@ -21,6 +21,7 @@ export interface CapturedHudCallbacks {
   onWalkMove: (x: number, y: number) => void;
   onTaskChange: (role: keyof CrewTaskState, mode: string, ack: string) => void;
   onOrdersOpenChange?: (open: boolean) => void;
+  onRepair?: () => void;
 }
 
 /**
@@ -98,6 +99,7 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
 
     <!-- CAPTAIN CHAIR Controls (Bottom Right — NO direct magic missiles!) -->
     <div data-cs-chair class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] flex items-center gap-1.5 z-[40]">
+      <button type="button" data-cs-repair class="min-h-[38px] px-2.5 tac-btn border-orange-300/70 bg-orange-500/20 text-[10px] font-display font-bold text-orange-100 whitespace-nowrap cursor-pointer">EXTINGUISH / REPAIR</button>
       <button type="button" data-cs-tag class="min-h-[38px] px-3 tac-btn border-amber-300/65 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">TAG TARGET</button>
       <button type="button" data-cs-binoc class="min-h-[38px] px-3 tac-btn border-cyan-300/65 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">BINOC</button>
     </div>
@@ -113,7 +115,7 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
   const leadEl = q('[data-cs-lead]'), calloutEl = q('[data-cs-callout]'), interactBtn = q('[data-cs-interact]');
   const walkPad = q('[data-cs-walkpad]'), walkKnob = q('[data-cs-walkknob]');
   const helmEl = q('[data-cs-helm]'), weaponsEl = q('[data-cs-weapons]'), chairEl = q('[data-cs-chair]');
-  const evadeBtn = q('[data-cs-evade]'), zoomBtn = q('[data-cs-zoom]'), binocBtn = q('[data-cs-binoc]');
+  const evadeBtn = q('[data-cs-evade]'), zoomBtn = q('[data-cs-zoom]'), binocBtn = q('[data-cs-binoc]'), repairBtn = q('[data-cs-repair]') as HTMLButtonElement;
   const vlsBtn = q('[data-cs-vls]'), cannonBtn = q('[data-cs-cannon]'), ciwsBtn = q('[data-cs-ciws]');
   const stBtns = Array.from(root.querySelectorAll('[data-cs-st]')) as HTMLButtonElement[];
   const thrBtns = Array.from(root.querySelectorAll('[data-cs-thr]')) as HTMLButtonElement[];
@@ -132,6 +134,7 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
   rt.listen(q('[data-cs-next]'), 'click', (e) => { e.stopPropagation(); cb.onNextTarget(); });
   rt.listen(zoomBtn, 'click', (e) => { e.stopPropagation(); cb.onZoom(); });
   rt.listen(binocBtn, 'click', (e) => { e.stopPropagation(); cb.onZoom(); });
+  rt.listen(repairBtn, 'click', (e) => { e.stopPropagation(); cb.onRepair?.(); });
   rt.listen(q('[data-cs-tag]'), 'click', (e) => { e.stopPropagation(); cb.onTagTarget(); });
   rt.listen(evadeBtn, 'click', (e) => { e.stopPropagation(); cb.onEvade(); });
   rt.listen(interactBtn, 'click', (e) => { e.stopPropagation(); if (lastNear) cb.onSelectStation(lastNear); });
@@ -155,6 +158,8 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
       for (const b of thrBtns) { const on = b.getAttribute('data-cs-thr') === h.throttle; b.style.backgroundColor = on ? 'rgba(34,211,238,0.32)' : ''; b.style.borderColor = on ? '#67e8f9' : ''; }
       evadeBtn.style.backgroundColor = h.evadeActive ? 'rgba(6,182,212,0.28)' : ''; evadeBtn.style.borderColor = h.evadeActive ? '#22d3ee' : '';
       zoomBtn.textContent = h.zoomed ? '1×' : 'OPTIC'; binocBtn.textContent = h.zoomed ? '1×' : 'BINOC';
+      repairBtn.disabled = Boolean(h.repairUsed || h.repairActive || h.hpPct >= 95); repairBtn.style.opacity = repairBtn.disabled ? '0.45' : '1';
+      repairBtn.textContent = h.repairUsed ? 'REPAIRED' : h.repairActive ? `REPAIRING ${h.repairPct || 0}%` : 'EXTINGUISH / REPAIR';
       vlsBtn.textContent = h.vlsLeft > 0.05 ? `VLS ${h.vlsLeft.toFixed(1)}s` : 'FIRE VLS';
       cannonBtn.textContent = h.cannonLeft > 0.05 ? `GUN ${h.cannonLeft.toFixed(1)}s` : 'CANNON';
       ciwsBtn.textContent = h.ciwsLeft > 0.05 ? `${h.ciwsLeft.toFixed(0)}s` : 'CIWS';

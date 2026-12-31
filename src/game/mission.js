@@ -9,20 +9,20 @@ export const MISSION_CONFIGS = {
 };
 
 const VICTORY_DELAY_SEC = 1.75;
-const MIN_SUB_DIST = 200;
-const MAX_SUB_DIST = 520;
-const MIN_SHIP_DIST = 140;
+const MIN_SUB_DIST = 640;
+const MAX_SUB_DIST = 920;
+const MIN_SHIP_DIST = 155;
 const MIN_BUOY_DIST = 34;
 const MIN_ROCK_DIST = 24;
 
-// Curated anchor slots facing -Z ahead of submarine (0, 0): 255m–486m range, >=148m apart
+// Curated stealth standoff slots facing -Z ahead of submarine (0, 0): 660m–885m range
 const ANCHOR_SLOTS = [
-  [0, -255],
-  [-145, -295],
-  [148, -308],
-  [-22, -415],
-  [-258, -405],
-  [248, -418],
+  [0, -660],
+  [-210, -685],
+  [215, -705],
+  [-65, -795],
+  [-345, -775],
+  [330, -815],
 ];
 
 export const normalizeDifficulty = (d) => (d === 'easy' || d === 'hard' ? d : 'normal');

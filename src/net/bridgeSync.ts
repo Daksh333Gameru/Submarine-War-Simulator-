@@ -29,6 +29,7 @@ export interface BridgeSyncCallbacks {
   onFireCannon?: (targetId?: number) => void;
   onSonarPing?: () => void;
   onDeployDecoy?: () => void;
+  onRepair?: () => void;
   onTagTarget?: (targetId: number) => void;
   onMatchEnd?: (payload: MatchEndPayload) => void;
   onReturnLobby?: () => void;
@@ -43,6 +44,7 @@ export interface BridgeSyncApi {
   sendFireCannon: (targetId?: number) => void;
   sendSonarPing: () => void;
   sendDeployDecoy: () => void;
+  sendRepair: () => void;
   sendTagTarget: (targetId: number) => void;
   broadcastMatchEnd: (payload: MatchEndPayload) => void;
   broadcastReturnLobby: () => void;
@@ -92,6 +94,8 @@ export function createBridgeSync(initialCb: BridgeSyncCallbacks = {}): BridgeSyn
       cb.onSonarPing?.();
     } else if (t === 'S4_DECOY' && st.isHost) {
       cb.onDeployDecoy?.();
+    } else if (t === 'S4_REPAIR') {
+      cb.onRepair?.();
     } else if (t === 'S4_TAG' && typeof msg.id === 'number') {
       cb.onTagTarget?.(msg.id);
     } else if (t === 'MATCH_END') {
@@ -176,6 +180,7 @@ export function createBridgeSync(initialCb: BridgeSyncCallbacks = {}): BridgeSyn
     sendFireCannon: (targetId) => sendNet('reliable', { t: 'S4_FIRE_CAN', id: targetId }),
     sendSonarPing: () => sendNet('reliable', { t: 'S4_PING' }),
     sendDeployDecoy: () => sendNet('reliable', { t: 'S4_DECOY' }),
+    sendRepair: () => sendNet('reliable', { t: 'S4_REPAIR' }),
     sendTagTarget: (targetId) => sendNet('reliable', { t: 'S4_TAG', id: targetId }),
     broadcastMatchEnd,
     broadcastReturnLobby,

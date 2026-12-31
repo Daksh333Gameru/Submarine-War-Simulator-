@@ -8,7 +8,7 @@ import { createDeckCrewAI } from './deckCrewAI.ts';
 import { createHijackHud } from '../ui/hijackHud.ts';
 import { createDeployCutscene } from './deployCutscene.ts';
 import { createFireCrisisCutscene } from '../cutscenes/fireCrisisCutscene.ts';
-import { createSubExplosionCutscene } from '../cutscenes/subExplosionCutscene.ts';
+import { createSubExplosionCutscene } from '../cutscenes/subExplosionCutscene.ts'; import { isShipBoardable } from './warshipDamageState.ts'; import { setBoardedShipState } from './boardedShipState.ts';
 import type { LightPool } from './lightPool.ts';
 
 export type AbandonState = 'IDLE' | 'ALERT' | 'EXPLOSION' | 'DEPLOY_CUTSCENE' | 'SDV_ESCAPE' | 'BOARDING_SHIP' | 'DECK_HIJACK' | 'BREACH_CUTSCENE' | 'SURRENDER' | 'CAPTURED' | 'SURRENDERED' | 'FAILED';
@@ -53,7 +53,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     const sx = deps.submarine.state.position.x, sz = deps.submarine.state.position.z;
     let best: any = null, bestD = Infinity;
     for (const s of deps.getShips()) {
-      if (!s || !s.active || !s.alive) continue;
+      if (!isShipBoardable(s)) continue;
       const d = Math.hypot(s.x - sx, s.z - sz); if (d < bestD) { bestD = d; best = s; }
     }
     return best;
@@ -82,16 +82,16 @@ export function createAbandonShip(deps: AbandonShipDeps) {
 
   function startBoarding() {
     if (state !== 'SDV_ESCAPE') return;
-    if (!targetShip || !targetShip.alive) targetShip = findNearestAliveShip(); if (!targetShip) { fail(); return; }
-    sdv.cleanup(); state = 'BOARDING_SHIP'; transitionFade = 0.5; board.start(targetShip);
+    if (!targetShip || !isShipBoardable(targetShip)) targetShip = findNearestAliveShip(); if (!targetShip) { fail(); return; }
+    setBoardedShipState(targetShip); sdv.cleanup(); state = 'BOARDING_SHIP'; transitionFade = 0.5; board.start(targetShip);
     hud.setMode('BOARDING_SHIP'); hud.setSkipLabel('SKIP >>'); deps.onCutsceneStart?.(); deps.onPhaseChange?.(state);
   }
 
   function startDeck() {
     if (deckTransitioning || state === 'DECK_HIJACK') return;
     if (state !== 'BOARDING_SHIP' && state !== 'SDV_ESCAPE') return;
-    if (!targetShip || !targetShip.alive) targetShip = findNearestAliveShip(); if (!targetShip) { fail(); return; }
-    deckTransitioning = true;
+    if (!targetShip || !isShipBoardable(targetShip)) targetShip = findNearestAliveShip(); if (!targetShip) { fail(); return; }
+    setBoardedShipState(targetShip); deckTransitioning = true;
     try { sdv.cleanup(); } catch (e) { console.error('[AbandonShip] sdv.cleanup:', e); }
     try { board.cleanup(); } catch (e) { console.error('[AbandonShip] board.cleanup:', e); }
     deps.onStopEnemyFire(); deps.onSound('stopAllCutscene', 150);

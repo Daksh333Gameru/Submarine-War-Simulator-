@@ -9,7 +9,7 @@ import type { LightPool } from './lightPool.ts';
 import { updateSoldierAnim } from '../models/soldierAnim.ts';
 import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 import { createAdsController, ADS_HIP_FOV } from '../weapons/adsController.ts';
-import { buildWarshipDeckProps, type WarshipDeckProps } from '../models/warshipDeckProps.ts';
+import { buildWarshipDeckProps, type WarshipDeckProps } from '../models/warshipDeckProps.ts'; import { getBoardedShipState, getScaledHijackGuardsByDamage } from './boardedShipState.ts'; import { createDeckDamageFx, type DeckDamageFx } from './boardedDeckDamageFx.ts';
 
 const DECK_Y = BRIDGE_DECK_Y, EYE_STAND = 1.65, EYE_CROUCH = 1.05, MAG_SIZE = 24, RELOAD_SEC = 1.2;
 const COVER_SPOTS: readonly CoverSpot[] = [
@@ -40,7 +40,7 @@ export function createDeckHijack(
   let crouched = false, eyeHeight = EYE_STAND, recoil = 0, recoilPitch = 0, recoilYaw = 0, spreadBloom = 0, hitFlash = 0, hitHeadshot = false, hurtFlash = 0;
   let moveX = 0, moveY = 0, fireTouch = false, fireMouse = false, fireKey = false, sitRequested = false, doorAnnounced = false;
   let dragId: number | null = null, lastX = 0, lastY = 0, bobPhase = 0, reloadStage = 0, muzzleLightT = 0;
-  let deckGroup: THREE.Group | null = null, smg: SmgViewmodel | null = null, fxPool: ReturnType<typeof createBulletFx> | null = null, deckProps: WarshipDeckProps | null = null;
+  let deckGroup: THREE.Group | null = null, smg: SmgViewmodel | null = null, fxPool: ReturnType<typeof createBulletFx> | null = null, deckProps: WarshipDeckProps | null = null, dmgFx: DeckDamageFx | null = null;
   const ads = createAdsController();
   const hiddenObstacles: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
   const guards: GuardActor[] = [], guardAis: GuardAiActor[] = [], disposables: any[] = [], keys = Object.create(null) as Record<string, boolean>;
@@ -82,11 +82,12 @@ export function createDeckHijack(
   }
 
   function buildDeck() {
-    deckGroup = new THREE.Group();
+    deckGroup = new THREE.Group(); const boarded = getBoardedShipState();
     try { deckProps = buildWarshipDeckProps(DECK_Y, DECK_CRATE_SLOTS); hiddenObstacles.push(...deckProps.hideOrangeBoats(ship)); deckGroup.add(deckProps.root); } catch (e) { console.error('[DeckHijack] deckProps failed:', e); }
     try { fxPool = createBulletFx(deckGroup, scene, camera); } catch (e) { console.error('[DeckHijack] fxPool failed:', e); }
-    const cfg = DIFF_CFG[difficulty]; guardAis.length = 0;
-    for (let i = 0; i < cfg.guards; i++) {
+    try { dmgFx = createDeckDamageFx(deckGroup, boarded.damageStage, 'deck'); } catch (e) { console.error('[DeckHijack] dmgFx failed:', e); }
+    const cfg = DIFF_CFG[difficulty], guardTotal = getScaledHijackGuardsByDamage(cfg.guards, boarded.damageStage); guardAis.length = 0;
+    for (let i = 0; i < guardTotal; i++) {
       const sp = COVER_SPOTS[i % COVER_SPOTS.length], g = buildArmoredGuard(sp.x, sp.z, cfg.hp, i);
       guards.push(g); guardAis.push(createGuardAiActor(sp.x, sp.z, cfg.hp, i % COVER_SPOTS.length)); deckGroup.add(g.root);
     }
@@ -211,7 +212,7 @@ export function createDeckHijack(
     if (bridgeReady && !doorAnnounced) { doorAnnounced = true; crewAI.setStackUp(true); onCallout?.('Deck clear — stack up on the Bridge door!'); }
     const nearDoor = bridgeReady && Math.hypot(px, pz + 1.6) <= 3.15 && Math.abs(px) <= 2.4;
     const showPrompt = bridgeReady && !nearDoor && Math.hypot(px, pz + 1.6) <= 9.5;
-    bridge.update(dt, elapsed, false, false); crewAI.update(dt, elapsed, guards, fxPool, px, pz); fxPool?.update(dt);
+    bridge.update(dt, elapsed, false, false); crewAI.update(dt, elapsed, guards, fxPool, px, pz); fxPool?.update(dt); dmgFx?.update(dt, elapsed, camera.quaternion);
     const breachNow = nearDoor && sitRequested; sitRequested = false; hitFlash = Math.max(0, hitFlash - dt * 8.2); hurtFlash = Math.max(0, hurtFlash - dt * 3.0);
     _proj.set(0, DECK_Y + 1.75, -1.55).applyMatrix4(ship.parts.root.matrixWorld).project(camera); const inFront = _proj.z < 1;
     if (hp <= 0 || breachNow) ads.unscope();
@@ -238,6 +239,7 @@ export function createDeckHijack(
     active = false; crouched = false; recoil = 0; recoilPitch = 0; recoilYaw = 0; spreadBloom = 0; hitFlash = 0; hitHeadshot = false; muzzleLightT = 0;
     if (smg) { camera.remove(smg.root); smg.dispose(); smg = null; }
     if (fxPool) { fxPool.reset(); fxPool.dispose(); fxPool = null; }
+    if (dmgFx) { dmgFx.dispose(); dmgFx = null; }
     if (deckProps) { deckProps.dispose(); deckProps = null; }
     for (const g of guards) g.dispose(); guards.length = 0; guardAis.length = 0;
     if (deckGroup && ship?.parts?.root) ship.parts.root.remove(deckGroup);

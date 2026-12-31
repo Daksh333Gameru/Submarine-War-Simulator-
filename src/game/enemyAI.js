@@ -6,6 +6,7 @@
  */
 import { ARENA_LIMIT, DIFF_CFG, wrapAngle, clamp, initShipAI } from './enemyConfig.js';
 import { getEnemyCombatDiff } from './enemyDifficulty.ts';
+import { getShipSpeedMult } from './warshipDamageState.ts';
 
 export function createEnemyAI(callbacks = {}) {
   const { onHuntStart, onDropDepthCharge, onFireMissile } = callbacks;
@@ -183,7 +184,8 @@ export function createEnemyAI(callbacks = {}) {
       const diff = wrapAngle(Math.atan2(-steer.x, -steer.z) - s.heading);
       s.heading = wrapAngle(s.heading + clamp(diff, -cfg.turnRate * turnMult * dt, cfg.turnRate * turnMult * dt));
     }
-    ai.speed += (targetSpeed - ai.speed) * Math.min(1, dt * 1.4);
+    const dmgSpd = getShipSpeedMult(s.damageStage || 0);
+    ai.speed += (targetSpeed * dmgSpd - ai.speed) * Math.min(1, dt * 1.4);
     s.x += -Math.sin(s.heading) * ai.speed * dt;
     s.z += -Math.cos(s.heading) * ai.speed * dt;
   }

@@ -4,6 +4,7 @@ import {
   sendNet,
   subscribeNetMessage,
 } from './squadNet.ts';
+import { setBoardedShipSnapshot } from '../game/boardedShipState.ts';
 
 export type CoopPhase = 'SURRENDER' | 'SDV_ESCAPE' | 'BOARDING' | 'DECK_HIJACK' | 'BREACH_CUTSCENE' | 'DECK_CLEARED' | 'HIJACK_FAILED';
 
@@ -34,6 +35,7 @@ export interface HijackSyncCallbacks {
 
 export interface HijackSyncApi {
   broadcastPhase: (phase: CoopPhase) => void;
+  sendBoardedState: (shipId: string, damageStage: number, hpRatio: number) => void;
   requestBoardShip: () => void;
   requestBreachDoor: () => void;
   sendSdvPose: (dt: number, x: number, y: number, z: number, yaw: number, pitch: number) => void;
@@ -91,6 +93,8 @@ export function createHijackSync(initialCb: HijackSyncCallbacks = {}): HijackSyn
     if (t === 'PHASE_CHANGE') {
       const phase = msg.phase as CoopPhase;
       if (phase) cb.onPhaseChange?.(phase);
+    } else if (t === 'BOARDED_STATE' && !st.isHost) {
+      const s = Number(msg.stg) || 0; setBoardedShipSnapshot({ shipId: String(msg.id || ''), damageStage: s >= 2 ? 2 : s === 1 ? 1 : 0, hpRatio: Number(msg.hp) || 1 });
     } else if (t === 'REQ_BOARD' && st.isHost) {
       sendNet('reliable', { t: 'PHASE_CHANGE', phase: 'BOARDING' });
       cb.onPhaseChange?.('BOARDING');
@@ -194,6 +198,7 @@ export function createHijackSync(initialCb: HijackSyncCallbacks = {}): HijackSyn
 
   return {
     broadcastPhase,
+    sendBoardedState: (shipId, damageStage, hpRatio) => sendNet('reliable', { t: 'BOARDED_STATE', id: shipId, stg: damageStage, hp: hpRatio }),
     requestBoardShip,
     requestBreachDoor,
     sendSdvPose,

@@ -36,7 +36,7 @@ export function createHud(parentEl, options) {
             <div class="w-10 sm:w-14 h-2 rounded-full bg-slate-900/90 border border-slate-600/60 overflow-hidden"><div data-hull-fill class="h-full w-full bg-emerald-400 transition-[width] duration-150"></div></div>
             <span data-hull-val class="text-[10px] sm:text-[11px] font-semibold text-emerald-300">100%</span>
           </div>
-          <span data-alert-pill class="px-1.5 py-0.5 rounded-md border text-[9px] sm:text-[10px] font-display font-bold tracking-wider leading-none bg-emerald-500/18 text-emerald-300 border-emerald-400/40">CLEAR</span>
+          <span data-alert-pill class="px-1.5 py-0.5 rounded-md border text-[9px] sm:text-[10px] font-display font-bold tracking-wider leading-none bg-cyan-500/20 text-cyan-200 border-cyan-400/45">SILENT</span>
         </div>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
@@ -197,9 +197,9 @@ export function createHud(parentEl, options) {
     els.hullVal.textContent = `${clamped}%`;
     els.hullVal.className = `text-[10px] sm:text-[11px] font-semibold ${clamped < 35 ? 'text-red-300' : clamped < 60 ? 'text-amber-300' : 'text-emerald-300'}`;
     const pillMap = {
-      hunted: ['HUNTED', 'bg-red-600/35 text-red-200 border-red-400/80 animate-pulse'],
-      search: ['SEARCH', 'bg-amber-500/22 text-amber-200 border-amber-400/55'],
-      clear: ['CLEAR', 'bg-emerald-500/18 text-emerald-300 border-emerald-400/40'],
+      hunted: ['HUNTED', 'bg-rose-500/28 text-rose-200 border-rose-400/70 animate-pulse'],
+      search: ['SEARCHING', 'bg-amber-500/22 text-amber-200 border-amber-400/55'],
+      clear: ['SILENT', 'bg-cyan-500/20 text-cyan-200 border-cyan-400/45'],
     };
     const [lbl, cls] = pillMap[alertLevel] || pillMap.clear;
     els.alertPill.textContent = lbl;
