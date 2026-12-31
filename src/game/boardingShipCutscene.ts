@@ -5,7 +5,7 @@ import { createSoldierRig, type SoldierRig } from '../models/soldierModel.ts';
 import { updateSoldierAnim, type SoldierAnimState } from '../models/soldierAnim.ts';
 import { acquireSoftParticleTex, releaseSoftParticleTex } from '../fx/softParticleTex.ts';
 
-const B1 = 1.10, B2 = 1.98, B3 = 3.25, DUR = 3.45;
+const B1 = 1.10, B2 = 1.98, B3 = 3.05, DUR = 3.18;
 const RUNGS = 6, LADDER_X = 3.95, LADDER_Z = 17.5, RUNG_Y0 = 0.55, RUNG_STEP = 0.62, BUB_N = 24;
 const _pos = new THREE.Vector3(), _look = new THREE.Vector3();
 const _hL = new THREE.Vector3(), _hR = new THREE.Vector3(), _off = new THREE.Vector3(), _v = new THREE.Vector3();

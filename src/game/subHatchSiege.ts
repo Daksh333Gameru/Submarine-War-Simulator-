@@ -1,5 +1,5 @@
 /**
- * Top Hatch Integrity Siege (15-18s prep window), Escape Bay Armory rifle grab,
+ * Top Hatch Integrity Siege (15-18s prep window), Escape Bay Gun Room rifle grab,
  * Auto-Emergency Ballast Blow on breach, and [E] PATCH HATCH (3.0s -> 60% HP).
  * Uses the shared singleton AudioContext — zero new AudioContexts created.
  */
@@ -15,7 +15,7 @@ export interface HatchSiegeCallbacks {
   onHatchBreach: (ballastBlown: boolean) => void;
   onRifleEquipped: (fromBackup: boolean) => void;
   onHatchPatched: () => void;
-  onAlert?: (text: string) => void;
+  onAlert?: (text: string, dur?: number) => void;
   onCameraShake?: (amt: number) => void;
 }
 export const HATCH_POS = { x: 0, z: -1.4 } as const;
@@ -64,7 +64,7 @@ export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
     if (phase !== 'IDLE') return false;
     phase = 'HATCH_SIEGE'; hatchHp = 100; siegeElapsed = 0; hasRifle = false; patchProgress = 0; backupProgress = 0;
     bangTimer = 0.45; gunTimer = 0.8; beepTimer = 0.65; ballastBlown = false;
-    cb.onAlert?.("Raiders on the hull! Grab your rifle from Escape Bay — hatch won't hold!");
+    cb.onAlert?.('Enemies on top! Grab your rifle from the Gun Room — top door will break!', 3.5);
     cb.onCameraShake?.(0.32); playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 210, 0.24, 0.42);
     syncOut(); return true;
   }
@@ -73,8 +73,8 @@ export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
     phase = 'INTERIOR_RAID'; hatchHp = 0; siegeElapsed = SIEGE_TOTAL_SEC; ballastBlown = subDepth > 1.2;
     cb.onCameraShake?.(1.0); playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 145, 0.65, 0.72);
     playTone(cb.getAudioCtx(), cb.getAudioOut(), 92, 0.42, 0.36, 'sawtooth', 32);
-    if (ballastBlown) { playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 480, 0.9, 0.35); cb.onAlert?.('Hatch blown! Emergency ballast blow — surfacing!'); }
-    else if (!isRemote) cb.onAlert?.('Top hatch breached! Boarders dropping into Control Room!');
+    if (ballastBlown) { playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 480, 0.9, 0.35); cb.onAlert?.('Top door broken! Rising to surface automatically!', 3.5); }
+    else if (!isRemote) cb.onAlert?.('Top door broken! Enemies dropping into Control Room!', 3.5);
     cb.onHatchBreach(ballastBlown); syncOut();
   }
   function grabRifle(fromBackup = false): boolean {
@@ -89,7 +89,7 @@ export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
   function onBoardersCleared() {
     if (phase !== 'INTERIOR_RAID') return;
     phase = 'PATCH_REQUIRED'; patchProgress = 0;
-    cb.onAlert?.('Submarine secure! Patch the top hatch in Control Room to dive!'); syncOut();
+    cb.onAlert?.('Submarine safe! Fix the top door in Control Room before diving!', 3.5); syncOut();
   }
   function update(dt: number, subDepth: number, holdInteract: boolean, px: number, pz: number, isHost = true): HatchSiegeState {
     if (phase === 'HATCH_SIEGE') {

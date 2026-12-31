@@ -40,28 +40,28 @@ export function createBridgeRadarOverlay(parentEl: HTMLElement, onSelectTarget: 
   root.className = 'pointer-events-auto hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] top-[max(3.15rem,calc(env(safe-area-inset-top)+2.55rem))] z-[40] flex flex-col gap-1.5 select-none';
   root.innerHTML = `
     <div class="relative tac-panel border-cyan-300/55 bg-[#03131f]/88 p-1.5 rounded-[6px] shadow-xl">
-      <div class="flex items-center justify-between px-1 mb-1 text-[10px] font-telemetry text-cyan-200 whitespace-nowrap">
-        <span class="font-bold tracking-wider">FC RADAR</span>
+      <div class="flex items-center justify-between px-1 mb-1 text-[11px] font-telemetry text-cyan-200 whitespace-nowrap">
+        <span class="font-bold">Radar</span>
         <span data-br-hdg>000°</span>
       </div>
       <canvas data-br-canvas width="${SIZE}" height="${SIZE}" class="block rounded-full cursor-pointer" style="width:142px;height:142px;touch-action:manipulation;"></canvas>
-      <div data-br-lock class="mt-1 px-1 text-[10px] font-telemetry text-amber-200 text-center whitespace-nowrap truncate max-w-[142px]">NO LOCK</div>
+      <div data-br-lock class="mt-1 px-1 text-[11px] font-telemetry text-amber-200 text-center whitespace-nowrap truncate max-w-[142px]">No Lock</div>
     </div>
-    <div class="tac-panel border-cyan-300/40 bg-[#03131f]/88 px-2 py-1.5 rounded-[4px] flex flex-col gap-1 text-[10px] font-telemetry">
+    <div class="tac-panel border-cyan-300/40 bg-[#03131f]/88 px-2 py-1.5 rounded-[4px] flex flex-col gap-1 text-[11px] font-telemetry">
       <div class="flex items-center gap-1.5">
-        <span class="w-11 text-cyan-200 font-bold">VLS</span>
+        <span class="w-14 text-cyan-200 font-bold">Missiles</span>
         <div class="flex-1 h-1.5 bg-slate-900 rounded-[2px] overflow-hidden"><div data-br-vls class="h-full bg-amber-300" style="width:100%"></div></div>
-        <span data-br-vls-t class="w-8 text-right text-emerald-300">RDY</span>
+        <span data-br-vls-t class="w-10 text-right text-emerald-300">Ready</span>
       </div>
       <div class="flex items-center gap-1.5">
-        <span class="w-11 text-cyan-200 font-bold">GUN</span>
+        <span class="w-14 text-cyan-200 font-bold">Cannon</span>
         <div class="flex-1 h-1.5 bg-slate-900 rounded-[2px] overflow-hidden"><div data-br-gun class="h-full bg-cyan-300" style="width:100%"></div></div>
-        <span data-br-gun-t class="w-8 text-right text-emerald-300">RDY</span>
+        <span data-br-gun-t class="w-10 text-right text-emerald-300">Ready</span>
       </div>
       <div class="flex items-center gap-1.5">
-        <span class="w-11 text-cyan-200 font-bold">CIWS</span>
+        <span class="w-14 text-cyan-200 font-bold">Shield</span>
         <div class="flex-1 h-1.5 bg-slate-900 rounded-[2px] overflow-hidden"><div data-br-ciws class="h-full bg-emerald-300" style="width:100%"></div></div>
-        <span data-br-ciws-t class="w-8 text-right text-emerald-300">RDY</span>
+        <span data-br-ciws-t class="w-10 text-right text-emerald-300">Ready</span>
       </div>
     </div>
   `;
@@ -85,8 +85,8 @@ export function createBridgeRadarOverlay(parentEl: HTMLElement, onSelectTarget: 
     const pct = Math.max(0, Math.min(100, Math.round((1 - cd01) * 100)));
     bar.style.width = `${pct}%`;
     bar.style.backgroundColor = cd01 > 0.01 ? '#f59e0b' : readyColor;
-    txt.textContent = leftSec > 0.05 ? `${leftSec.toFixed(1)}s` : 'RDY';
-    txt.className = leftSec > 0.05 ? 'w-8 text-right text-amber-300' : 'w-8 text-right text-emerald-300';
+    txt.textContent = leftSec > 0.05 ? `${leftSec.toFixed(1)}s` : 'Ready';
+    txt.className = leftSec > 0.05 ? 'w-10 text-right text-amber-300' : 'w-10 text-right text-emerald-300';
   };
 
   rt.listen(canvas, 'click', (e) => {
@@ -116,7 +116,7 @@ export function createBridgeRadarOverlay(parentEl: HTMLElement, onSelectTarget: 
     lastContacts = st.contacts;
     sweep = (sweep + dt * 2.1) % (Math.PI * 2);
     hdgEl.textContent = `${String(Math.round(st.headingDeg) % 360).padStart(3, '0')}°`;
-    lockEl.textContent = st.lockedLabel || 'TAP PIP TO LOCK';
+    lockEl.textContent = st.lockedLabel || 'Tap Dot to Lock';
     drawBar(vlsBar, vlsTxt, st.vlsCd01, st.vlsLeftSec, '#fbbf24');
     drawBar(gunBar, gunTxt, st.cannonCd01, st.cannonLeftSec, '#67e8f9');
     drawBar(ciwsBar, ciwsTxt, st.ciwsCd01, st.ciwsLeftSec, '#4ade80');

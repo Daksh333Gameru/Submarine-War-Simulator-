@@ -17,46 +17,46 @@ export function createCrewHud(parentEl, callbacks = {}) {
   const root = document.createElement('div');
   root.className = 'pointer-events-none fixed inset-0 z-30 hud-safe-inset';
   root.innerHTML = `
-    <div data-crew-bubble class="hidden opacity-0 pointer-events-none fixed bottom-[max(0.7rem,calc(env(safe-area-inset-bottom)+0.45rem))] left-1/2 -translate-x-1/2 max-w-[min(64vw,420px)] px-3 py-1 rounded-[3px] text-center transition-opacity duration-200" style="background: linear-gradient(90deg, transparent 0%, rgba(3,12,20,0.78) 12%, rgba(3,12,20,0.78) 88%, transparent 100%);">
-      <span data-crew-speaker class="font-display text-[10px] sm:text-[11px] font-bold tracking-[0.08em] uppercase text-cyan-200 mr-1.5">Sonar:</span>
-      <span data-crew-text class="font-telemetry text-[10px] sm:text-[11px] text-slate-100/95"></span>
+    <div data-crew-bubble class="hidden opacity-0 pointer-events-none fixed top-[max(4.8rem,calc(env(safe-area-inset-top)+4.3rem))] left-1/2 -translate-x-1/2 z-[25] max-w-[min(78vw,460px)] px-3 py-1 rounded-[4px] bg-[#030c14]/88 border border-cyan-300/35 text-center transition-opacity duration-200">
+      <span data-crew-speaker class="font-display text-[11px] font-bold text-cyan-200 mr-1.5">Radar:</span>
+      <span data-crew-text class="font-telemetry text-[11px] text-slate-100/95"></span>
     </div>
 
-    <div data-helm-menu class="hidden pointer-events-auto fixed bottom-[max(4.1rem,calc(env(safe-area-inset-bottom)+3.7rem))] left-1/2 -translate-x-1/2 w-[min(95vw,410px)] p-2.5 rounded-2xl bg-[#051422]/90 border border-slate-300/22 shadow-2xl flex flex-col gap-1.5">
+    <div data-helm-menu class="hidden pointer-events-auto fixed bottom-[max(4.1rem,calc(env(safe-area-inset-bottom)+3.7rem))] left-1/2 -translate-x-1/2 z-[45] w-[min(95vw,420px)] p-2.5 rounded-2xl bg-[#051422]/94 border border-slate-300/25 shadow-2xl flex flex-col gap-1.5">
       <div class="flex flex-col items-center border-b border-slate-600/40 pb-1">
-        <span class="text-[10px] font-display font-bold tracking-wider uppercase text-slate-200 leading-tight">Helm Orders</span>
-        <span data-helm-status class="font-telemetry text-[10px] text-slate-300 truncate max-w-full leading-tight">Rookie Helm (25% Dodge) · Holding 000° · Half · 0m</span>
+        <span class="text-[11px] font-display font-bold text-slate-100 leading-tight">Driver Orders</span>
+        <span data-helm-status class="font-telemetry text-[11px] text-slate-300 truncate max-w-full leading-tight">Rookie Driver (Dodge 25%) · 000° · Half · 0m</span>
       </div>
 
       <div class="grid grid-cols-4 gap-1">
         <button type="button" data-ord="speed_stop" class="${clsSpeed(false)}">Stop (0%)</button>
         <button type="button" data-ord="speed_half" class="${clsSpeed(false)}">Half (50%)</button>
-        <button type="button" data-ord="speed_full" class="${clsSpeed(false)}">Full (80%)</button>
-        <button type="button" data-ord="speed_flank" class="${clsSpeed(false)}">Flank (100%)</button>
+        <button type="button" data-ord="speed_full" class="${clsSpeed(false)}">Fast (80%)</button>
+        <button type="button" data-ord="speed_flank" class="${clsSpeed(false)}">Max Speed</button>
       </div>
 
       <div class="grid grid-cols-3 gap-1">
-        <button type="button" data-ord="depth_4" class="${clsDepth(false)}">Periscope (4m)</button>
-        <button type="button" data-ord="depth_12" class="${clsDepth(false)}">Stealth (12m)</button>
+        <button type="button" data-ord="depth_4" class="${clsDepth(false)}">Near Surface (4m)</button>
+        <button type="button" data-ord="depth_12" class="${clsDepth(false)}">Hidden (12m)</button>
         <button type="button" data-ord="depth_24" class="${clsDepth(false)}">Deep (24m)</button>
       </div>
 
       <div class="grid grid-cols-3 gap-1">
-        <button type="button" data-ord="turn_target" class="${clsOrder(false)}">Turn to Target</button>
-        <button type="button" data-ord="evade_toggle" data-evade-btn class="${clsOrder(false, 'evade')}">Evade (25%)</button>
-        <button type="button" data-ord="hold_course" class="${clsOrder(false)}">Hold Course</button>
+        <button type="button" data-ord="turn_target" class="${clsOrder(false)}">Face Enemy</button>
+        <button type="button" data-ord="evade_toggle" data-evade-btn class="${clsOrder(false, 'evade')}">Dodge (25%)</button>
+        <button type="button" data-ord="hold_course" class="${clsOrder(false)}">Go Straight</button>
       </div>
 
       <div class="grid grid-cols-2 gap-1 pt-1 border-t border-slate-600/40">
-        <button type="button" data-ord="take_helm" class="min-h-[32px] rounded-lg bg-cyan-500/25 hover:bg-cyan-400/35 border border-cyan-300/40 text-[10px] sm:text-[11px] font-display font-bold text-cyan-50 cursor-pointer">Take Helm</button>
-        <button type="button" data-ord="back" class="min-h-[32px] rounded-lg bg-slate-800/85 hover:bg-slate-700 border border-slate-500/35 text-[10px] sm:text-[11px] font-medium text-slate-200 cursor-pointer">Back</button>
+        <button type="button" data-ord="take_helm" class="min-h-[32px] rounded-lg bg-cyan-500/25 hover:bg-cyan-400/35 border border-cyan-300/40 text-[11px] font-display font-bold text-cyan-50 cursor-pointer">Drive Ship</button>
+        <button type="button" data-ord="back" class="min-h-[32px] rounded-lg bg-slate-800/85 hover:bg-slate-700 border border-slate-500/35 text-[11px] font-medium text-slate-200 cursor-pointer">Close</button>
       </div>
     </div>
 
-    <div data-torp-card class="hidden pointer-events-auto fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+4.2rem))] left-1/2 -translate-x-1/2 max-w-[min(94vw,520px)] px-3.5 py-2.5 rounded-xl bg-[#051422]/92 border border-slate-300/22 shadow-2xl flex flex-col items-center gap-1.5">
-      <div class="text-[10px] font-display font-bold tracking-wider uppercase text-slate-200">Torpedo Tubes</div>
+    <div data-torp-card class="hidden pointer-events-auto fixed bottom-[max(4.5rem,calc(env(safe-area-inset-bottom)+4.2rem))] left-1/2 -translate-x-1/2 z-[45] max-w-[min(94vw,520px)] px-3.5 py-2.5 rounded-xl bg-[#051422]/94 border border-slate-300/25 shadow-2xl flex flex-col items-center gap-1.5">
+      <div class="text-[11px] font-display font-bold text-slate-100">Torpedo Tubes</div>
       <div data-torp-text class="font-telemetry text-[11px] sm:text-xs text-slate-100 text-center"></div>
-      <button type="button" data-torp-close class="min-h-[30px] px-3.5 rounded-md bg-slate-800/85 hover:bg-slate-700 border border-slate-500/35 text-[10px] text-slate-200 cursor-pointer">Close</button>
+      <button type="button" data-torp-close class="min-h-[30px] px-3.5 rounded-md bg-slate-800/85 hover:bg-slate-700 border border-slate-500/35 text-[11px] text-slate-200 cursor-pointer">Close</button>
     </div>
   `;
   parentEl.appendChild(root);
@@ -79,9 +79,9 @@ export function createCrewHud(parentEl, callbacks = {}) {
     info: 'border-slate-300/25 text-slate-200',
   };
 
-  function showCallout(speaker, text, tone = 'info', duration = 3.8) {
+  function showCallout(speaker, text, tone = 'info', duration = 3.5) {
     const [, sCls] = (toneCls[tone] || toneCls.info).split(' ');
-    els.speaker.className = `font-display text-[10px] sm:text-[11px] font-bold tracking-[0.08em] uppercase ${sCls} mr-1.5`;
+    els.speaker.className = `font-display text-[11px] font-bold ${sCls} mr-1.5`;
     els.speaker.textContent = `${speaker}:`;
     els.text.textContent = text;
     els.bubble.classList.remove('hidden');
@@ -92,7 +92,7 @@ export function createCrewHud(parentEl, callbacks = {}) {
   function syncHelmStatus(st) {
     if (!st) return;
     els.helmStatus.textContent = st.statusLine;
-    els.evadeBtn.textContent = `Evade (${st.evadePct}%)${st.evadeActive ? ' ON' : ''}`;
+    els.evadeBtn.textContent = `Dodge (${st.evadePct}%)${st.evadeActive ? ' ON' : ''}`;
     const thr = st.targetThrottle;
     ordBtns.speed_stop.className = clsSpeed(Math.abs(thr) <= 0.05);
     ordBtns.speed_half.className = clsSpeed(Math.abs(thr - 0.5) < 0.12);

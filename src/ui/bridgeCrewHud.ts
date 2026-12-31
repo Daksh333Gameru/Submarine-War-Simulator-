@@ -1,6 +1,7 @@
 import { getActiveHelmsman, getActiveSonar, getActiveTorpedo } from '../game/crewRoster.ts';
 import type { CrewTaskState, HelmTask, SonarTask, WeaponsTask } from '../game/bridgeAutopilot.ts';
 import { createResourceTracker } from '../game/resourceTracker.ts';
+import { PLAIN_LABELS } from './plainLabels.ts';
 
 export interface BridgeCrewHudCallbacks {
   onTaskChange: (role: keyof CrewTaskState, mode: string, ack: string) => void;
@@ -9,74 +10,70 @@ export interface BridgeCrewHudCallbacks {
 
 const ACK_TEXT: Record<keyof CrewTaskState, Record<string, string>> = {
   helm: {
-    manual: 'Helm: Manual control — helm is yours!',
-    broadside: 'Helm: Coming about for broadside firing arc!',
-    evade: 'Helm: Evasive maneuvers engaged, Captain!',
-    fullAhead: 'Helm: All ahead full!',
-    stop: 'Helm: All stop — holding station.',
-    chase: 'Helm: Plotting intercept course!',
+    manual: 'Driver: You are steering.',
+    broadside: 'Driver: Circling enemy ship!',
+    evade: 'Driver: Dodging enemy shots!',
+    fullAhead: 'Driver: Full speed ahead!',
+    stop: 'Driver: Stopping ship.',
+    chase: 'Driver: Chasing enemy ship!',
   },
   sonar: {
-    track: 'Sonar: Continuous target tracking engaged.',
-    earlyWarn: 'Sonar: Early warning sweep active!',
+    track: 'Radar: Tracking enemy ships.',
+    earlyWarn: 'Radar: Watching for incoming missiles!',
   },
   weapons: {
-    holdFire: 'Weapons: HOLD FIRE — safeties engaged.',
-    manual: 'Weapons: Standing by for console fire.',
-    fireTarget: 'Weapons: Engaging tagged target!',
-    autoFire: 'Weapons: Weapons free — firing on lock!',
+    holdFire: `Guns: ${PLAIN_LABELS.dontShoot} — holding fire.`,
+    manual: 'Guns: Waiting for your click.',
+    fireTarget: 'Guns: Shooting tagged ship!',
+    autoFire: `Guns: ${PLAIN_LABELS.autoShoot} enabled!`,
   },
 };
 
-/**
- * Collapsible dark-glass Crew Orders panel for the captured warship bridge.
- * Supports Helm maneuver orders (BROADSIDE/EVADE/FULL AHEAD/STOP) and Weapons
- * orders (FIRE ON TARGET/AUTO FIRE/HOLD FIRE) with zero ghost auto-fire.
- */
+/** Collapsible dark-glass plain-English Crew Orders panel for the captured warship bridge. */
 export function createBridgeCrewHud(parentEl: HTMLElement, cb: BridgeCrewHudCallbacks) {
   const rt = createResourceTracker();
   let open = false;
   let tasks: CrewTaskState = { helm: 'manual', sonar: 'track', weapons: 'holdFire' };
 
   const wrap = document.createElement('div');
-  wrap.className = 'pointer-events-auto fixed top-[max(0.65rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] flex flex-col items-end gap-1.5 z-[42]';
+  wrap.className = 'pointer-events-auto fixed top-[max(0.5rem,env(safe-area-inset-top))] right-[max(0.75rem,env(safe-area-inset-right))] flex flex-col items-end gap-1.5 z-[42]';
   wrap.innerHTML = `
-    <button type="button" data-bc-toggle class="min-h-[34px] px-3 tac-btn border-cyan-300/60 font-display text-[11px] font-bold tracking-[0.07em] text-cyan-100 uppercase whitespace-nowrap cursor-pointer">Orders</button>
-    <div data-bc-panel class="hidden w-[256px] max-w-[84vw] tac-panel border-cyan-300/50 bg-[#03131f]/95 p-2.5 flex flex-col gap-2 text-left shadow-2xl">
+    <button type="button" data-bc-toggle class="min-h-[34px] px-3 tac-btn border-cyan-300/60 font-display text-[11px] font-bold text-cyan-100 whitespace-nowrap cursor-pointer">Orders</button>
+    <div data-bc-panel class="hidden w-[258px] max-w-[84vw] tac-panel border-cyan-300/50 bg-[#03131f]/95 p-2.5 flex flex-col gap-2 text-left shadow-2xl">
       <div class="flex flex-col gap-1">
         <div class="flex items-center justify-between text-[11px] font-telemetry whitespace-nowrap">
-          <span data-bc-hname class="text-cyan-100 font-bold">Helm</span>
-          <span data-bc-hstat class="text-cyan-300/80">25% EVD</span>
+          <span data-bc-hname class="text-cyan-100 font-bold">Driver</span>
+          <span data-bc-hstat class="text-cyan-300/85">Dodge 25%</span>
         </div>
         <div class="grid grid-cols-2 gap-1">
-          <button type="button" data-bc-role="helm" data-bc-mode="broadside" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">BROADSIDE</button>
-          <button type="button" data-bc-role="helm" data-bc-mode="evade" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">EVADE</button>
-          <button type="button" data-bc-role="helm" data-bc-mode="fullAhead" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">FULL AHEAD</button>
-          <button type="button" data-bc-role="helm" data-bc-mode="stop" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">STOP</button>
+          <button type="button" data-bc-role="helm" data-bc-mode="broadside" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">${PLAIN_LABELS.circleEnemy}</button>
+          <button type="button" data-bc-role="helm" data-bc-mode="evade" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">Dodge</button>
+          <button type="button" data-bc-role="helm" data-bc-mode="fullAhead" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">${PLAIN_LABELS.maxSpeed}</button>
+          <button type="button" data-bc-role="helm" data-bc-mode="stop" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">Stop</button>
         </div>
       </div>
       <div class="h-px bg-cyan-300/20"></div>
       <div class="flex flex-col gap-1">
         <div class="flex items-center justify-between text-[11px] font-telemetry whitespace-nowrap">
-          <span data-bc-sname class="text-cyan-100 font-bold">Sonar</span>
-          <span data-bc-sstat class="text-cyan-300/80">1.0× RNG</span>
+          <span data-bc-sname class="text-cyan-100 font-bold">Radar</span>
+          <span data-bc-sstat class="text-cyan-300/85">Radar +0%</span>
         </div>
         <div class="grid grid-cols-2 gap-1">
-          <button type="button" data-bc-role="sonar" data-bc-mode="track" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">TRACK</button>
-          <button type="button" data-bc-role="sonar" data-bc-mode="earlyWarn" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">WARN</button>
+          <button type="button" data-bc-role="sonar" data-bc-mode="track" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">Track</button>
+          <button type="button" data-bc-role="sonar" data-bc-mode="earlyWarn" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">Alert Me</button>
         </div>
       </div>
       <div class="h-px bg-cyan-300/20"></div>
       <div class="flex flex-col gap-1">
         <div class="flex items-center justify-between text-[11px] font-telemetry whitespace-nowrap">
-          <span data-bc-wname class="text-cyan-100 font-bold">Weapons</span>
-          <span data-bc-wstat class="text-amber-300/90">1.0× RLD</span>
+          <span data-bc-wname class="text-cyan-100 font-bold">Guns</span>
+          <span data-bc-wstat class="text-amber-300/90">Standard Reload</span>
         </div>
         <div class="grid grid-cols-1 gap-1">
-          <button type="button" data-bc-role="weapons" data-bc-mode="fireTarget" class="py-1 px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">FIRE ON TARGET</button>
+          <button type="button" data-bc-role="weapons" data-bc-mode="fireTarget" class="py-1 px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">Shoot Tagged Ship</button>
           <div class="grid grid-cols-2 gap-1">
-            <button type="button" data-bc-role="weapons" data-bc-mode="autoFire" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">AUTO FIRE</button>
-            <button type="button" data-bc-role="weapons" data-bc-mode="holdFire" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">HOLD FIRE</button>
+            <button type="button" data-bc-role="weapons" data-bc-mode="autoFire" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">${PLAIN_LABELS.autoShoot}</button>
+            <button type="button" data-bc-role="weapons" data-bc-mode="holdFire" class="py-1 px-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">${PLAIN_LABELS.dontShoot}</button>
           </div>
         </div>
       </div>
@@ -97,11 +94,13 @@ export function createBridgeCrewHud(parentEl: HTMLElement, cb: BridgeCrewHudCall
   function refreshRoster() {
     const h = getActiveHelmsman(), s = getActiveSonar(), t = getActiveTorpedo();
     hName.textContent = h.name;
-    hStat.textContent = `${Math.round(h.evadeChance * 100)}% EVD`;
+    hStat.textContent = `Dodge ${Math.round(h.evadeChance * 100)}%`;
     sName.textContent = s.name;
-    sStat.textContent = `${s.rangeMult.toFixed(2)}× RNG`;
+    const rngPct = Math.round((s.rangeMult - 1) * 100);
+    sStat.textContent = rngPct > 0 ? `Radar +${rngPct}%` : 'Radar +0%';
     wName.textContent = t.name;
-    wStat.textContent = `${t.reloadSecMult.toFixed(2)}× RLD`;
+    const rldPct = Math.round((1 - t.reloadSecMult) * 100);
+    wStat.textContent = rldPct > 0 ? `Faster Reload (${rldPct}%)` : 'Normal Reload';
   }
 
   function syncButtons() {
@@ -125,12 +124,7 @@ export function createBridgeCrewHud(parentEl: HTMLElement, cb: BridgeCrewHudCall
     syncButtons();
     cb.onOpenChange?.(open);
   };
-
-  rt.listen(toggleBtn, 'click', (e) => {
-    e.stopPropagation();
-    setOpen(!open);
-  });
-
+  rt.listen(toggleBtn, 'click', (e) => { e.stopPropagation(); setOpen(!open); });
   for (const btn of modeBtns) {
     rt.listen(btn, 'click', (e) => {
       e.stopPropagation();
@@ -143,16 +137,9 @@ export function createBridgeCrewHud(parentEl: HTMLElement, cb: BridgeCrewHudCall
       cb.onTaskChange(role, mode, ACK_TEXT[role][mode] || '');
     });
   }
-
-  refreshRoster();
-  syncButtons();
-
+  refreshRoster(); syncButtons();
   return {
-    syncTasks(next: CrewTaskState) {
-      tasks = { ...next };
-      refreshRoster();
-      syncButtons();
-    },
+    syncTasks(next: CrewTaskState) { tasks = { ...next }; refreshRoster(); syncButtons(); },
     isOpen: () => open,
     close() { setOpen(false); },
     dispose() { rt.disposeAll(); wrap.remove(); },

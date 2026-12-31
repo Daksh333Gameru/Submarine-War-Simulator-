@@ -10,10 +10,10 @@ export const BRIDGE_HALF_W = 2.9;
 export const CHAIR_POS = { x: 0, z: -5.55 };
 
 export interface ConsoleSlot { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number; rotY: number; }
-// Helmsman stands offset port beside helm wheel; Weapons/Sonar man far flanking consoles (0% center windshield block)
+// Helmsman port of wheel; Sonar at port side console clear of Chair front-left windshield
 const CONSOLE_SLOTS: readonly ConsoleSlot[] = [
-  { role: 'Helm', x: -1.12, z: -6.95, rotY: Math.PI - 0.45 },
-  { role: 'Sonar', x: -2.18, z: -6.72, rotY: Math.PI },
+  { role: 'Helm', x: -1.35, z: -7.12, rotY: Math.PI - 0.35 },
+  { role: 'Sonar', x: -2.02, z: -4.25, rotY: Math.PI * 0.5 },
   { role: 'Torpedo', x: 2.18, z: -6.72, rotY: Math.PI },
 ];
 
@@ -97,10 +97,11 @@ export function createWarshipBridge() {
     if (radarAccum >= 0.09) { radarAccum = 0; drawRadar(radarAngle); }
   }
 
-  function clampPlayer(px: number, pz: number): [number, number] {
-    if (pz < BRIDGE_Z_AFT + 0.05 && doorOpenTarget) {
-      let x = THREE.MathUtils.clamp(px, -2.25, 2.25), z = THREE.MathUtils.clamp(pz, -6.55, BRIDGE_Z_AFT + 0.04);
-      if (z > BRIDGE_Z_AFT - 0.35) x = THREE.MathUtils.clamp(x, -0.68, 0.68);
+  function clampPlayer(px: number, pz: number, insideOnly = false): [number, number] {
+    if (insideOnly || (pz < BRIDGE_Z_AFT + 0.05 && doorOpenTarget)) {
+      let x = THREE.MathUtils.clamp(px, -2.12, 2.12);
+      let z = THREE.MathUtils.clamp(pz, -6.78, insideOnly ? BRIDGE_Z_AFT - 0.45 : BRIDGE_Z_AFT + 0.04);
+      if (!insideOnly && z > BRIDGE_Z_AFT - 0.35) x = THREE.MathUtils.clamp(x, -0.68, 0.68);
       const dx = x - CHAIR_POS.x, dz = z - CHAIR_POS.z, d = Math.hypot(dx, dz);
       if (d < 0.62) { const k = 0.62 / Math.max(0.01, d); x = CHAIR_POS.x + dx * k; z = CHAIR_POS.z + dz * k; }
       return [x, z];

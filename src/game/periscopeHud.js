@@ -34,20 +34,21 @@ export function createPeriscopeHud(parentEl, options = {}) {
       <div class="w-full h-full rotate-45 border border-amber-300/90 shadow-[0_0_8px_rgba(251,191,36,0.55)]"></div>
     </div>
 
-    <div class="pointer-events-none fixed top-[max(0.45rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex flex-col items-center gap-1">
-      <div class="flex items-center gap-2 px-2.5 py-0.5 tac-panel font-telemetry text-[11px] text-slate-100 whitespace-nowrap">
-        <span class="font-display font-bold uppercase tracking-wider text-slate-400 text-[9px]">BRG</span>
-        <span data-scope-brg class="text-xs font-semibold text-white">000°</span>
-        <span class="hidden sm:inline text-slate-600/80">|</span>
-        <span class="hidden sm:inline font-display font-bold uppercase tracking-wider text-slate-400 text-[9px]">REL</span>
-        <span data-scope-rel class="hidden sm:inline text-cyan-200 text-xs">000°</span>
+    <div class="pointer-events-none fixed top-[max(0.45rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex flex-col items-center gap-1.5">
+      <div class="flex items-center gap-2.5 px-3 py-1 tac-panel font-telemetry text-[11px] text-slate-100 whitespace-nowrap">
+        <span data-scope-brg class="font-semibold text-white">Direction 000°</span>
+        <span data-scope-rel class="hidden">000°</span>
         <span class="text-slate-600/80">|</span>
-        <span class="font-display font-bold uppercase tracking-wider text-slate-400 text-[9px]">DEPTH</span>
-        <span data-scope-dep class="text-amber-300 font-semibold text-xs">0.0m</span>
+        <span class="text-slate-300">Depth: <span data-scope-dep class="text-amber-300 font-semibold">0.0m</span></span>
       </div>
-      <div data-scope-lock class="hidden px-2 py-0.5 rounded-[3px] bg-amber-950/88 border border-amber-400/80 font-telemetry text-[10px] font-bold uppercase text-amber-300 tracking-wider whitespace-nowrap shadow-[0_0_10px_rgba(245,158,11,0.3)]">
-        LOCK · <span data-scope-dist class="text-red-300">0m</span>
+      <div data-scope-lock class="hidden flex flex-col items-center gap-1 px-2.5 py-1 rounded-[4px] bg-[#041320]/90 border border-amber-400/80 font-telemetry text-[11px] font-bold text-amber-200 whitespace-nowrap shadow-[0_0_10px_rgba(245,158,11,0.3)]">
+        <span>Locked On · <span data-scope-dist class="text-red-300">0m</span></span>
+        <div class="flex items-center gap-1.5">
+          <div class="w-24 h-1.5 rounded-full bg-slate-950 border border-slate-500/60 overflow-hidden"><div data-scope-ehp-bar class="h-full bg-emerald-400" style="width:100%"></div></div>
+          <span data-scope-ehp-pct class="text-[11px] tabular-nums text-emerald-300">100%</span>
+        </div>
       </div>
+      <div data-scope-msl class="hidden px-3 py-1 rounded-[4px] bg-amber-950/92 border border-amber-400/85 font-display text-[11px] font-bold text-amber-100 whitespace-nowrap animate-pulse"></div>
     </div>
 
     <div data-scope-deep class="hidden opacity-0 pointer-events-none transition-opacity duration-300 fixed bottom-[max(1.1rem,calc(env(safe-area-inset-bottom)+0.9rem))] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-2.5 py-1 tac-panel whitespace-nowrap">
@@ -86,7 +87,8 @@ export function createPeriscopeHud(parentEl, options = {}) {
   const q = (sel) => root.querySelector(sel);
   const els = {
     tint: q('[data-scope-tint]'), brg: q('[data-scope-brg]'), rel: q('[data-scope-rel]'), dep: q('[data-scope-dep]'),
-    lockBox: q('[data-scope-lock]'), dist: q('[data-scope-dist]'), reticleRing: q('[data-reticle-ring]'),
+    lockBox: q('[data-scope-lock]'), dist: q('[data-scope-dist]'), ehpBar: q('[data-scope-ehp-bar]'), ehpPct: q('[data-scope-ehp-pct]'),
+    msl: q('[data-scope-msl]'), reticleRing: q('[data-reticle-ring]'),
     leadPip: q('[data-scope-lead]'),
     deepBox: q('[data-scope-deep]'), deepTxt: q('[data-scope-deep-txt]'), surfaceBtn: q('[data-scope-surface]'),
     zoomBtn: q('[data-scope-zoom]'), exitBtn: q('[data-scope-exit]'), fireBtn: q('[data-scope-fire]'),
@@ -102,12 +104,15 @@ export function createPeriscopeHud(parentEl, options = {}) {
     els.hints.classList.toggle('lg:block', !isTouch);
   }
   const setControlMode = (mode) => { isTouch = mode === 'touch'; applyButtonLabels(); };
-  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; els.leadPip.classList.add('hidden'); els.deepBox.classList.add('hidden'); } }
+  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; els.leadPip.classList.add('hidden'); els.deepBox.classList.add('hidden'); els.msl.classList.add('hidden'); } }
+  function setMissileWarning(text) {
+    els.msl.classList.toggle('hidden', !text || !visible);
+    if (text && visible) els.msl.textContent = text;
+  }
 
   function sync(info, weaponStatus) {
     if (!visible || !info) return;
-    els.brg.textContent = `${String(info.bearingDeg).padStart(3, '0')}°`;
-    els.rel.textContent = `${String(info.relBearingDeg).padStart(3, '0')}°`;
+    els.brg.textContent = `Direction ${String(info.bearingDeg).padStart(3, '0')}°`;
     els.dep.textContent = `${info.depth.toFixed(1)}m`;
     els.dep.classList.toggle('text-rose-300', info.isUnderwater);
     els.dep.classList.toggle('text-amber-300', !info.isUnderwater);
@@ -121,13 +126,20 @@ export function createPeriscopeHud(parentEl, options = {}) {
     els.deepBox.classList.toggle('pointer-events-auto', info.isUnderwater);
     if (info.isUnderwater) {
       const dInt = Math.round(info.depth);
-      els.deepTxt.textContent = risingTo4 ? `Rising · ${dInt}m → 4m` : `Submerged · ${dInt}m`;
+      els.deepTxt.textContent = risingTo4 ? `Rising · ${dInt}m → 4m` : `Under Water · ${dInt}m`;
       els.surfaceBtn.classList.toggle('hidden', risingTo4);
     }
 
     const locked = info.targetDist !== null && !info.isUnderwater;
     els.lockBox.classList.toggle('hidden', !locked);
-    if (locked) els.dist.textContent = `${info.targetDist}m`;
+    if (locked) {
+      els.dist.textContent = `${info.targetDist}m`;
+      const hpPct = info.targetHpPct !== null && info.targetHpPct !== undefined ? info.targetHpPct : 100;
+      els.ehpBar.style.width = `${hpPct}%`;
+      els.ehpBar.style.backgroundColor = hpPct > 60 ? '#4ade80' : hpPct >= 30 ? '#fb923c' : '#ef4444';
+      els.ehpPct.textContent = `${hpPct}%`;
+      els.ehpPct.className = `text-[11px] tabular-nums ${hpPct > 60 ? 'text-emerald-300' : hpPct >= 30 ? 'text-orange-300' : 'text-red-300'}`;
+    }
     els.reticleRing.setAttribute('stroke', locked ? 'rgba(251,191,36,0.95)' : 'rgba(165,243,252,0.68)');
 
     const pip = locked && info.leadPip && info.leadPip.xPct > 6 && info.leadPip.xPct < 94 && info.leadPip.yPct > 12 && info.leadPip.yPct < 88 ? info.leadPip : null;
@@ -162,7 +174,7 @@ export function createPeriscopeHud(parentEl, options = {}) {
   els.fireBtn.addEventListener('pointerdown', onFireDown);
 
   return {
-    setVisible, setControlMode, isVisible: () => visible, sync,
+    setVisible, setControlMode, setMissileWarning, isVisible: () => visible, sync,
     dispose() {
       els.exitBtn.removeEventListener('click', onExitClick);
       els.zoomBtn.removeEventListener('click', onZoomClick);

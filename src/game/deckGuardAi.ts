@@ -124,6 +124,11 @@ export function stepGuardAi(
       g.timer = 0.45 + Math.random() * 0.4;
     }
   }
+  // Keep every guard strictly inside warship deck railings (never drifting over water)
+  if (g.x < -2.85) g.x = -2.85;
+  else if (g.x > 2.85) g.x = 2.85;
+  if (g.z < 0.4) g.z = 0.4;
+  else if (g.z > 18.6) g.z = 18.6;
 }
 
 export function getGuardHitHeight(g: GuardAiActor): number {

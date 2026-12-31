@@ -195,6 +195,9 @@ export function createPeriscopeSystem(domElement) {
         leadPip = { xPct: (_leadVec.x * 0.5 + 0.5) * 100, yPct: (-_leadVec.y * 0.5 + 0.5) * 100 };
       }
     }
+    const targetHpPct = locked && locked.ship
+      ? Math.max(0, Math.min(100, Math.round(((locked.ship.hp ?? locked.ship.maxHp ?? 100) / Math.max(1, locked.ship.maxHp ?? 100)) * 100)))
+      : null;
     return {
       worldHeading,
       bearingDeg: Math.round(getBearingDegrees(subState)) % 360,
@@ -203,6 +206,7 @@ export function createPeriscopeSystem(domElement) {
       isUnderwater,
       zoomed,
       targetDist: locked ? locked.distMeters : null,
+      targetHpPct,
       leadPip,
     };
   }

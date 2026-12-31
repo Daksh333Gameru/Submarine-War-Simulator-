@@ -163,7 +163,7 @@ export function buildCrewMember(profile, quality, maxAniso = 4) {
 
   // Sculpted ballistic tactical helmet (toggled ON during Stage 3 Deck Hijack only)
   const tacHelmetGroup = new THREE.Group(); tacHelmetGroup.position.set(0, 0.132, -0.003); tacHelmetGroup.visible = false;
-  const tacHelmMat = track(new THREE.MeshStandardMaterial({ color: 0x26313c, roughness: 0.58, metalness: 0.30 }));
+  const tacHelmMat = track(new THREE.MeshStandardMaterial({ color: 0x222c36, roughness: 0.78, metalness: 0.14 }));
   const tacDome = shadowize(new THREE.Mesh(track(new THREE.SphereGeometry(0.108, 14, 9, 0, Math.PI * 2, 0, Math.PI * 0.60)), tacHelmMat));
   tacDome.scale.set(0.95, 0.96, 1.07);
   const tacRim = shadowize(new THREE.Mesh(track(new THREE.TorusGeometry(0.106, 0.012, 6, 16)), gearDarkMat));

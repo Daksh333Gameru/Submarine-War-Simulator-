@@ -38,14 +38,14 @@ export function createInteriorHud(parentEl, options) {
     joyWrap: q('[data-joy-wrap]'), joyBase: q('[data-joy-base]'), joyKnob: q('[data-joy-knob]'),
   };
 
-  let controlMode = 'keyboard', station = 'walk', nearby = null, nearbyCrew = null;
+  let controlMode = 'keyboard', station = 'walk', nearby = null, nearbyCrew = null, lockedOut = false;
   const joy = bindJoystickPad(els.joyBase, els.joyKnob, (x, y, active) => {
     if (station !== 'walk' && active) return;
     onWalkInput(x, y, active);
   });
 
   function syncPrompt() {
-    if (station !== 'walk') { els.promptWrap.classList.add('hidden'); return; }
+    if (station !== 'walk' || lockedOut) { els.promptWrap.classList.add('hidden'); return; }
     const hasStation = nearby === 'periscope' || nearby === 'helm';
     const hasCrew = nearbyCrew === 'helmsman' || nearbyCrew === 'torpedo_mate';
     els.promptWrap.classList.toggle('hidden', !hasStation && !hasCrew);
@@ -55,16 +55,17 @@ export function createInteriorHud(parentEl, options) {
     if (hasStation) {
       els.promptBtn.textContent = nearby === 'periscope'
         ? (isTouch ? 'Use Periscope' : 'Use Periscope [F]')
-        : (isTouch ? 'Take Helm' : 'Take Helm [E]');
+        : (isTouch ? 'Drive Ship' : 'Drive Ship [E]');
     }
     if (hasCrew) {
-      els.crewBtn.textContent = nearbyCrew === 'helmsman' ? 'Command Helmsman' : 'Status';
+      els.crewBtn.textContent = nearbyCrew === 'helmsman' ? 'Driver Orders' : 'Torpedoes';
     }
   }
 
-  const onPromptClick = (e) => { e.stopPropagation(); if (nearby && onActivateStation) onActivateStation(nearby); };
+  const onPromptClick = (e) => { e.stopPropagation(); if (!lockedOut && nearby && onActivateStation) onActivateStation(nearby); };
   const onCrewClick = (e) => {
     e.stopPropagation();
+    if (lockedOut) return;
     if (nearbyCrew === 'helmsman' && onCommandHelmsman) onCommandHelmsman();
     else if (nearbyCrew === 'torpedo_mate' && onTorpedoStatus) onTorpedoStatus();
   };
@@ -79,14 +80,22 @@ export function createInteriorHud(parentEl, options) {
   }
   function setStation(next) {
     station = next; const walking = station === 'walk';
-    els.joyWrap.classList.toggle('hidden', !walking || controlMode !== 'touch');
+    els.joyWrap.classList.toggle('hidden', !walking || controlMode !== 'touch' || lockedOut);
     if (!walking) joy.reset();
+    syncPrompt();
+  }
+  function setLockout(on) {
+    const next = Boolean(on);
+    if (lockedOut === next) return;
+    lockedOut = next;
+    els.joyWrap.classList.toggle('hidden', station !== 'walk' || controlMode !== 'touch' || lockedOut);
+    if (lockedOut) joy.reset();
     syncPrompt();
   }
   function setNearbyStation(next) { if (nearby !== next) { nearby = next; syncPrompt(); } }
   function setNearbyCrew(next) { if (nearbyCrew !== next) { nearbyCrew = next; syncPrompt(); } }
   function setControlMode(mode) {
-    controlMode = mode; els.joyWrap.classList.toggle('hidden', station !== 'walk' || mode !== 'touch');
+    controlMode = mode; els.joyWrap.classList.toggle('hidden', station !== 'walk' || mode !== 'touch' || lockedOut);
     if (mode !== 'touch') joy.reset();
     syncPrompt();
   }
@@ -102,5 +111,5 @@ export function createInteriorHud(parentEl, options) {
     root.remove();
   }
 
-  return { setVisible, setStation, setNearbyStation, setNearbyCrew, setControlMode, setHudHidden, dispose };
+  return { setVisible, setStation, setLockout, setNearbyStation, setNearbyCrew, setControlMode, setHudHidden, dispose };
 }

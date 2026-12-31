@@ -105,15 +105,15 @@ export function createEscapeArmoryBay(_textures: any): EscapeArmoryBay {
     add(new THREE.BoxGeometry(0.42, 0.1, 1.5), darkMat, 0, 4.46, rz, 0, 0, 0, false);
     add(new THREE.BoxGeometry(0.28, 0.05, 1.32), stripMat, 0, 4.41, rz, 0, 0, 0, false);
   }
-  add(new THREE.CylinderGeometry(0.06, 0.06, 7.5, 10), pipeRedMat, -2.35, 3.15, 18.0, Math.PI / 2);
-  add(new THREE.CylinderGeometry(0.05, 0.05, 7.5, 10), pipeYellowMat, -2.18, 3.32, 18.0, Math.PI / 2);
-  add(new THREE.CylinderGeometry(0.06, 0.06, 7.5, 10), gunMat, 2.35, 3.15, 18.0, Math.PI / 2);
-  add(new THREE.CylinderGeometry(0.05, 0.05, 7.5, 10), pipeYellowMat, 2.18, 3.32, 18.0, Math.PI / 2);
+  add(new THREE.CylinderGeometry(0.06, 0.06, 6.6, 10), pipeRedMat, -2.35, 3.15, 18.2, Math.PI / 2);
+  add(new THREE.CylinderGeometry(0.05, 0.05, 6.6, 10), pipeYellowMat, -2.18, 3.32, 18.2, Math.PI / 2);
+  add(new THREE.CylinderGeometry(0.06, 0.06, 6.6, 10), gunMat, 2.35, 3.15, 18.2, Math.PI / 2);
+  add(new THREE.CylinderGeometry(0.05, 0.05, 6.6, 10), pipeYellowMat, 2.18, 3.32, 18.2, Math.PI / 2);
 
   // Doorway header sign inside Escape Bay & Armory wall sign
   const baySignMat = trk(new THREE.MeshBasicMaterial({ map: trk(makeLabelTexture('ESCAPE BAY', '#111827', '#facc15')) }));
   add(new THREE.PlaneGeometry(1.5, 0.36), baySignMat, 0, 2.52, 14.38, 0, 0, 0, false);
-  const armorySignMat = trk(new THREE.MeshBasicMaterial({ map: trk(makeLabelTexture('ARMORY', '#1f2937', '#fbbf24')) }));
+  const armorySignMat = trk(new THREE.MeshBasicMaterial({ map: trk(makeLabelTexture('GUN ROOM', '#1f2937', '#fbbf24')) }));
   add(new THREE.PlaneGeometry(1.35, 0.32), armorySignMat, -2.36, 2.28, 16.95, 0, Math.PI / 2, 0, false);
 
   // 2. Wall-Mounted Armory Gun Rack (Port wall X = -2.32, Z = 15.6..18.3)

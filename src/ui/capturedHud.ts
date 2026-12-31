@@ -5,6 +5,7 @@ import { createResourceTracker } from '../game/resourceTracker.ts';
 import { createBridgeCrewHud } from './bridgeCrewHud.ts';
 import { createBridgeRadarOverlay } from './bridgeRadarOverlay.ts';
 import { bindHoldButton, bindJoystickPad } from './touchInputHelper.ts';
+import { PLAIN_LABELS, formatMissileWarning, getHealthBarColor, type RelativeSide } from './plainLabels.ts';
 
 export interface CapturedHudCallbacks {
   onSelectStation: (st: BridgeStation) => void;
@@ -25,9 +26,11 @@ export interface CapturedHudCallbacks {
 }
 
 /**
- * Dark-glass tactical 3-station Warship Bridge HUD (`[1] HELM`, `[2] WEAPONS`,
- * `[3] CHAIR`, `[X] STAND UP`), lightweight 2D FC radar overlay, contextual
- * station controls, and mobile-safe non-overlapping layout (>= 11px nowrap).
+ * Plain-English 3-station Warship Bridge HUD (#12–#15):
+ * - Single-row Top Bar with framed Green->Yellow->Red Ship Health bar + %
+ * - Single top stacked alert slot beneath Top Bar (z-[25] strictly below Orders)
+ * - Right-column Put Out Fires & Fix above Tag Ship / Zoom; Reverse clear of station pills
+ * - Hides overlapping controls whenever Orders panel is open
  */
 export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallbacks) {
   const rt = createResourceTracker();
@@ -35,83 +38,104 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
   root.className = 'pointer-events-none fixed inset-0 z-[39] hidden select-none';
   root.innerHTML = `
     <div data-cs-hurt class="pointer-events-none fixed inset-0 transition-opacity duration-100" style="box-shadow:inset 0 0 85px rgba(239,68,68,0.52);opacity:0;"></div>
-    <div data-cs-warn class="hidden fixed top-[max(3.1rem,calc(env(safe-area-inset-top)+2.5rem))] left-1/2 -translate-x-1/2 px-3 py-1 tac-panel border-amber-300/85 bg-amber-950/75 font-display text-[11px] font-bold tracking-[0.09em] text-amber-200 uppercase whitespace-nowrap"></div>
-    <div data-cs-banner class="fixed top-[max(2.95rem,calc(env(safe-area-inset-top)+2.35rem))] left-1/2 -translate-x-1/2 px-3 py-1 tac-panel border-cyan-300/75 font-display text-[11px] font-bold tracking-[0.09em] text-cyan-100 uppercase whitespace-nowrap">WARSHIP CAPTURED — MAN STATIONS!</div>
 
-    <!-- Top compact status strip -->
-    <div class="fixed top-[max(0.65rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-3 py-1.5 tac-panel text-[11px] font-telemetry whitespace-nowrap">
-      <div class="flex items-center gap-1.5"><span class="text-cyan-200 font-bold">HULL</span><div class="w-14 sm:w-20 h-2 bg-slate-900/90 rounded-[2px] overflow-hidden border border-cyan-300/30"><div data-cs-hp class="h-full bg-cyan-300" style="width:100%"></div></div></div>
-      <span class="text-amber-200">FLEET <strong data-cs-left>1</strong></span>
-      <span data-cs-st-label class="text-cyan-300 font-bold">HELM</span>
+    <!-- Single-row Top Bar -->
+    <div class="fixed top-[max(0.5rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 max-w-[96vw] flex items-center gap-2.5 px-3 py-1.5 tac-panel text-[11px] font-telemetry whitespace-nowrap overflow-x-auto z-[36]">
+      <div class="flex items-center gap-1.5">
+        <span class="text-slate-100 font-bold">${PLAIN_LABELS.shipHealth}:</span>
+        <span data-cs-hp-pct class="text-emerald-300 font-bold tabular-nums">100%</span>
+        <div class="w-16 sm:w-20 h-2 bg-slate-950 rounded-full overflow-hidden border border-slate-500/50"><div data-cs-hp class="h-full bg-emerald-400" style="width:100%"></div></div>
+      </div>
+      <span class="text-slate-600">|</span>
+      <span class="text-amber-200 font-semibold">Enemy Ships: <strong data-cs-left>1</strong></span>
+      <span class="text-slate-600">|</span>
+      <span class="text-cyan-200 font-semibold">Role: <strong data-cs-st-label>Driver</strong></span>
     </div>
 
-    <!-- Compact non-overlapping Station Switcher Bar -->
+    <!-- Single Stacked Alert Slot (strictly beneath Orders modal) -->
+    <div class="fixed top-[max(2.95rem,calc(env(safe-area-inset-top)+2.45rem))] left-1/2 -translate-x-1/2 flex flex-col items-center gap-[6px] max-w-[min(92vw,460px)] pointer-events-none z-[25]">
+      <div data-cs-warn class="hidden px-3 py-1 tac-panel border-amber-300/85 bg-amber-950/90 font-display text-[11px] font-bold text-amber-200 whitespace-nowrap"></div>
+      <div data-cs-banner class="px-3 py-1 tac-panel border-cyan-300/75 font-display text-[11px] font-bold text-cyan-100 whitespace-nowrap">Ship Captured — Pick a Role!</div>
+      <div data-cs-callout class="hidden px-3 py-1 tac-panel border-cyan-300/45 bg-[#041320]/92 font-telemetry text-[11px] text-cyan-50 text-center"></div>
+    </div>
+
+    <!-- Station Switcher Bar -->
     <div class="pointer-events-auto fixed bottom-[max(0.5rem,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 flex items-center gap-1 px-1.5 py-0.5 tac-panel border-cyan-300/45 bg-[#03131f]/92 z-[41]">
-      <button type="button" data-cs-st="helm" class="min-h-[30px] px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[1] HELM</button>
-      <button type="button" data-cs-st="weapons" class="min-h-[30px] px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[2] WEAPONS</button>
-      <button type="button" data-cs-st="chair" class="min-h-[30px] px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[3] CHAIR</button>
-      <button type="button" data-cs-st="walk" class="min-h-[30px] px-2 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[X] WALK</button>
+      <button type="button" data-cs-st="helm" class="min-h-[30px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[1] ${PLAIN_LABELS.drive}</button>
+      <button type="button" data-cs-st="weapons" class="min-h-[30px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[2] Guns</button>
+      <button type="button" data-cs-st="chair" class="min-h-[30px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[3] Captain</button>
+      <button type="button" data-cs-st="walk" class="min-h-[30px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[X] Walk</button>
     </div>
 
-    <!-- Center crosshair + lead diamond (Weapons / Chair only) -->
+    <!-- Center crosshair + framed Enemy Ship Healthbar inside Locked On badge -->
     <div data-cs-retwrap class="hidden fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
       <div data-cs-reticle class="w-9 h-9 rounded-full border border-cyan-200/75 flex items-center justify-center"><div class="w-1.5 h-1.5 rounded-full bg-cyan-300"></div></div>
-      <span data-cs-dist class="mt-1 px-2 py-0.5 rounded-[2px] bg-[#041320]/85 border border-cyan-300/35 font-telemetry text-[11px] text-cyan-100 whitespace-nowrap hidden"></span>
+      <div data-cs-dist class="mt-1.5 px-2.5 py-1 rounded-[4px] bg-[#041320]/90 border border-cyan-300/45 font-telemetry text-[11px] text-cyan-100 whitespace-nowrap hidden flex flex-col items-center gap-1">
+        <span data-cs-dist-txt></span>
+        <div data-cs-ehp-wrap class="hidden flex items-center gap-1.5">
+          <div class="w-20 h-1.5 rounded-full bg-slate-950 border border-slate-500/60 overflow-hidden"><div data-cs-ehp-bar class="h-full bg-emerald-400" style="width:100%"></div></div>
+          <span data-cs-ehp-pct class="text-[11px] font-bold tabular-nums">100%</span>
+        </div>
+      </div>
     </div>
     <div data-cs-lead class="fixed -translate-x-1/2 -translate-y-1/2 hidden w-4 h-4 border-2 border-amber-300 rotate-45 pointer-events-none"></div>
 
-    <!-- Callout & Walk Interact Prompt -->
-    <div data-cs-callout class="hidden fixed left-1/2 bottom-[max(3.6rem,calc(env(safe-area-inset-bottom)+3.2rem))] -translate-x-1/2 max-w-[min(88vw,460px)] px-3 py-1 tac-panel border-cyan-300/40 font-telemetry text-[11px] text-cyan-50 text-center whitespace-nowrap truncate"></div>
-    <button type="button" data-cs-interact class="pointer-events-auto hidden fixed left-1/2 bottom-[max(6.2rem,calc(env(safe-area-inset-bottom)+5.6rem))] -translate-x-1/2 min-h-[38px] px-4 tac-panel border-cyan-300/85 text-cyan-100 font-display text-[11px] font-bold uppercase tracking-[0.08em] whitespace-nowrap cursor-pointer"></button>
+    <button type="button" data-cs-interact class="pointer-events-auto hidden fixed left-1/2 bottom-[max(4.6rem,calc(env(safe-area-inset-bottom)+4.2rem))] -translate-x-1/2 min-h-[38px] px-4 tac-panel border-cyan-300/85 text-cyan-100 font-display text-[11px] font-bold whitespace-nowrap cursor-pointer"></button>
 
-    <!-- Standing walk joystick (mobile only) -->
-    <div data-cs-walkpad class="pointer-events-auto hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] w-24 h-24 rounded-full bg-[#041320]/62 border border-cyan-300/35 flex items-center justify-center touch-control">
+    <div data-cs-walkpad class="pointer-events-auto hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] bottom-[max(3.8rem,calc(env(safe-area-inset-bottom)+3.3rem))] w-24 h-24 rounded-full bg-[#041320]/62 border border-cyan-300/35 flex items-center justify-center touch-control">
       <div data-cs-walkknob class="w-10 h-10 rounded-full bg-cyan-300/45 border border-cyan-100/75 pointer-events-none"></div>
     </div>
 
-    <!-- HELM Station Controls (Bottom Left — lifted strictly clear of [1] HELM bar so REV is 100% visible) -->
-    <div data-cs-helm class="pointer-events-auto hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] flex flex-col gap-1.5 z-[40]">
+    <!-- Drive controls (lifted clearly above station switcher so Reverse never overlaps pills) -->
+    <div data-cs-helm class="pointer-events-auto hidden fixed left-[max(0.75rem,env(safe-area-inset-left))] bottom-[max(3.85rem,calc(env(safe-area-inset-bottom)+3.35rem))] flex flex-col gap-1.5 z-[40]">
       <div class="flex items-center gap-1.5">
         <button type="button" data-cs-left-btn class="w-11 h-9 tac-btn font-display text-xs font-bold text-cyan-100 whitespace-nowrap cursor-pointer touch-control">◄</button>
         <button type="button" data-cs-right-btn class="w-11 h-9 tac-btn font-display text-xs font-bold text-cyan-100 whitespace-nowrap cursor-pointer touch-control">►</button>
-        <button type="button" data-cs-evade class="px-3 h-9 tac-btn border-cyan-300/45 font-display text-[11px] font-bold text-cyan-100 whitespace-nowrap cursor-pointer">EVADE</button>
+        <button type="button" data-cs-evade class="px-3 h-9 tac-btn border-cyan-300/45 font-display text-[11px] font-bold text-cyan-100 whitespace-nowrap cursor-pointer">Dodge</button>
       </div>
       <div class="flex items-center gap-1">
-        <button type="button" data-cs-thr="FULL" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">FULL</button>
-        <button type="button" data-cs-thr="HALF" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">HALF</button>
-        <button type="button" data-cs-thr="STOP" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">STOP</button>
-        <button type="button" data-cs-thr="REV" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">REV</button>
+        <button type="button" data-cs-thr="FULL" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">${PLAIN_LABELS.maxSpeed}</button>
+        <button type="button" data-cs-thr="HALF" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">Half</button>
+        <button type="button" data-cs-thr="STOP" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">Stop</button>
+        <button type="button" data-cs-thr="REV" class="px-2.5 py-1.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">${PLAIN_LABELS.reverse}</button>
       </div>
     </div>
 
-    <!-- WEAPONS Console Controls (Bottom Right — lifted strictly clear of station bar) -->
-    <div data-cs-weapons class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] flex flex-col items-end gap-1.5 z-[40]">
+    <!-- Guns controls (Bottom Right) -->
+    <div data-cs-weapons class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(3.85rem,calc(env(safe-area-inset-bottom)+3.35rem))] flex flex-col items-end gap-1.5 z-[40]">
       <div class="flex items-center gap-1.5">
-        <button type="button" data-cs-next class="min-h-[34px] px-2.5 tac-btn border-amber-300/50 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">NEXT</button>
-        <button type="button" data-cs-zoom class="min-h-[34px] px-2.5 tac-btn border-cyan-300/50 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">OPTIC</button>
-        <button type="button" data-cs-ciws class="min-h-[34px] px-2.5 tac-btn border-emerald-300/55 text-[11px] font-display font-bold text-emerald-100 whitespace-nowrap cursor-pointer">CIWS</button>
+        <button type="button" data-cs-next class="min-h-[34px] px-2.5 tac-btn border-amber-300/50 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">Next Ship</button>
+        <button type="button" data-cs-zoom class="min-h-[34px] px-2.5 tac-btn border-cyan-300/50 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">${PLAIN_LABELS.camera}</button>
+        <button type="button" data-cs-ciws class="min-h-[34px] px-2.5 tac-btn border-emerald-300/55 text-[11px] font-display font-bold text-emerald-100 whitespace-nowrap cursor-pointer">${PLAIN_LABELS.missileShield}</button>
       </div>
       <div class="flex items-center gap-1.5">
-        <button type="button" data-cs-cannon class="min-h-[40px] px-3 tac-btn border-cyan-300/70 bg-cyan-950/60 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">CANNON</button>
-        <button type="button" data-cs-vls class="min-h-[40px] px-3.5 rounded-[4px] bg-amber-400/92 hover:bg-amber-300 border border-amber-100 text-slate-950 text-[11px] font-display font-bold uppercase tracking-wide shadow-lg whitespace-nowrap cursor-pointer">FIRE VLS</button>
+        <button type="button" data-cs-cannon class="min-h-[40px] px-3 tac-btn border-cyan-300/70 bg-cyan-950/60 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">Cannon</button>
+        <button type="button" data-cs-vls class="min-h-[40px] px-3.5 rounded-[4px] bg-amber-400/92 hover:bg-amber-300 border border-amber-100 text-slate-950 text-[11px] font-display font-bold shadow-lg whitespace-nowrap cursor-pointer">Fire ${PLAIN_LABELS.missiles}</button>
       </div>
     </div>
 
-    <!-- CAPTAIN CHAIR Controls (Bottom Right — NO direct magic missiles!) -->
-    <div data-cs-chair class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(3.15rem,calc(env(safe-area-inset-bottom)+2.75rem))] flex items-center gap-1.5 z-[40]">
-      <button type="button" data-cs-repair class="min-h-[38px] px-2.5 tac-btn border-orange-300/70 bg-orange-500/20 text-[10px] font-display font-bold text-orange-100 whitespace-nowrap cursor-pointer">EXTINGUISH / REPAIR</button>
-      <button type="button" data-cs-tag class="min-h-[38px] px-3 tac-btn border-amber-300/65 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">TAG TARGET</button>
-      <button type="button" data-cs-binoc class="min-h-[38px] px-3 tac-btn border-cyan-300/65 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">BINOC</button>
+    <!-- Captain Chair controls (Right column: Put Out Fires & Fix stacked cleanly above Tag Ship + Zoom) -->
+    <div data-cs-chair class="pointer-events-auto hidden fixed right-[max(0.75rem,env(safe-area-inset-right))] bottom-[max(3.85rem,calc(env(safe-area-inset-bottom)+3.35rem))] flex flex-col items-end gap-1.5 z-[40]">
+      <button type="button" data-cs-repair class="min-h-[36px] px-3 tac-btn border-orange-300/75 bg-orange-950/55 text-[11px] font-display font-bold text-orange-100 whitespace-nowrap cursor-pointer">${PLAIN_LABELS.putOutFiresFix}</button>
+      <div class="flex items-center gap-1.5">
+        <button type="button" data-cs-tag class="min-h-[38px] px-3 tac-btn border-amber-300/65 text-[11px] font-display font-bold text-amber-100 whitespace-nowrap cursor-pointer">Tag Ship</button>
+        <button type="button" data-cs-binoc class="min-h-[38px] px-3 tac-btn border-cyan-300/65 text-[11px] font-display font-bold text-cyan-100 whitespace-nowrap cursor-pointer">${PLAIN_LABELS.zoom}</button>
+      </div>
     </div>
   `;
   parentEl.appendChild(root);
 
-  const crewHud = createBridgeCrewHud(root, { onTaskChange: cb.onTaskChange, onOpenChange: cb.onOrdersOpenChange });
+  let ordersOpen = false;
+  const crewHud = createBridgeCrewHud(root, {
+    onTaskChange: cb.onTaskChange,
+    onOpenChange: (open) => { ordersOpen = open; cb.onOrdersOpenChange?.(open); },
+  });
   const radar = createBridgeRadarOverlay(root, cb.onSelectTarget);
   const q = <T extends HTMLElement>(s: string) => root.querySelector(s) as T;
   const hurtEl = q('[data-cs-hurt]'), warnEl = q('[data-cs-warn]'), bannerEl = q('[data-cs-banner]');
-  const hpEl = q('[data-cs-hp]'), leftEl = q('[data-cs-left]'), stLabel = q('[data-cs-st-label]');
-  const retWrap = q('[data-cs-retwrap]'), reticle = q('[data-cs-reticle]'), distEl = q('[data-cs-dist]');
+  const hpEl = q('[data-cs-hp]'), hpPctEl = q('[data-cs-hp-pct]'), leftEl = q('[data-cs-left]'), stLabel = q('[data-cs-st-label]');
+  const retWrap = q('[data-cs-retwrap]'), reticle = q('[data-cs-reticle]'), distEl = q('[data-cs-dist]'), distTxt = q('[data-cs-dist-txt]');
+  const ehpWrap = q('[data-cs-ehp-wrap]'), ehpBar = q('[data-cs-ehp-bar]'), ehpPct = q('[data-cs-ehp-pct]');
   const leadEl = q('[data-cs-lead]'), calloutEl = q('[data-cs-callout]'), interactBtn = q('[data-cs-interact]');
   const walkPad = q('[data-cs-walkpad]'), walkKnob = q('[data-cs-walkknob]');
   const helmEl = q('[data-cs-helm]'), weaponsEl = q('[data-cs-weapons]'), chairEl = q('[data-cs-chair]');
@@ -148,32 +172,42 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
       lastNear = h.nearbyStation;
       hurtEl.style.opacity = String(h.hurtFlash * 0.65);
       bannerEl.style.opacity = String(h.bannerAlpha); bannerEl.classList.toggle('hidden', h.bannerAlpha <= 0.02);
-      hpEl.style.width = `${Math.round(h.hpPct)}%`; hpEl.style.backgroundColor = h.hpPct < 30 ? '#f87171' : '#67e8f9';
-      leftEl.textContent = String(h.enemiesLeft); stLabel.textContent = h.station.toUpperCase();
-      helmEl.classList.toggle('hidden', !inHelm); weaponsEl.classList.toggle('hidden', !inWeps); chairEl.classList.toggle('hidden', !inChair);
-      retWrap.classList.toggle('hidden', !inWeps && !inChair); walkPad.classList.toggle('hidden', !inWalk || isPcMode);
-      interactBtn.classList.toggle('hidden', !inWalk || !h.nearbyStation);
-      if (inWalk && h.nearbyStation) interactBtn.textContent = `[E] ENTER ${h.nearbyStation.toUpperCase()}`;
+      const pct = Math.max(0, Math.min(100, Math.round(h.hpPct)));
+      hpEl.style.width = `${pct}%`; hpEl.style.backgroundColor = getHealthBarColor(pct); hpPctEl.textContent = `${pct}%`;
+      leftEl.textContent = String(h.enemiesLeft); stLabel.textContent = PLAIN_LABELS.bridgeRoles[h.station];
+      // Hide overlapping side/bottom action buttons while Orders panel is open
+      helmEl.classList.toggle('hidden', !inHelm || ordersOpen);
+      weaponsEl.classList.toggle('hidden', !inWeps || ordersOpen);
+      chairEl.classList.toggle('hidden', !inChair || ordersOpen);
+      walkPad.classList.toggle('hidden', !inWalk || isPcMode || ordersOpen);
+      retWrap.classList.toggle('hidden', !inWeps && !inChair);
+      interactBtn.classList.toggle('hidden', !inWalk || !h.nearbyStation || ordersOpen);
+      if (inWalk && h.nearbyStation) interactBtn.textContent = `[E] Use ${PLAIN_LABELS.bridgeRoles[h.nearbyStation]}`;
       for (const b of stBtns) { const on = b.getAttribute('data-cs-st') === h.station; b.style.backgroundColor = on ? 'rgba(34,211,238,0.34)' : ''; b.style.borderColor = on ? '#67e8f9' : ''; }
       for (const b of thrBtns) { const on = b.getAttribute('data-cs-thr') === h.throttle; b.style.backgroundColor = on ? 'rgba(34,211,238,0.32)' : ''; b.style.borderColor = on ? '#67e8f9' : ''; }
       evadeBtn.style.backgroundColor = h.evadeActive ? 'rgba(6,182,212,0.28)' : ''; evadeBtn.style.borderColor = h.evadeActive ? '#22d3ee' : '';
-      zoomBtn.textContent = h.zoomed ? '1×' : 'OPTIC'; binocBtn.textContent = h.zoomed ? '1×' : 'BINOC';
+      zoomBtn.textContent = h.zoomed ? '1×' : PLAIN_LABELS.camera; binocBtn.textContent = h.zoomed ? '1×' : PLAIN_LABELS.zoom;
       repairBtn.disabled = Boolean(h.repairUsed || h.repairActive || h.hpPct >= 95); repairBtn.style.opacity = repairBtn.disabled ? '0.45' : '1';
-      repairBtn.textContent = h.repairUsed ? 'REPAIRED' : h.repairActive ? `REPAIRING ${h.repairPct || 0}%` : 'EXTINGUISH / REPAIR';
-      vlsBtn.textContent = h.vlsLeft > 0.05 ? `VLS ${h.vlsLeft.toFixed(1)}s` : 'FIRE VLS';
-      cannonBtn.textContent = h.cannonLeft > 0.05 ? `GUN ${h.cannonLeft.toFixed(1)}s` : 'CANNON';
-      ciwsBtn.textContent = h.ciwsLeft > 0.05 ? `${h.ciwsLeft.toFixed(0)}s` : 'CIWS';
+      repairBtn.textContent = h.repairUsed ? 'Fixed' : h.repairActive ? `Fixing ${h.repairPct || 0}%` : PLAIN_LABELS.putOutFiresFix;
+      vlsBtn.textContent = h.vlsLeft > 0.05 ? `${PLAIN_LABELS.missiles} ${h.vlsLeft.toFixed(1)}s` : `Fire ${PLAIN_LABELS.missiles}`;
+      cannonBtn.textContent = h.cannonLeft > 0.05 ? `Cannon ${h.cannonLeft.toFixed(1)}s` : 'Cannon';
+      ciwsBtn.textContent = h.ciwsLeft > 0.05 ? `${h.ciwsLeft.toFixed(0)}s` : PLAIN_LABELS.missileShield;
       reticle.style.transform = h.zoomed ? 'scale(1.22)' : '';
       distEl.classList.toggle('hidden', !((inWeps || inChair) && (h.lockedDist !== null || h.zoomed)));
-      if (!distEl.classList.contains('hidden')) distEl.textContent = `${h.lockedLabel || `${String(h.bearingDeg).padStart(3, '0')}°`}`;
+      if (!distEl.classList.contains('hidden')) {
+        distTxt.textContent = h.lockedLabel || `Direction ${String(h.bearingDeg).padStart(3, '0')}°`;
+        const showEhp = h.lockedHpPct !== null;
+        ehpWrap.classList.toggle('hidden', !showEhp);
+        if (showEhp) { const ep = h.lockedHpPct!; ehpBar.style.width = `${ep}%`; ehpBar.style.backgroundColor = getHealthBarColor(ep); ehpPct.textContent = `${ep}%`; }
+      }
       leadEl.classList.toggle('hidden', !(inWeps && h.leadPip));
       if (h.leadPip) { leadEl.style.left = `${h.leadPip.xPct.toFixed(1)}%`; leadEl.style.top = `${h.leadPip.yPct.toFixed(1)}%`; }
       calloutEl.classList.toggle('hidden', !h.callout); if (h.callout) calloutEl.textContent = h.callout;
       const showWarn = h.incomingAlert.active;
       warnEl.classList.toggle('hidden', !showWarn);
-      if (showWarn) warnEl.textContent = `INCOMING · ${h.incomingAlert.dirLabel} · ${h.incomingAlert.distM}m`;
+      if (showWarn) warnEl.textContent = formatMissileWarning((h.incomingAlert.dirLabel as RelativeSide) || 'Front', h.incomingAlert.distM);
       radar.update({
-        visible: inWeps, headingDeg: h.headingDeg, contacts: h.radarContacts,
+        visible: inWeps && !ordersOpen, headingDeg: h.headingDeg, contacts: h.radarContacts,
         vlsCd01: h.vlsLeft / Math.max(0.1, h.vlsTotal), cannonCd01: h.cannonLeft / Math.max(0.1, h.cannonTotal), ciwsCd01: h.ciwsLeft / Math.max(0.1, h.ciwsTotal),
         vlsLeftSec: h.vlsLeft, cannonLeftSec: h.cannonLeft, ciwsLeftSec: h.ciwsLeft, lockedLabel: h.lockedLabel,
         incomingDistM: h.incomingAlert.distM, incomingRelX: h.incomingAlert.relX, incomingRelZ: h.incomingAlert.relZ,

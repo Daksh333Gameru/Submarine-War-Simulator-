@@ -73,14 +73,18 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
         </div>
       </div>
       <div data-dk-wp class="fixed -translate-x-1/2 -translate-y-1/2 hidden px-1.5 py-0.5 rounded-[2px] bg-[#041320]/85 border border-cyan-300/70 font-display text-[10px] font-bold tracking-wider text-cyan-100">ENTER BRIDGE</div>
-      <div class="fixed top-[max(0.65rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-3 px-3 py-1.5 tac-panel text-[11px] font-telemetry">
-        <span class="text-emerald-200">HP <strong data-dk-hp>100</strong></span>
-        <span class="text-amber-200">GUARDS <strong data-dk-guards>4</strong></span>
-        <span class="text-cyan-100"><strong data-dk-ammo>24/24</strong></span>
+      <div class="fixed top-[max(0.55rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-3 py-1.5 tac-panel text-[11px] font-telemetry whitespace-nowrap">
+        <span class="flex items-center gap-1.5 text-slate-100 font-semibold">Your Health: <strong data-dk-hp class="text-emerald-300 tabular-nums">100%</strong>
+          <span class="w-12 h-2 rounded-full bg-slate-950 border border-slate-500/60 overflow-hidden inline-block"><span data-dk-hp-bar class="block h-full bg-emerald-400" style="width:100%"></span></span>
+        </span>
+        <span class="text-slate-600">|</span>
+        <span class="text-amber-200 font-semibold">Guards Left: <strong data-dk-guards>4/4</strong></span>
+        <span class="text-slate-600">|</span>
+        <span class="text-cyan-100 font-semibold">Ammo: <strong data-dk-ammo>24/24</strong></span>
       </div>
       <button type="button" data-dk-revive class="pointer-events-auto hidden fixed left-1/2 bottom-[max(7.6rem,calc(env(safe-area-inset-bottom)+7.2rem))] -translate-x-1/2 min-h-[40px] px-4 rounded-lg bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-display text-xs font-bold uppercase tracking-[0.08em] cursor-pointer shadow-lg overflow-hidden">
         <span data-dk-revive-bar class="absolute inset-y-0 left-0 bg-white/35 pointer-events-none" style="width:0%"></span>
-        <span data-dk-revive-txt class="relative">REVIVE</span>
+        <span data-dk-revive-txt class="relative">Revive</span>
       </button>
       <button type="button" data-dk-capture class="pointer-events-auto hidden fixed left-1/2 bottom-[max(4.6rem,calc(env(safe-area-inset-bottom)+4.2rem))] -translate-x-1/2 min-h-[42px] px-4 tac-panel border-cyan-300/85 text-cyan-100 font-display text-xs font-bold uppercase tracking-[0.08em] cursor-pointer shadow-[0_0_20px_rgba(34,211,238,0.28)]">
         <span class="relative">[ SIT · TAKE COMMAND ]</span>
@@ -89,10 +93,10 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
         <div data-dk-knob class="w-10 h-10 rounded-full bg-cyan-300/45 border border-cyan-100/75 pointer-events-none"></div>
       </div>
       <div class="pointer-events-auto fixed right-[max(0.9rem,env(safe-area-inset-right))] bottom-[max(1.0rem,env(safe-area-inset-bottom))] flex items-end gap-2">
-        <button type="button" data-dk-crouch aria-pressed="false" class="w-12 h-12 rounded-full tac-btn text-[10px] font-display font-bold text-slate-100 cursor-pointer transition-transform active:scale-95">CRCH</button>
-        <button type="button" data-dk-reload class="w-12 h-12 rounded-full tac-btn text-[10px] font-display font-bold text-slate-100 cursor-pointer transition-transform active:scale-95">R</button>
-        <button type="button" data-dk-scope aria-pressed="false" class="w-14 h-14 rounded-full tac-btn border-cyan-300/50 text-[10px] font-display font-bold text-cyan-100 cursor-pointer transition-transform active:scale-95">SCOPE</button>
-        <button type="button" data-dk-fire class="w-20 h-20 rounded-full bg-amber-400/88 hover:bg-amber-300 border border-amber-200/80 text-slate-950 font-display text-xs font-bold uppercase tracking-wider touch-control cursor-pointer transition-transform active:scale-95">FIRE</button>
+        <button type="button" data-dk-crouch aria-pressed="false" class="min-w-[52px] h-12 px-2 rounded-full tac-btn text-[11px] font-display font-bold text-slate-100 cursor-pointer transition-transform active:scale-95 whitespace-nowrap">Crouch</button>
+        <button type="button" data-dk-reload class="min-w-[52px] h-12 px-2 rounded-full tac-btn text-[11px] font-display font-bold text-slate-100 cursor-pointer transition-transform active:scale-95 whitespace-nowrap">Reload</button>
+        <button type="button" data-dk-scope aria-pressed="false" class="w-14 h-14 rounded-full tac-btn border-cyan-300/50 text-[11px] font-display font-bold text-cyan-100 cursor-pointer transition-transform active:scale-95 whitespace-nowrap">Aim</button>
+        <button type="button" data-dk-fire class="w-20 h-20 rounded-full bg-amber-400/88 hover:bg-amber-300 border border-amber-200/80 text-slate-950 font-display text-xs font-bold uppercase touch-control cursor-pointer transition-transform active:scale-95">Fire</button>
       </div>
     </div>
 
@@ -116,7 +120,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   const sdvEl = q('[data-ab-sdv]'), sdvMarker = q('[data-sdv-marker]'), sdvDist = q('[data-sdv-dist]');
   const sdvO2 = q('[data-sdv-o2]'), sdvHp = q('[data-sdv-hp]'), sdvDepth = q('[data-sdv-depth]'), sdvBoard = q('[data-sdv-board]');
   const deckEl = q('[data-ab-deck]'), dkCross = q('[data-dk-cross]'), dkHit = q('[data-dk-hitmark]'), dkWp = q('[data-dk-wp]');
-  const dkHp = q('[data-dk-hp]'), dkGuards = q('[data-dk-guards]'), dkAmmo = q('[data-dk-ammo]');
+  const dkHp = q('[data-dk-hp]'), dkHpBar = q('[data-dk-hp-bar]'), dkGuards = q('[data-dk-guards]'), dkAmmo = q('[data-dk-ammo]');
   const dkCap = q('[data-dk-capture]'), dkCrouch = q('[data-dk-crouch]'), dkScope = q('[data-dk-scope]');
   const surrEl = q('[data-ab-surr]'), surrSub = q('[data-surr-sub]'), boardEl = q('[data-ab-board]');
   const boardSkipBtn = q('[data-board-skip]'), surrSkipBtn = q('[data-surr-skip]');
@@ -147,7 +151,8 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
   function resetInputs() { sdvJoy.reset(); sdvBoostHold.reset(); deckTouch.reset(); }
   function clearDynamicState() {
     resetInputs(); grabBtn.disabled = false; surrBtn.disabled = false;
-    dkHp.textContent = '100'; dkGuards.textContent = '0/0'; dkAmmo.textContent = '24/24';
+    dkHp.textContent = '100%'; dkHpBar.style.width = '100%'; dkHpBar.style.backgroundColor = '#4ade80';
+    dkGuards.textContent = '0/0'; dkAmmo.textContent = '24/24';
     dkCross.style.borderColor = 'rgba(186,230,253,0.85)'; dkCross.style.opacity = '1';
     dkHit.style.opacity = '0'; dkHit.style.transform = 'scale(0.95)';
     dkCap.classList.add('hidden'); dkWp.classList.add('hidden'); sdvBoard.classList.add('hidden');
@@ -173,6 +178,7 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     if (mode === 'ALERT') { grabBtn.disabled = false; surrBtn.disabled = false; alertBarEl.style.width = '100%'; alertTimerEl.textContent = '5.0s'; }
     syncInputUi();
   }
+  const clearCallout = () => { if (calloutTimer) { window.clearTimeout(calloutTimer); calloutTimer = 0; } calloutEl.classList.add('hidden'); calloutEl.textContent = ''; };
 
   return {
     setMode, setControlMode(mode: string) { isPcMode = mode === 'pc' || mode === 'keyboard'; if (isPcMode) resetInputs(); syncInputUi(); },
@@ -200,8 +206,11 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       if (h.warningPulse >= 0.05) redEl.style.opacity = String(h.warningPulse * 0.75);
     },
     updateDeck(h: HijackHudState) {
-      dkHp.textContent = String(Math.round(h.hpPct)); dkGuards.textContent = `${h.guardsAlive}/${h.guardsTotal}`;
-      dkAmmo.textContent = h.reloading ? 'RLD' : `${h.ammo}/${h.magSize}`;
+      const hpPct = Math.max(0, Math.min(100, Math.round(h.hpPct)));
+      dkHp.textContent = `${hpPct}%`; dkHpBar.style.width = `${hpPct}%`;
+      dkHpBar.style.backgroundColor = hpPct > 60 ? '#4ade80' : hpPct >= 30 ? '#facc15' : '#f87171';
+      dkGuards.textContent = `${h.guardsAlive}/${h.guardsTotal}`;
+      dkAmmo.textContent = h.reloading ? 'Reloading...' : `${h.ammo}/${h.magSize}`;
       const cr = Boolean(h.crouched); dkCrouch.setAttribute('aria-pressed', cr ? 'true' : 'false');
       dkCrouch.style.borderColor = cr ? '#22d3ee' : ''; dkCrouch.style.backgroundColor = cr ? 'rgba(6,182,212,0.34)' : '';
       const scoped = Boolean(h.adsActive), adsW = h.adsWeight ?? 0; dkScope.setAttribute('aria-pressed', scoped ? 'true' : 'false');
@@ -217,9 +226,10 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       redEl.classList.toggle('hidden', h.hurtFlash < 0.05); if (h.hurtFlash >= 0.05) redEl.style.opacity = String(h.hurtFlash * 0.65);
     },
     updateSurrender(radioText: string, fade: number) { surrSub.classList.toggle('hidden', !radioText); if (radioText) surrSub.textContent = radioText; flashEl.style.opacity = String(fade); },
-    showCallout(text: string) { if (!text) return; calloutEl.textContent = text; calloutEl.classList.remove('hidden'); if (calloutTimer) window.clearTimeout(calloutTimer); calloutTimer = rt.setTimeout(() => { calloutEl.classList.add('hidden'); calloutTimer = 0; }, 3200); },
-    clearCallout() { if (calloutTimer) { window.clearTimeout(calloutTimer); calloutTimer = 0; } calloutEl.classList.add('hidden'); calloutEl.textContent = ''; },
-    reset() { if (calloutTimer) { window.clearTimeout(calloutTimer); calloutTimer = 0; } calloutEl.classList.add('hidden'); calloutEl.textContent = ''; rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
+    // Root fix #19b: empty callout clears "Climbing aboard!" immediately instead of returning early
+    showCallout(text: string) { if (!text) { clearCallout(); return; } calloutEl.textContent = text; calloutEl.classList.remove('hidden'); if (calloutTimer) window.clearTimeout(calloutTimer); calloutTimer = rt.setTimeout(() => { calloutEl.classList.add('hidden'); calloutTimer = 0; }, 3200); },
+    clearCallout,
+    reset() { clearCallout(); rt.clearTimers(); clearDynamicState(); setMode('IDLE'); },
     dispose() { sdvJoy.dispose(); sdvBoostHold.dispose(); deckTouch.dispose(); rt.disposeAll(); root.remove(); },
   };
 }

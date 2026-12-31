@@ -10,6 +10,7 @@ import { createDeployCutscene } from './deployCutscene.ts';
 import { createFireCrisisCutscene } from '../cutscenes/fireCrisisCutscene.ts';
 import { createSubExplosionCutscene } from '../cutscenes/subExplosionCutscene.ts'; import { isShipBoardable } from './warshipDamageState.ts'; import { setBoardedShipState } from './boardedShipState.ts';
 import type { LightPool } from './lightPool.ts';
+import type { HealthBarSystem } from '../ui/healthBarSystem.ts';
 
 export type AbandonState = 'IDLE' | 'ALERT' | 'EXPLOSION' | 'DEPLOY_CUTSCENE' | 'SDV_ESCAPE' | 'BOARDING_SHIP' | 'DECK_HIJACK' | 'BREACH_CUTSCENE' | 'SURRENDER' | 'CAPTURED' | 'SURRENDERED' | 'FAILED';
 
@@ -21,7 +22,7 @@ export interface AbandonShipDeps {
   interior?: { scene: any; camera: any; escapeBay?: any } | null;
   warmup: { acquire: (q: string) => any };
   getShips: () => any[]; getDifficulty: () => string; getQuality: () => string; isTutorialActive: () => boolean;
-  lightPool?: LightPool;
+  lightPool?: LightPool; healthBars?: HealthBarSystem;
   onSound: (kind: string, arg?: any) => void; onSplash: (x: number, z: number, r: number, s: number) => void;
   onStopEnemyFire: () => void; onEnterSequence: () => void; onCaptured: (hijackBonus: number) => void;
   onEnterCapturedShip: (ship: any, hijackBonus: number, pose?: BridgePose) => void;
@@ -177,7 +178,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
     if (state === 'BOARDING_SHIP') { try { if (board.update(dt)) startDeck(); } catch (e) { console.error('[AbandonShip] board.update:', e); startDeck(); } return true; }
     if (state === 'DECK_HIJACK') {
       let res: ReturnType<typeof deck.update>;
-      try { res = deck.update(dt); } catch (e) { console.error('[AbandonShip] deck.update:', e); return true; }
+      try { res = deck.update(dt, deps.healthBars); } catch (e) { console.error('[AbandonShip] deck.update:', e); return true; }
       hud.updateDeck(res.hud);
       if (res.outcome === 'fail') fail();
       else if (res.outcome === 'breach') { deps.onRequestBreachDoor?.(); startBreach(); }

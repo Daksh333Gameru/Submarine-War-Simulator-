@@ -70,11 +70,11 @@ export function buildInteriorModel(textures) {
     }
   }
 
-  // Overhead Hydraulic & Compressed-Air Piping
-  addMesh(new THREE.CylinderGeometry(0.065, 0.065, 29.6, 12), pipeRedMat, -2.35, 3.15, -0.8, Math.PI / 2);
-  addMesh(new THREE.CylinderGeometry(0.055, 0.055, 29.6, 12), pipeYellowMat, -2.18, 3.32, -0.8, Math.PI / 2);
-  addMesh(new THREE.CylinderGeometry(0.065, 0.065, 29.6, 12), gunmetalMat, 2.35, 3.15, -0.8, Math.PI / 2);
-  addMesh(new THREE.CylinderGeometry(0.055, 0.055, 29.6, 12), pipeYellowMat, 2.18, 3.32, -0.8, Math.PI / 2);
+  // Overhead Hydraulic & Compressed-Air Piping (stopped clear of Escape Bay bulkhead at Z=14.2)
+  addMesh(new THREE.CylinderGeometry(0.065, 0.065, 28.8, 12), pipeRedMat, -2.35, 3.15, -1.0, Math.PI / 2);
+  addMesh(new THREE.CylinderGeometry(0.055, 0.055, 28.8, 12), pipeYellowMat, -2.18, 3.32, -1.0, Math.PI / 2);
+  addMesh(new THREE.CylinderGeometry(0.065, 0.065, 28.8, 12), gunmetalMat, 2.35, 3.15, -1.0, Math.PI / 2);
+  addMesh(new THREE.CylinderGeometry(0.055, 0.055, 28.8, 12), pipeYellowMat, 2.18, 3.32, -1.0, Math.PI / 2);
 
   // 2. Watertight Bulkhead Walls + Spoked Valves, Real Pressure Gauges & Extinguishers
   const valveWheelGeo = track(new THREE.TorusGeometry(0.145, 0.022, 8, 18));
@@ -97,12 +97,13 @@ export function buildInteriorModel(textures) {
       addMesh(new THREE.BoxGeometry(0.07, 0.14, 0.42), brassMat, 0.86, dy, zPos);
     }
 
+    const vx = zPos === 14.2 ? -1.78 : -1.34;
     for (const face of [-1, 1]) {
       const fz = zPos + face * 0.17;
       const vw = new THREE.Mesh(valveWheelGeo, face > 0 ? pipeRedMat : pipeYellowMat);
-      vw.position.set(-1.34, 1.52, fz); root.add(vw);
-      const sp1 = new THREE.Mesh(spokeGeo, darkMetalMat); sp1.position.set(-1.34, 1.52, fz); root.add(sp1);
-      const sp2 = new THREE.Mesh(spokeGeo, darkMetalMat); sp2.position.set(-1.34, 1.52, fz); sp2.rotation.z = Math.PI / 2; root.add(sp2);
+      vw.position.set(vx, 1.52, fz); root.add(vw);
+      const sp1 = new THREE.Mesh(spokeGeo, darkMetalMat); sp1.position.set(vx, 1.52, fz); root.add(sp1);
+      const sp2 = new THREE.Mesh(spokeGeo, darkMetalMat); sp2.position.set(vx, 1.52, fz); sp2.rotation.z = Math.PI / 2; root.add(sp2);
       const gr = new THREE.Mesh(gaugeRingGeo, brassMat); gr.position.set(1.34, 1.66, fz); root.add(gr);
       const gf = new THREE.Mesh(gaugeFaceGeo, dialMat); gf.position.set(1.34, 1.66, fz + face * 0.03);
       if (face < 0) gf.rotation.y = Math.PI; root.add(gf);

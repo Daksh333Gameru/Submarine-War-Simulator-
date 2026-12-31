@@ -23,6 +23,7 @@ uniform vec3 uHorizonColor;
 uniform vec3 uUnderwaterColor;
 uniform float uTime;
 uniform float uSubmerge;
+uniform float uSunVis;
 uniform float uQuality;
 uniform float uHdrLinear;
 varying vec3 vWorldDir;
@@ -67,10 +68,11 @@ void main() {
   vec3 sky = mix(uHorizonColor, COL_MID, smoothstep(0.0, 0.30, h));
   sky = mix(sky, COL_ZENITH, pow(h, 0.78));
 
-  // Soft radial atmospheric sun glow (zero hard flat white dot under periscope zoom)
-  sky += vec3(1.0, 0.91, 0.74) * pow(sunAmt, 14.0) * 0.16;
-  sky += vec3(1.0, 0.95, 0.84) * pow(sunAmt, 96.0) * 0.34;
-  sky += vec3(1.0, 0.97, 0.90) * pow(sunAmt, 520.0) * 0.52;
+  // Soft radial atmospheric sun glow hidden strictly underwater (uSunVis = 0 below surface)
+  if (uSunVis > 0.01) {
+    float g = (pow(sunAmt, 12.0) * 0.14 + pow(sunAmt, 64.0) * 0.24 + pow(sunAmt, 160.0) * 0.18) * uSunVis;
+    sky += vec3(1.0, 0.94, 0.82) * g;
+  }
 
   // Soft procedural wispy clouds on High (uQuality=1) and Ultra (uQuality=2)
   if (dir.y > 0.03 && uQuality > 0.5 && uSubmerge < 0.95) {
@@ -114,6 +116,7 @@ export function createSkySystem(scene: THREE.Scene, initialQuality: OceanQuality
       uUnderwaterColor: { value: uwSrgb.clone() },
       uTime: { value: 0 },
       uSubmerge: { value: 0 },
+      uSunVis: { value: 1 },
       uQuality: { value: OCEAN_TIER_CONFIG[initialQuality].oceanTier },
       uHdrLinear: { value: 0 },
     },
@@ -161,6 +164,7 @@ export function createSkySystem(scene: THREE.Scene, initialQuality: OceanQuality
     uwBlend += (targetSub - uwBlend) * (wantUw ? 0.28 : 0.18);
     if (Math.abs(targetSub - uwBlend) < 0.005) uwBlend = targetSub;
     skyMat.uniforms.uSubmerge.value = uwBlend;
+    skyMat.uniforms.uSunVis.value = (wantUw || camPos.y < 0.0) ? 0.0 : Math.max(0.0, 1.0 - uwBlend * 1.4);
 
     // Enforce exact horizon/underwater fog on scene.fog and scene.background when underwater switch applies
     if (forceUnderwater || camPos.y < UNDERWATER_SWITCH_Y) {

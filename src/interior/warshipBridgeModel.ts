@@ -68,16 +68,19 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
     m.position.set(x, y, z); m.rotation.set(rx, ry, 0); parent.add(m); return m;
   };
 
-  // 1. Weathered naval deck plating, non-skid strips, ceiling & structural steel ribs
+  // 1. Weathered naval deck plating, non-skid strips, solid overhang ceiling & structural steel ribs
+  const soffitMat = trk(new THREE.MeshStandardMaterial({ color: 0x202933, roughness: 0.78, metalness: 0.45, side: THREE.DoubleSide }));
   addBox(halfW * 2, 0.16, roomD + 0.2, 0, deckY - 0.08, midZ, floorMat);
   for (let rz = -7.8; rz <= -2.2; rz += 1.4) {
     addBox(halfW * 2 - 0.35, 0.02, 0.07, 0, deckY + 0.01, rz, darkMat);
-    addBox(halfW * 2, 0.10, 0.12, 0, ceilY - 0.05, rz, darkMat);
+    addBox(halfW * 2 + 0.1, 0.14, 0.14, 0, ceilY - 0.06, rz, darkMat);
   }
-  addBox(halfW * 2 + 0.28, 0.18, roomD + 0.35, 0, ceilY + 0.09, midZ, steelMat);
-  addBox(4.8, 1.05, 3.6, 0, ceilY + 0.68, -6.0, steelMat);
-  addBox(0.10, 0.035, 4.8, -1.65, ceilY - 0.02, -5.2, cyanMat);
-  addBox(0.10, 0.035, 4.8, 1.65, ceilY - 0.02, -5.2, cyanMat);
+  // Solid overhanging weathered steel roof + inner soffit blocking sky completely
+  addBox(halfW * 2 + 0.9, 0.28, roomD + 0.9, 0, ceilY + 0.14, midZ, steelMat);
+  addBox(halfW * 2 + 0.3, 0.08, roomD + 0.3, 0, ceilY - 0.01, midZ, soffitMat);
+  addBox(4.8, 1.05, 3.6, 0, ceilY + 0.72, -6.0, steelMat);
+  addBox(0.10, 0.035, 4.8, -1.65, ceilY - 0.06, -5.2, cyanMat);
+  addBox(0.10, 0.035, 4.8, 1.65, ceilY - 0.06, -5.2, cyanMat);
 
   // 2. Aft bulkhead + armored sliding blast door (x: [-0.95, 0.95])
   addBox(1.95, 2.8, 0.22, -1.925, deckY + 1.4, zAft, steelMat);
@@ -151,10 +154,15 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
   }
   const wpRing = new THREE.Mesh(trk(new THREE.TorusGeometry(0.44, 0.012, 6, 20)), weaponsAccentMat);
   wpRing.rotation.x = Math.PI / 2; wpRing.position.set(2.02, deckY + 0.025, -6.92); wpRing.visible = false; root.add(wpRing);
-  addBox(0.58, 0.86, 1.55, -2.48, deckY + 0.43, -4.25, darkMat);
-  addBox(0.05, 0.34, 1.15, -2.18, deckY + 1.06, -4.25, amberMat);
-  addBox(0.58, 0.86, 1.55, 2.48, deckY + 0.43, -4.25, darkMat);
-  addBox(0.05, 0.34, 1.15, 2.18, deckY + 1.06, -4.25, greenMat);
+  // Port & Starboard side consoles: dark navalPbr steel housings + recessed emissive screens (no untextured mint/amber slabs)
+  for (const side of [-1, 1]) {
+    addBox(0.58, 0.86, 1.55, side * 2.48, deckY + 0.43, -4.25, darkMat);
+    addBox(0.10, 0.46, 1.24, side * 2.22, deckY + 1.04, -4.25, steelMat);
+    const sideScr = new THREE.Mesh(trk(new THREE.PlaneGeometry(1.04, 0.34)), radarMat);
+    sideScr.position.set(side * 2.165, deckY + 1.04, -4.25);
+    sideScr.rotation.y = side < 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    root.add(sideScr);
+  }
 
   // 6. Captain's Command Chair
   const ch = new THREE.Group(); ch.position.set(chairX, deckY, chairZ);

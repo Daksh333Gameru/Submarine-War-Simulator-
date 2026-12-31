@@ -1,31 +1,20 @@
 import * as THREE from 'three';
-import { createSmgViewmodel, buildArmoredGuard, type GuardActor, type SmgViewmodel } from './deckProps.ts';
-import { createBulletFx } from './bulletFx.ts';
-import { DECK_CRATE_SLOTS, raycastDeckObstacle, pushOutDeckProps } from './deckCollision.ts';
-import { createGuardAiActor, getGuardHitHeight, onGuardDamaged, stepGuardAi, type CoverSpot, type GuardAiActor } from './deckGuardAi.ts';
-import type { createDeckCrewAI } from './deckCrewAI.ts';
-import { BRIDGE_DECK_Y, type createWarshipBridge } from './warshipBridge.ts';
-import type { LightPool } from './lightPool.ts';
-import { updateSoldierAnim } from '../models/soldierAnim.ts';
-import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
-import { createAdsController, ADS_HIP_FOV } from '../weapons/adsController.ts';
-import { buildWarshipDeckProps, type WarshipDeckProps } from '../models/warshipDeckProps.ts'; import { getBoardedShipState, getScaledHijackGuardsByDamage } from './boardedShipState.ts'; import { createDeckDamageFx, type DeckDamageFx } from './boardedDeckDamageFx.ts';
+import { createSmgViewmodel, buildArmoredGuard, type GuardActor, type SmgViewmodel } from './deckProps.ts'; import { createBulletFx } from './bulletFx.ts';
+import { DECK_CRATE_SLOTS, raycastDeckObstacle, pushOutDeckProps } from './deckCollision.ts'; import { createGuardAiActor, getGuardHitHeight, onGuardDamaged, stepGuardAi, type CoverSpot, type GuardAiActor } from './deckGuardAi.ts';
+import type { createDeckCrewAI } from './deckCrewAI.ts'; import { BRIDGE_DECK_Y, type createWarshipBridge } from './warshipBridge.ts'; import type { LightPool } from './lightPool.ts';
+import { updateSoldierAnim } from '../models/soldierAnim.ts'; import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts'; import { createAdsController, ADS_HIP_FOV } from '../weapons/adsController.ts';
+import { buildWarshipDeckProps, type WarshipDeckProps } from '../models/warshipDeckProps.ts'; import { getBoardedShipState, getScaledHijackGuardsByDamage } from './boardedShipState.ts'; import { createDeckDamageFx, type DeckDamageFx } from './boardedDeckDamageFx.ts'; import type { HealthBarSystem } from '../ui/healthBarSystem.ts';
 
 const DECK_Y = BRIDGE_DECK_Y, EYE_STAND = 1.65, EYE_CROUCH = 1.05, MAG_SIZE = 24, RELOAD_SEC = 1.2;
 const COVER_SPOTS: readonly CoverSpot[] = [
   { x: -1.9, z: 13.7, peekOffsetX: 0.62 }, { x: 2.0, z: 13.0, peekOffsetX: -0.62 },
   { x: -1.7, z: 7.3, peekOffsetX: 0.62 }, { x: 2.1, z: 6.7, peekOffsetX: -0.62 }, { x: -1.9, z: 1.3, peekOffsetX: 0.65 },
 ];
-const DIFF_CFG = {
-  easy: { guards: 3, hp: 62, acc: 0.34, dmg: 5 },
-  normal: { guards: 4, hp: 78, acc: 0.45, dmg: 6 },
-  hard: { guards: 5, hp: 92, acc: 0.56, dmg: 8 },
-} as const;
-const _m4 = new THREE.Matrix4(), _invShip = new THREE.Matrix4(), _q = new THREE.Quaternion();
-const _v3 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _s3 = new THREE.Vector3(), _obsHit = new THREE.Vector3(), _obsNorm = new THREE.Vector3();
+const DIFF_CFG = { easy: { guards: 3, hp: 62, acc: 0.34, dmg: 5 }, normal: { guards: 4, hp: 78, acc: 0.45, dmg: 6 }, hard: { guards: 5, hp: 92, acc: 0.56, dmg: 8 } } as const;
+const _invShip = new THREE.Matrix4(), _v3 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _obsHit = new THREE.Vector3(), _obsNorm = new THREE.Vector3();
 const _lOrig = new THREE.Vector3(), _lDir = new THREE.Vector3(), _wOrig = new THREE.Vector3(), _wDir = new THREE.Vector3();
 const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _muz = new THREE.Vector3(), _ej = new THREE.Vector3();
-const _proj = new THREE.Vector3(), _eOrig = new THREE.Vector3(), _eDir = new THREE.Vector3();
+const _proj = new THREE.Vector3(), _eOrig = new THREE.Vector3(), _eDir = new THREE.Vector3(), _barPos = new THREE.Vector3();
 
 export interface HijackHudState { hpPct: number; guardsAlive: number; guardsTotal: number; ammo: number; magSize: number; reloading: boolean; crouched?: boolean; adsActive?: boolean; adsWeight?: number; hitFlash: number; hitHeadshot: boolean; hurtFlash: number; bridgeReady: boolean; canCapture: boolean; canBreach?: boolean; capturePct: number; wpX: number; wpY: number; wpOnScreen: boolean; wpLabel: string; }
 export interface BridgePose { px: number; pz: number; yaw: number; pitch: number; }
@@ -41,8 +30,7 @@ export function createDeckHijack(
   let moveX = 0, moveY = 0, fireTouch = false, fireMouse = false, fireKey = false, sitRequested = false, doorAnnounced = false;
   let dragId: number | null = null, lastX = 0, lastY = 0, bobPhase = 0, reloadStage = 0, muzzleLightT = 0;
   let deckGroup: THREE.Group | null = null, smg: SmgViewmodel | null = null, fxPool: ReturnType<typeof createBulletFx> | null = null, deckProps: WarshipDeckProps | null = null, dmgFx: DeckDamageFx | null = null;
-  const ads = createAdsController();
-  const hiddenObstacles: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
+  const ads = createAdsController(), hiddenObstacles: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
   const guards: GuardActor[] = [], guardAis: GuardAiActor[] = [], disposables: any[] = [], keys = Object.create(null) as Record<string, boolean>;
   const toggleCrouch = () => { if (active) crouched = !crouched; };
   const toggleAds = () => { if (active && reloadTimer <= 0 && !bridge.isInsideBridge(px, pz)) ads.toggle(); };
@@ -56,7 +44,7 @@ export function createDeckHijack(
   const onKeyDown = (e: KeyboardEvent) => {
     if (!active || isTypingTarget(e.target)) return; keys[e.code] = true;
     if (e.code === 'KeyR') triggerReload();
-    else if (e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') { if (!e.repeat) toggleCrouch(); }
+    else if ((e.code === 'KeyC' || e.code === 'ControlLeft' || e.code === 'ControlRight') && !e.repeat) toggleCrouch();
     else if (e.code === 'KeyE') sitRequested = true;
     else if (e.code === 'KeyF') fireKey = true;
     else if (e.code === 'KeyV' && !e.repeat) toggleAds();
@@ -80,7 +68,6 @@ export function createDeckHijack(
     hiddenObstacles.length = 0; const stern = targetShip?.parts?.stern; if (!stern) return;
     stern.traverse((o: any) => { if (o.isMesh && o.geometry?.type === 'SphereGeometry' && Math.abs(o.position.z - 11.2) < 2.0) { hiddenObstacles.push({ obj: o, vis: o.visible }); o.visible = false; } });
   }
-
   function buildDeck() {
     deckGroup = new THREE.Group(); const boarded = getBoardedShipState();
     try { deckProps = buildWarshipDeckProps(DECK_Y, DECK_CRATE_SLOTS); hiddenObstacles.push(...deckProps.hideOrangeBoats(ship)); deckGroup.add(deckProps.root); } catch (e) { console.error('[DeckHijack] deckProps failed:', e); }
@@ -94,7 +81,6 @@ export function createDeckHijack(
     ship.parts.root.add(deckGroup); ship.parts.root.updateMatrixWorld(true);
     try { smg = createSmgViewmodel(); smg.root.visible = true; camera.add(smg.root); } catch (e) { console.error('[DeckHijack] smg viewmodel failed:', e); }
   }
-
   function start(targetShip: any, nextDiff: string, quality = 'high') {
     cleanup(); active = true; ship = targetShip;
     difficulty = nextDiff === 'easy' || nextDiff === 'hard' ? nextDiff : 'normal';
@@ -112,11 +98,10 @@ export function createDeckHijack(
     domEl.addEventListener('pointerdown', onPtrDown, { passive: false }); window.addEventListener('pointermove', onPtrMove, { passive: false });
     window.addEventListener('pointerup', onPtrUp); window.addEventListener('pointercancel', onPtrUp);
   }
-
   function tryShoot() {
     if (reloadTimer > 0 || fireCd > 0 || bridge.isInsideBridge(px, pz)) return;
     if (ammo <= 0) { triggerReload(); return; }
-    const crMul = ads.getSpreadRecoilMul(crouched); // ~40% tighter when scoped, extra steady crouched
+    const crMul = ads.getSpreadRecoilMul(crouched);
     ammo--; fireCd = 0.115; recoil = 1.0 * crMul; recoilPitch = Math.min(0.11, recoilPitch + 0.0115 * crMul);
     recoilYaw = THREE.MathUtils.clamp(recoilYaw + (Math.random() - 0.5) * 0.011 * crMul, -0.032, 0.032);
     const curSpread = (0.001 + spreadBloom) * crMul; spreadBloom = Math.min(0.036, spreadBloom + 0.0055);
@@ -159,8 +144,7 @@ export function createDeckHijack(
     } else { _v2.copy(_lOrig).addScaledVector(_lDir, 42); _v2.y -= 0.99; fxPool?.spawnTracer(_muz, _v2); }
     if (ammo === 0) triggerReload();
   }
-
-  function update(rawDt: number): { outcome: 'ongoing' | 'breach' | 'captured' | 'fail'; hud: HijackHudState } {
+  function update(rawDt: number, healthBars?: HealthBarSystem): { outcome: 'ongoing' | 'breach' | 'captured' | 'fail'; hud: HijackHudState } {
     const dt = Math.min(0.05, Math.max(0.001, rawDt)); elapsed += dt;
     if (muzzleLightT > 0) { muzzleLightT -= dt; if (muzzleLightT <= 0 && lightPool) lightPool.muzzleFlash.intensity = 0; }
     const mx = THREE.MathUtils.clamp(moveX || ((keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0)), -1, 1);
@@ -174,8 +158,7 @@ export function createDeckHijack(
     recoil = Math.max(0, recoil - dt * 10.5); recoilPitch = THREE.MathUtils.damp(recoilPitch, 0, 8.0, dt); recoilYaw = THREE.MathUtils.damp(recoilYaw, 0, 9.0, dt); spreadBloom = THREE.MathUtils.damp(spreadBloom, 0, 5.2, dt);
     ship.parts.root.updateMatrixWorld(true); _v3.set(px, DECK_Y + eyeHeight + bobY, pz).applyMatrix4(ship.parts.root.matrixWorld);
     camera.position.copy(_v3); camera.rotation.order = 'YXZ'; camera.rotation.set(pitch + recoilPitch + recoil * 0.014, ship.heading + yaw + recoilYaw, ship.parts.root.rotation.z * 0.35);
-    const insideNow = bridge.isInsideBridge(px, pz);
-    const adsW = ads.update(dt, camera, reloadTimer > 0 || insideNow);
+    const insideNow = bridge.isInsideBridge(px, pz), adsW = ads.update(dt, camera, reloadTimer > 0 || insideNow);
     if (reloadTimer > 0) { reloadTimer -= dt; if (reloadStage === 0 && reloadTimer <= RELOAD_SEC * 0.52) { reloadStage = 1; onSound?.('reload', 1); } if (reloadTimer <= 0) { ammo = MAG_SIZE; reloadTimer = 0; reloadStage = 0; onSound?.('reload', 2); } }
     if (fireCd > 0) fireCd -= dt; if (fireTouch || fireMouse || fireKey) tryShoot();
     if (smg) { smg.root.visible = !insideNow; smg.setRecoil(recoil, reloadTimer > 0 ? 1 - reloadTimer / RELOAD_SEC : 0, bobX, bobY - (crouched ? 0.04 : 0), muzzleLightT > 0, adsW); }
@@ -190,9 +173,16 @@ export function createDeckHijack(
         g.animState.crouchBlend = ai.crouchBlend; g.animState.moveSpeed = moveSpd; g.animState.peekLean = ai.state === 'PEEK_AIM' ? 0.85 : ai.state === 'FIRING' ? 0.5 : 0;
         g.animState.recoil = g.recoil; g.animState.flinch = g.hitFlash; g.animState.defeatT = 0;
         updateSoldierAnim(g.rig, g.animState, dt, elapsed);
-        g.hpBar.scale.x = Math.max(0.01, g.hp / g.maxHp);
         g.visorMat.color.setHex(g.hitFlash > 0.25 ? 0xdbeafe : ai.state === 'PEEK_AIM' ? 0x6b7c88 : 0x243038);
         g.muzzleMat.opacity = ai.wantsFire ? 0.95 : Math.max(0, g.muzzleMat.opacity - dt * 8);
+        if (healthBars) {
+          const headY = DECK_Y + getGuardHitHeight(ai) + 0.35;
+          _lOrig.set(px, DECK_Y + eyeHeight, pz); _eDir.set(ai.x - px, headY - 0.2 - _lOrig.y, ai.z - pz);
+          const dG = _eDir.length(); if (dG > 0.1) _eDir.divideScalar(dG);
+          const occ = raycastDeckObstacle(_lOrig, _eDir, Math.max(0.1, dG - 0.35), bridge.isDoorOpen(), _obsHit, _obsNorm) !== null;
+          _barPos.set(ai.x, headY, ai.z).applyMatrix4(ship.parts.root.matrixWorld);
+          healthBars.pushWorldBar(_barPos, camera, g.hp / g.maxHp, 'enemy', occ);
+        }
         if (ai.wantsFire) {
           g.recoil = 0.72; _eOrig.set(ai.x, DECK_Y + getGuardHitHeight(ai) * 0.72, ai.z);
           _v2.set(px + (Math.random() - 0.5) * 0.6, DECK_Y + (crouched ? 0.85 : 1.32), pz);
@@ -205,7 +195,15 @@ export function createDeckHijack(
       } else if (g.knockAge < 0.75) {
         g.knockAge += dt; const t = g.knockAge / 0.75, alpha = Math.max(0, 1 - t);
         g.animState.defeatT = t; updateSoldierAnim(g.rig, g.animState, dt, elapsed);
-        for (const m of g.bodyMats) m.opacity = alpha; g.visorMat.opacity = alpha; g.hpBarMat.opacity = alpha; g.muzzleMat.opacity = 0; if (g.knockAge >= 0.75) g.root.visible = false;
+        for (const m of g.bodyMats) m.opacity = alpha; g.visorMat.opacity = alpha; g.muzzleMat.opacity = 0; if (g.knockAge >= 0.75) g.root.visible = false;
+      }
+    }
+    if (healthBars) {
+      const allies = crewAI.getActors();
+      for (let i = 0; i < allies.length; i++) {
+        const a = allies[i]; if (!a.member?.root?.visible) continue;
+        _barPos.set(a.member.root.position.x, DECK_Y + 1.98, a.member.root.position.z).applyMatrix4(ship.parts.root.matrixWorld);
+        healthBars.pushWorldBar(_barPos, camera, 1.0, 'ally', false);
       }
     }
     const bridgeReady = guardsAlive === 0;
@@ -218,10 +216,7 @@ export function createDeckHijack(
     if (hp <= 0 || breachNow) ads.unscope();
     return { outcome: hp <= 0 ? 'fail' : breachNow ? 'breach' : 'ongoing', hud: { hpPct: hp, guardsAlive, guardsTotal: guards.length, ammo, magSize: MAG_SIZE, reloading: reloadTimer > 0, crouched, adsActive: ads.isActive(), adsWeight: adsW, hitFlash, hitHeadshot, hurtFlash, bridgeReady, canCapture: nearDoor, canBreach: nearDoor, capturePct: 0, wpX: THREE.MathUtils.clamp((inFront ? _proj.x : -_proj.x) * 0.5 + 0.5, 0.08, 0.92), wpY: THREE.MathUtils.clamp((inFront ? -_proj.y : 0.8) * 0.5 + 0.5, 0.14, 0.82), wpOnScreen: showPrompt && inFront, wpLabel: 'BREACH DOOR' } };
   }
-
-  function getInitialHud(): HijackHudState {
-    return { hpPct: 100, guardsAlive: guards.length, guardsTotal: guards.length, ammo: MAG_SIZE, magSize: MAG_SIZE, reloading: false, crouched: false, adsActive: false, adsWeight: 0, hitFlash: 0, hitHeadshot: false, hurtFlash: 0, bridgeReady: false, canCapture: false, canBreach: false, capturePct: 0, wpX: 0.5, wpY: 0.4, wpOnScreen: false, wpLabel: 'BREACH DOOR' };
-  }
+  const getInitialHud = (): HijackHudState => ({ hpPct: 100, guardsAlive: guards.length, guardsTotal: guards.length, ammo: MAG_SIZE, magSize: MAG_SIZE, reloading: false, crouched: false, adsActive: false, adsWeight: 0, hitFlash: 0, hitHeadshot: false, hurtFlash: 0, bridgeReady: false, canCapture: false, canBreach: false, capturePct: 0, wpX: 0.5, wpY: 0.4, wpOnScreen: false, wpLabel: 'BREACH DOOR' });
   function pauseForBreach() {
     if (lightPool) lightPool.muzzleFlash.intensity = 0;
     if (document.pointerLockElement === domEl && document.exitPointerLock) { try { document.exitPointerLock(); } catch { /* ignore */ } }

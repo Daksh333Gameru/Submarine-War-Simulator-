@@ -55,21 +55,10 @@ export function buildWarshipSuperstructure(deckY: number): WarshipSuperstructure
   addRailRun(-2.55, -18.0, 2.55, -18.0, 3);
   addRailRun(-3.85, 19.6, 3.85, 19.6, 4);
 
-  // 2. Deckhouse exterior details: recessed portholes, riveted steel hatch doors & vertical utility pipes
-  const portRingGeo = trk(new THREE.TorusGeometry(0.22, 0.036, 7, 16));
-  const portGlassGeo = trk(new THREE.CircleGeometry(0.20, 14));
+  // 2. Deckhouse exterior details: riveted steel hatch doors & vertical utility pipes (no porthole rings on bridge glass)
   for (const side of [-1, 1]) {
     const wx = side * 2.91;
-    // Recessed brass-rimmed portholes along deckhouse flanks
-    for (const pz of [-6.8, -4.8, -2.8]) {
-      const ring = new THREE.Mesh(portRingGeo, brassMat);
-      ring.position.set(wx + side * 0.015, deckY + 1.48, pz);
-      ring.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
-      const pane = new THREE.Mesh(portGlassGeo, glassMat);
-      pane.position.set(wx + side * 0.01, deckY + 1.48, pz);
-      pane.rotation.y = side > 0 ? Math.PI / 2 : -Math.PI / 2;
-      root.add(ring, pane);
-    }
+    void glassMat;
     // Riveted steel watertight side hatch door
     add(new THREE.BoxGeometry(0.08, 1.88, 0.92), steelMat, wx, deckY + 0.94, -3.75);
     add(new THREE.BoxGeometry(0.10, 1.72, 0.78), darkMat, wx + side * 0.01, deckY + 0.94, -3.75);

@@ -151,12 +151,12 @@ export function createEnemyAI(callbacks = {}) {
       if (onFireMissile && ai.mslTimer <= 0 && d >= 78 && d <= mCfg.detectRange) {
         ai.mslTimer = mCfg.fireCooldownSec;
         for (let b = 0; b < mCfg.burstCount; b++) onFireMissile(s, b * 0.75);
-        if (mCfg.coordinatedWindowSec > 0) {
-          for (let j = 0; j < ships.length; j++) {
-            const ally = ships[j];
-            if (ally !== s && ally.active && ally.alive && ally.team !== 'player' && ally.ai && ally.ai.state === 'HUNT' && Math.hypot(ally.x - s.x, ally.z - s.z) <= cfg.radioRange) {
-              ally.ai.mslTimer = Math.min(ally.ai.mslTimer, mCfg.coordinatedWindowSec);
-            }
+        // Stagger nearby enemy ship launches (~1.35-1.85s apart) so Hard mode never instant-deletes simultaneously
+        for (let j = 0; j < ships.length; j++) {
+          const ally = ships[j];
+          if (ally !== s && ally.active && ally.alive && ally.team !== 'player' && ally.ai && ally.ai.state === 'HUNT') {
+            const minGap = 1.35 + (j % 3) * 0.25;
+            ally.ai.mslTimer = Math.max(ally.ai.mslTimer, minGap);
           }
         }
       }
