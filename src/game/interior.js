@@ -75,8 +75,9 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
   const dustPoints = new THREE.Points(dustGeo, dustMat);
   scene.add(dustPoints);
 
-  let active = false, station = 'walk', quality = initialQuality, manualRedAlert = false, autoRedAlert = false, redAlert = false, shake = 0;
+  let active = false, station = 'walk', quality = initialQuality, manualRedAlert = false, autoRedAlert = false, redAlert = false, shake = 0, hitFlicker = 0;
   const addShake = (amount) => { shake = Math.min(1.0, shake + amount * 0.75); };
+  const triggerHullHit = (amount = 0.85) => { shake = Math.min(1.0, shake + amount); hitFlicker = 1.15; for (let i = 0; i < DUST_COUNT; i++) dustPos[i * 3 + 1] = Math.max(0.5, dustPos[i * 3 + 1] - Math.random() * 0.45); dustGeo.attributes.position.needsUpdate = true; };
   const player = { x: 0, z: 1.45, vx: 0, vz: 0, yaw: 0, pitch: -0.04, bobPhase: 0, room: 'Control Room' };
   const camPos = new THREE.Vector3(0, EYE_HEIGHT, 1.45);
   let camYaw = 0, camPitch = -0.04, lookPointerId = null, lastLookX = 0, lastLookY = 0;
@@ -210,6 +211,14 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
       }
     }
 
+    if (hitFlicker > 0) {
+      hitFlicker = Math.max(0, hitFlicker - dt);
+      const pulse = Math.sin(elapsed * 38.0) > 0 ? 1.0 : 0.25;
+      model.lampMat.emissive.setHex(0xff2a20);
+      model.lampMat.emissiveIntensity = 1.2 + pulse * 1.9;
+      if (hitFlicker === 0) applyLighting();
+    }
+
     const screenInterval = quality !== 'low' ? 0.1 : 0.25;
     if (elapsed - lastScreenDraw >= screenInterval) {
       lastScreenDraw = elapsed;
@@ -233,7 +242,7 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
   }
 
   return {
-    scene, camera, escapeBay: model.escapeBay, update, resize, setActive, setStation, resetToControlRoom, getNearbyStation, isNearPeriscope, setQuality, toggleRedAlert, setAutoRedAlert, resetRedAlert, addShake,
+    scene, camera, escapeBay: model.escapeBay, update, resize, setActive, setStation, resetToControlRoom, getNearbyStation, isNearPeriscope, setQuality, toggleRedAlert, setAutoRedAlert, resetRedAlert, addShake, triggerHullHit,
     isActive: () => active, isRedAlert: () => redAlert, getRoomName: () => player.room, getPlayerPos: () => ({ x: player.x, z: player.z }), dispose,
   };
 }

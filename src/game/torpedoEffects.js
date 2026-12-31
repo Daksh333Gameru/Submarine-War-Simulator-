@@ -1,16 +1,22 @@
 import * as THREE from 'three';
-import { createExplosionMeshes } from './explosionFx.js';
 import { getGraphicsPreset } from '../graphics/graphicsPresets.ts';
+import { createBlastFx } from '../fx/blastFx.ts';
+import { syncVfxTier } from '../fx/vfxQuality.ts';
+
+const _defaultCamQ = new THREE.Quaternion();
 
 /**
  * Quality-scaled pooled particle VFX for torpedo launches, cavitation wakes,
- * ballistic spray plumes, and feathered billowing smoke plumes.
+ * and 4-layer heavy impacts delegated to blastFx.ts (2x2 cloud sheet + shrapnel + geyser).
  */
-export function createTorpedoEffects(scene, particleTex, initialQuality = 'low', smokeTex = null) {
+export function createTorpedoEffects(scene, particleTex, initialQuality = 'low', _smokeTex = null) {
   let quality = initialQuality;
   let highQuality = quality !== 'low';
   let budget = getGraphicsPreset(quality).particleBudget;
-  const blastMeshes = createExplosionMeshes(scene);
+  let elapsed = 0;
+  let camQuatRef = _defaultCamQ;
+  const blastFx = createBlastFx(scene);
+  syncVfxTier(quality);
 
   function createPool(maxCount, color, size, opacity, tex = particleTex) {
     const pos = new Float32Array(maxCount * 3);
@@ -30,8 +36,6 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'low',
   }
 
   const wake = createPool(900, 0xf6fdff, 0.95, 0.68, particleTex);
-  const plume = createPool(420, 0xeef5f8, 2.8, 0.55, particleTex);
-  const smoke = createPool(260, 0x2a3138, 13.5, 0.34, smokeTex || particleTex);
 
   function emit(pool, x, y, z, vx, vy, vz, lifeSec) {
     const idx = pool.cursor * 3;
@@ -43,18 +47,10 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'low',
 
   function applyLimits() {
     wake.limit = Math.max(20, Math.round(wake.max * budget));
-    plume.limit = Math.max(20, Math.round(plume.max * budget));
-    smoke.limit = Math.max(16, Math.round(smoke.max * budget));
     wake.cursor %= wake.limit;
-    plume.cursor %= plume.limit;
-    smoke.cursor %= smoke.limit;
     wake.geo.setDrawRange(0, wake.limit);
-    plume.geo.setDrawRange(0, plume.limit);
-    smoke.geo.setDrawRange(0, smoke.limit);
     const isUltra = quality === 'ultra';
     wake.mat.size = isUltra ? 1.1 : highQuality ? 1.0 : 1.15;
-    plume.mat.size = isUltra ? 3.1 : highQuality ? 2.6 : 2.1;
-    smoke.mat.size = isUltra ? 16.5 : highQuality ? 14.0 : 10.5;
   }
   applyLimits();
 
@@ -62,7 +58,12 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'low',
     quality = nextQuality;
     highQuality = quality !== 'low';
     budget = getGraphicsPreset(quality).particleBudget;
+    syncVfxTier(quality);
     applyLimits();
+  }
+
+  function setCameraQuat(q) {
+    if (q) camQuatRef = q;
   }
 
   function spawnLaunchSlug(pos, dir, intense = true) {
@@ -99,51 +100,23 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'low',
     }
   }
 
-  let smokeEmitCarry = 0;
   function emitShipSmoke(x, y, z, dt) {
-    smokeEmitCarry += dt * (highQuality ? 20 : 8);
-    while (smokeEmitCarry >= 1) {
-      smokeEmitCarry -= 1;
-      emit(
-        smoke,
-        x + (Math.random() - 0.5) * 5.0, y, z + (Math.random() - 0.5) * 5.0,
-        (Math.random() - 0.5) * 2.4 + 1.2, 4.5 + Math.random() * 4.5, (Math.random() - 0.5) * 2.4,
-        3.2 + Math.random() * 2.0
-      );
-    }
+    blastFx.emitRuinSmoke(x, y, z, dt);
   }
 
-  function spawnExplosion(pos, isShipHit = false) {
-    const mult = isShipHit ? 1.0 : 0.82;
-    const sprayCount = Math.round((highQuality ? 72 : 28) * mult);
-    for (let i = 0; i < sprayCount; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const rad = Math.random() * (highQuality ? 7.5 : 5.0) * mult;
-      emit(
-        plume,
-        pos.x + Math.cos(ang) * 2.2, Math.max(-0.5, pos.y), pos.z + Math.sin(ang) * 2.2,
-        Math.cos(ang) * rad,
-        ((highQuality ? 10 : 7) + Math.random() * (highQuality ? 13 : 9)) * mult,
-        Math.sin(ang) * rad,
-        (highQuality ? 2.2 : 1.4) + Math.random() * 0.9
-      );
+  function spawnExplosion(pos, isShipHit = false, kind = 'auto') {
+    if (kind === 'sub') blastFx.spawnSubHitExterior(pos);
+    else if (kind === 'torpedo' || (!isShipHit && pos.y < 1.0)) blastFx.spawnTorpedoHit(pos);
+    else if (isShipHit) {
+      blastFx.spawnMissileHit(pos, 3.55);
+      blastFx.spawnTorpedoHit(pos);
+    } else {
+      blastFx.spawnSubHitExterior(pos);
     }
-
-    const smokeCount = Math.round((highQuality ? 28 : 10) * mult);
-    for (let i = 0; i < smokeCount; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      emit(
-        smoke,
-        pos.x + Math.cos(ang) * 3.5, Math.max(1.2, pos.y + 3.0), pos.z + Math.sin(ang) * 3.5,
-        Math.cos(ang) * (2 + Math.random() * 5), 6 + Math.random() * 10, Math.sin(ang) * (2 + Math.random() * 5),
-        (highQuality ? 3.8 : 2.1) + Math.random() * 1.6
-      );
-    }
-
-    blastMeshes.spawn(pos, isShipHit, highQuality, mult);
   }
 
   function update(dt) {
+    elapsed += dt;
     for (let i = 0; i < wake.limit; i++) {
       if (wake.life[i] <= 0) continue;
       wake.life[i] -= dt;
@@ -157,57 +130,23 @@ export function createTorpedoEffects(scene, particleTex, initialQuality = 'low',
       }
     }
     wake.geo.attributes.position.needsUpdate = true;
-
-    for (let i = 0; i < plume.limit; i++) {
-      if (plume.life[i] <= 0) continue;
-      plume.life[i] -= dt;
-      const idx = i * 3;
-      if (plume.life[i] <= 0 || plume.pos[idx + 1] < -4) { plume.life[i] = 0; plume.pos[idx + 1] = -9999; }
-      else {
-        plume.pos[idx] += plume.vel[idx] * dt;
-        plume.pos[idx + 1] += plume.vel[idx + 1] * dt;
-        plume.pos[idx + 2] += plume.vel[idx + 2] * dt;
-        plume.vel[idx + 1] -= 21.0 * dt;
-      }
-    }
-    plume.geo.attributes.position.needsUpdate = true;
-
-    for (let i = 0; i < smoke.limit; i++) {
-      if (smoke.life[i] <= 0) continue;
-      smoke.life[i] -= dt;
-      const idx = i * 3;
-      if (smoke.life[i] <= 0) { smoke.life[i] = 0; smoke.pos[idx + 1] = -9999; }
-      else {
-        smoke.pos[idx] += smoke.vel[idx] * dt;
-        smoke.pos[idx + 1] += smoke.vel[idx + 1] * dt;
-        smoke.pos[idx + 2] += smoke.vel[idx + 2] * dt;
-        smoke.vel[idx] *= 0.97; smoke.vel[idx + 1] *= 0.985; smoke.vel[idx + 2] *= 0.97;
-      }
-    }
-    smoke.geo.attributes.position.needsUpdate = true;
-
-    blastMeshes.update(dt, highQuality);
+    blastFx.update(dt, elapsed, camQuatRef);
   }
 
   function reset() {
-    smokeEmitCarry = 0;
-    for (const p of [wake, plume, smoke]) {
-      p.life.fill(0);
-      p.cursor = 0;
-      for (let i = 0; i < p.max; i++) p.pos[i * 3 + 1] = -9999;
-      p.geo.attributes.position.needsUpdate = true;
-    }
-    blastMeshes.reset();
+    wake.life.fill(0);
+    wake.cursor = 0;
+    for (let i = 0; i < wake.max; i++) wake.pos[i * 3 + 1] = -9999;
+    wake.geo.attributes.position.needsUpdate = true;
+    blastFx.reset();
   }
 
   function dispose() {
-    for (const p of [wake, plume, smoke]) {
-      scene.remove(p.points);
-      p.geo.dispose();
-      p.mat.dispose();
-    }
-    blastMeshes.dispose();
+    scene.remove(wake.points);
+    wake.geo.dispose();
+    wake.mat.dispose();
+    blastFx.dispose();
   }
 
-  return { setQuality, spawnLaunchSlug, emitWake, emitShipSmoke, spawnExplosion, update, reset, dispose };
+  return { setQuality, setCameraQuat, spawnLaunchSlug, emitWake, emitShipSmoke, spawnExplosion, update, reset, dispose };
 }

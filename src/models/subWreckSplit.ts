@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getDeckMetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+import { getVfxTierConfig } from '../fx/vfxQuality.ts';
 
 export interface SubWreckSplit {
   root: THREE.Group;
@@ -53,11 +54,12 @@ export function createSubWreckSplit(): SubWreckSplit {
     return m;
   };
 
-  // Builds a jagged torn steel breach rim glowing molten orange-red inside
+  // Builds a jagged torn steel breach rim with dark inner bulkhead ribs glowing molten inside
   const buildBreachRim = (parent: THREE.Object3D, zPos: number, dir: number) => {
     const core = add(new THREE.CylinderGeometry(2.55, 2.55, 0.45, 14), moltenMat, 0, 0, zPos, Math.PI / 2, 0, 0, parent);
     core.scale.set(0.95, 1.0, 0.95);
     add(new THREE.TorusGeometry(2.75, 0.34, 7, 16), darkPlateMat, 0, 0, zPos + dir * 0.18, 0, 0, 0, parent);
+    add(new THREE.TorusGeometry(2.22, 0.20, 6, 12), darkPlateMat, 0, 0, zPos - dir * 0.38, 0, 0, 0, parent);
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2 + (dir > 0 ? 0.22 : 0);
       const len = 1.15 + (i % 3) * 0.55;
@@ -118,7 +120,7 @@ export function createSubWreckSplit(): SubWreckSplit {
     bowHalf.rotation.set(0, 0, 0);
     sternHalf.position.set(0, 0, 0);
     sternHalf.rotation.set(0, 0, 0);
-    moltenMat.emissiveIntensity = 3.0;
+    moltenMat.emissiveIntensity = getVfxTierConfig().ruinBreachGlow;
     root.visible = true;
   }
 
@@ -137,9 +139,9 @@ export function createSubWreckSplit(): SubWreckSplit {
     sternHalf.position.set(easeSplit * 1.25, -plunge * 0.96, easeSplit * 5.6);
     sternHalf.rotation.set(sinkU * 0.72, -easeSplit * 0.10, -easeSplit * 0.20); // ~41° stern-down plunge
 
-    // Molten breach glow dims as seawater floods & swallows the hull
+    // Molten breach glow dims as seawater floods & swallows the hull (tier-scaled HDR on Ultra)
     const quench = Math.max(0.25, 1 - sinkU * 0.78);
-    moltenMat.emissiveIntensity = (2.1 + Math.sin(elapsed * 22) * 0.65) * quench;
+    moltenMat.emissiveIntensity = getVfxTierConfig().ruinBreachGlow * (0.78 + Math.sin(elapsed * 22) * 0.22) * quench;
     root.position.y = originY - sinkU * 4.5;
   }
 

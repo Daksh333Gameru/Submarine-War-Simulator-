@@ -240,5 +240,5 @@ export function createWeaponSystem(scene, particleTex, seabedY, initialQuality =
   const convertToFriendly = (ship) => targets.convertToFriendly(ship);
   const sinkShip = (ship) => { if (targets.hitShip(ship, 'player') && onShipDestroyed) onShipDestroyed(targets.getCounts()); };
   const spawnShipExplosion = (pos, dist = 80, isHit = true) => { fx.spawnExplosion(pos, isHit); if (onWaterSplash) onWaterSplash(pos.x, pos.z, isHit ? 11.5 : 6.5, isHit ? 1.4 : 0.8); if (onExplosionSound) onExplosionSound(dist, isHit); };
-  return { fireTorpedo, update, setQuality, setReloadDuration, setGuidanceMode, getGuidanceMode, clearActiveTorpedoes, resetMission, getMissionCounts: targets.getCounts, getShips: () => targets.ships, getActiveTorpedoes: () => activeTorpedoes, spawnDepthBlast, convertToFriendly, sinkShip, spawnShipExplosion, getStatus, dispose };
+  return { fireTorpedo, update, setQuality, setCameraQuat: fx.setCameraQuat, setReloadDuration, setGuidanceMode, getGuidanceMode, clearActiveTorpedoes, resetMission, getMissionCounts: targets.getCounts, getShips: () => targets.ships, getActiveTorpedoes: () => activeTorpedoes, spawnDepthBlast, convertToFriendly, sinkShip, spawnShipExplosion, getStatus, dispose };
 }

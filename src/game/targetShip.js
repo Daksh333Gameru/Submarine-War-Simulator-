@@ -3,6 +3,7 @@ import { getWaveHeight } from './ocean.js';
 import { sampleHullBuoyancy } from '../graphics/oceanMath.ts';
 import { attachUnderwaterCaustics } from './hullCaustics.js';
 import { getDeckMetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+import { attachWarshipRuinDetails, createRuinAftermath } from '../models/shipRuinModel.ts';
 const _shipBuoy = { heave: 0, pitch: 0, roll: 0 };
 
 /**
@@ -132,10 +133,12 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
     fireGroup.add(f1, f2, f3);
     fireGroup.visible = false;
 
+    const ruin = attachWarshipRuinDetails(bow, stern, track);
     root.add(bow, stern, foamCollar, fireGroup);
-    return { root, bow, stern, foamCollar, fireGroup, radar, propL, propR };
+    return { root, bow, stern, foamCollar, fireGroup, radar, propL, propR, funnel, mast, ruin };
   }
 
+  const aftermath = createRuinAftermath(scene);
   const POOL_SIZE = Math.max(6, spawns.length);
   const ships = Array.from({ length: POOL_SIZE }, (_, i) => {
     const parts = buildShipMesh();
@@ -151,27 +154,28 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
     ship.team = 'enemy'; ship.x = x; ship.z = z; ship.heading = ship.baseYaw; ship.active = true; ship.alive = true; ship.sinkAge = 0;
     ship.parts.radar.material = stripeMat; ship.parts.root.visible = true; ship.parts.root.position.set(x, 0, z); ship.parts.root.rotation.set(0, ship.baseYaw, 0);
     ship.parts.bow.position.set(0, 0, 0); ship.parts.bow.rotation.set(0, 0, 0); ship.parts.stern.position.set(0, 0, 0); ship.parts.stern.rotation.set(0, 0, 0);
+    ship.parts.funnel.rotation.set(0, 0, 0); ship.parts.mast.rotation.set(0, 0, 0); ship.parts.ruin.reset();
     ship.parts.fireGroup.visible = false; ship.parts.foamCollar.visible = true;
   }
   function convertToFriendly(ship) { if (ship) { ship.team = 'player'; ship.alive = true; ship.parts.radar.material = friendlyMat; } }
 
   function setSpawns(coords = []) {
+    aftermath.reset();
     for (let i = 0; i < ships.length; i++) {
       const s = ships[i];
       if (i < coords.length) resetShip(s, coords[i][0], coords[i][1]);
       else {
-        s.active = false; s.alive = false; s.sinkAge = 0;
-        s.parts.fireGroup.visible = false; s.parts.foamCollar.visible = false;
-        s.parts.root.visible = false;
+        s.active = false; s.alive = false; s.sinkAge = 0; s.parts.ruin.reset();
+        s.parts.fireGroup.visible = false; s.parts.foamCollar.visible = false; s.parts.root.visible = false;
       }
     }
   }
 
   function hitShip(ship, sourceTeam = 'player') {
     if (sourceTeam !== 'player' || !ship || !ship.active || !ship.alive) return false;
-    ship.alive = false; ship.sinkAge = 0;
-    ship.parts.fireGroup.visible = false;
-    ship.parts.foamCollar.visible = true;
+    ship.alive = false; ship.sinkAge = 0; ship.parts.ruin.setRuined(true, 0, 0);
+    ship.parts.fireGroup.visible = false; ship.parts.foamCollar.visible = true;
+    aftermath.spawnAftermath(ship.x, ship.z);
     return true;
   }
 
@@ -182,6 +186,7 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
   }
 
   function update(dt, time, emitShipSmoke) {
+    aftermath.update(dt, time);
     for (let i = 0; i < ships.length; i++) {
       const s = ships[i];
       if (!s.active) continue;
@@ -191,33 +196,27 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
         s.parts.root.rotation.set(_shipBuoy.pitch, s.heading, _shipBuoy.roll);
         const pulse = 1.0 + Math.sin(time * 2.1 + s.phase) * 0.04;
         s.parts.foamCollar.scale.set(pulse, 1, pulse);
-        s.parts.radar.rotation.y += dt * 1.6;
-        s.parts.propL.rotation.z += dt * 4.5;
-        s.parts.propR.rotation.z -= dt * 4.5;
-      } else if (s.sinkAge < 4.4) {
+        s.parts.radar.rotation.y += dt * 1.6; s.parts.propL.rotation.z += dt * 4.5; s.parts.propR.rotation.z -= dt * 4.5;
+      } else if (s.sinkAge < 4.6) {
         s.sinkAge += dt;
-        const t = s.sinkAge;
-        const settle = Math.min(1, t / 3.8);
-        const eased = settle * settle * (1.2 - 0.2 * settle);
-        const heave = t < 0.7 ? Math.sin((t / 0.7) * Math.PI) * 0.65 : 0;
-        const sinkDrop = eased * 13.5;
+        const t = s.sinkAge, settle = Math.min(1, t / 3.9), eased = settle * settle * (1.2 - 0.2 * settle);
+        const heave = t < 0.7 ? Math.sin((t / 0.7) * Math.PI) * 0.65 : 0, sinkDrop = eased * 13.5;
         s.parts.root.position.set(s.x, heave - sinkDrop - 0.35, s.z);
-        s.parts.root.rotation.set(eased * 0.16, s.heading, s.rollSign * eased * 0.56);
-        s.parts.bow.rotation.x = eased * 0.08;
-        s.parts.stern.rotation.x = -eased * 0.05;
-        const foamPulse = 1.0 + eased * 0.32;
-        s.parts.foamCollar.scale.set(foamPulse, 1, foamPulse);
-        s.parts.foamCollar.visible = sinkDrop < 9.0;
-        if (sinkDrop < 6.5 && emitShipSmoke) emitShipSmoke(s.x, Math.max(0.4, s.parts.root.position.y + 3.0), s.z, dt * 0.65);
-        if (s.sinkAge >= 4.4) { s.parts.foamCollar.visible = false; s.parts.root.visible = false; }
+        s.parts.root.rotation.set(eased * 0.16, s.heading, s.rollSign * eased * 0.64);
+        s.parts.bow.rotation.x = eased * 0.22; s.parts.stern.rotation.x = -eased * 0.18;
+        s.parts.funnel.rotation.z = s.rollSign * eased * 0.36; s.parts.mast.rotation.x = -eased * 0.42;
+        s.parts.ruin.setRuined(true, time, eased);
+        const foamPulse = 1.0 + eased * 0.45;
+        s.parts.foamCollar.scale.set(foamPulse, 1, foamPulse); s.parts.foamCollar.visible = sinkDrop < 9.5;
+        if (Math.random() < dt * 8) aftermath.spawnBubbles(s.x, s.z, 1);
+        if (sinkDrop < 7.2 && emitShipSmoke) emitShipSmoke(s.x, Math.max(0.4, s.parts.root.position.y + 3.0), s.z, dt * 0.85);
+        if (s.sinkAge >= 4.6) { s.parts.foamCollar.visible = false; s.parts.root.visible = false; }
       }
     }
   }
 
   function findHit(pos, opts = {}) {
-    const ownerId = opts.ownerId || null;
-    const team = opts.team || 'player';
-    // Enemy weapons never hit their firing ship or allied enemy ships
+    const ownerId = opts.ownerId || null, team = opts.team || 'player';
     if (team === 'enemy') return null;
     for (let i = 0; i < ships.length; i++) {
       const s = ships[i];
@@ -228,6 +227,7 @@ export function createTargetShipSystem(scene, spawns, shipTextures = {}) {
   }
 
   function dispose() {
+    aftermath.dispose();
     for (const s of ships) scene.remove(s.parts.root);
     for (const d of disposables) d.dispose();
   }

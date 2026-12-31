@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { safeStorage } from '../utils/safeStorage.js';
 import { OCEAN_COLORS, OCEAN_TIER_CONFIG } from './oceanConfig.ts';
 import { syncNavalPbrTier } from '../materials/navalPbr.ts';
+import { syncVfxTier } from '../fx/vfxQuality.ts';
 
 export type QualityTier = 'low' | 'high' | 'ultra';
 
@@ -192,6 +193,7 @@ interface PbrBackup {
  */
 export function applyMaterialQuality(root: THREE.Object3D, preset: GraphicsPreset): void {
   syncNavalPbrTier(preset.tier);
+  syncVfxTier(preset.tier);
   const seen = new Set<THREE.Material>();
   root.traverse((obj) => {
     const mesh = obj as THREE.Mesh;

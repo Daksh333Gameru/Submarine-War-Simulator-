@@ -34,7 +34,7 @@ import { addCoins, calculateMatchPayout, getCoins, getSinkReward, showCoinToast 
 import { createCrewShop } from '../ui/crewShop.ts'; import { createExitConfirmModal, createContextLostOverlay } from '../ui/exitConfirmModal.ts';
 import { claimAnimationLoop } from './resourceTracker.ts'; import { createCapturedShip } from './capturedShip.ts'; import { createCapturedHud } from '../ui/capturedHud.ts'; import { createLightPool } from './lightPool.ts';
 import { safeStorage } from '../utils/safeStorage.js'; import { portalHooks } from '../utils/portalHooks.js';
-import { applyMaterialQuality, getEffectiveDpr, getGraphicsPreset, getSavedQuality, normalizeQuality, STORAGE_GFX_KEY } from '../graphics/graphicsPresets.ts';
+import { applyMaterialQuality, getEffectiveDpr, getGraphicsPreset, getSavedQuality, normalizeQuality, STORAGE_GFX_KEY } from '../graphics/graphicsPresets.ts'; import { setVfxZone } from '../fx/vfxQuality.ts';
 import { createProceduralPbr } from '../graphics/proceduralPbr.ts'; import { getOceanTextures } from '../graphics/oceanTextures.ts'; import { createWaterSplashFx } from '../graphics/waterSplashFx.ts';
 import { createInputModeManager } from '../input/inputMode.ts'; import { createPcControls } from '../input/pcControls.ts'; import { createPcHintsOverlay } from '../ui/pcHintsOverlay.ts'; import { acquireSoftParticleTex, releaseSoftParticleTex } from '../fx/softParticleTex.ts';
 export function initSubmarineGame(container) {
@@ -70,7 +70,7 @@ export function initSubmarineGame(container) {
     weapons.spawnDepthBlast(pos, dist, meta); if (!meta || meta.team !== 'enemy' || dmg <= 0 || playerDead || isVictoryOpen()) return;
     if (capturedShip.isActive()) { capturedShip.takeDamage(dmg); return; }
     if (subDestroyed || subAbandoned) return;
-    const applied = Math.min(hullHp, dmg); hullHp = Math.max(0, hullHp - dmg); damageTaken += applied; hitFlash = Math.min(1, 0.45 + dmg / 38); audio.playAlertCue('hullHit');
+    const applied = Math.min(hullHp, dmg); hullHp = Math.max(0, hullHp - dmg); damageTaken += applied; hitFlash = Math.min(1, 0.45 + dmg / 38); interior.triggerHullHit(Math.min(1.0, 0.55 + dmg / 42)); audio.playAlertCue('hullHit');
     if (hullHp <= 0 && abandonShip.maybeTrigger(0, true)) return;
     if (hullHp <= 0 && !abandonShip.isBlockingDefeat()) { playerDead = true; defeatDelay = 1.2; inputController.setEnabled(false); setStation('walk'); inputController.state.depthTarget = submarine.MAX_DEPTH_M; portalHooks.onGameplayStop(); }
   };
@@ -224,6 +224,7 @@ export function initSubmarineGame(container) {
           if (!capMode) { dcWarnTimer = Math.max(0, dcWarnTimer - dt); hitFlash = Math.max(0, hitFlash - dt * 2.2); if (dc.nearestDist < 95 && !playerDead) dcWarnTimer = Math.max(dcWarnTimer, 0.25); crewHud.tick(dt); if (crewHud.isHelmMenuOpen()) crewHud.syncHelmStatus(crewAI.getHelmStatus()); tutorial.update(dt, { station, depth: submarine.state.depth, lockedTarget: Boolean(periscope.getLastLockedTarget()), evadeActive: crewAI.getHelmStatus().evadeActive }); hud.syncRedAlert(interior.setAutoRedAlert(enemyAI.isHunted() || hullHp < 35)); hud.syncThreat(hullHp, enemyAI.getAlertLevel(), dcWarnTimer > 0, hitFlash); }
         }
         useInterior = abandonShip.ownsInteriorScene() || (!subDestroyed && interior.isActive() && station !== 'periscope' && !abandonShip.ownsCamera() && !capMode);
+        setVfxZone(useInterior ? 'interior' : (capMode || abSt === 'DECK_HIJACK' ? 'deck' : 'exterior')); weapons.setCameraQuat(camera.quaternion);
         if (useInterior) {
           weapons.update(dt, elapsed, sp, submarine.parts.tubeDoors); if (!abandonShip.ownsInteriorScene()) interior.update(dt, elapsed, inputController.state, submarine, weaponStatus); audio.setAmbienceMode('sub'); audio.update(submarine.state, 0.78);
           if (!isInMenu()) { const nearCrew = crewAI.getProximityCrew(interior.getPlayerPos(), station); if (nearCrew !== 'helmsman' && crewHud.isHelmMenuOpen()) crewHud.setHelmMenuOpen(false); hud.updateRoomName(interior.getRoomName()); hud.syncMission(mission.getSnapshot()); hud.sync(now, submarine, inputController.state); interiorHud.setNearbyStation(interior.getNearbyStation()); interiorHud.setNearbyCrew(nearCrew); }
