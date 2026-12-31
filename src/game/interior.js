@@ -164,7 +164,7 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
   function resize(width, height) { camera.aspect = Math.max(1, width) / Math.max(1, height); camera.updateProjectionMatrix(); }
   let lastScreenDraw = 0;
 
-  function update(dt, elapsed, walkInput, sub, weaponStatus) {
+  function update(dt, elapsed, walkInput, sub, weaponStatus, closedDoorZs = null) {
     if (!active) return;
     if (station === 'walk') {
       const sinY = Math.sin(player.yaw), cosY = Math.cos(player.yaw);
@@ -172,7 +172,7 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
       const normX = mag > 1 ? inX / mag : inX, normZ = mag > 1 ? inZ / mag : inZ;
       player.vx = THREE.MathUtils.damp(player.vx, (normX * cosY - normZ * sinY) * WALK_SPEED, 11, dt);
       player.vz = THREE.MathUtils.damp(player.vz, (-normX * sinY - normZ * cosY) * WALK_SPEED, 11, dt);
-      const prevX = player.x, prevZ = player.z, res = resolveInteriorMove(prevX, prevZ, prevX + player.vx * dt, prevZ + player.vz * dt);
+      const prevX = player.x, prevZ = player.z, res = resolveInteriorMove(prevX, prevZ, prevX + player.vx * dt, prevZ + player.vz * dt, closedDoorZs);
       player.x = res.x; player.z = res.z;
       player.room = player.z < -6.2 ? 'Torpedo Room' : player.z <= 4.2 ? 'Control Room' : player.z <= 8.4 ? 'Crew Quarters' : player.z <= 14.2 ? 'Engine Room' : 'Escape Bay';
       const spd = Math.hypot(player.x - prevX, player.z - prevZ) / Math.max(0.001, dt);
@@ -243,6 +243,6 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
 
   return {
     scene, camera, escapeBay: model.escapeBay, update, resize, setActive, setStation, resetToControlRoom, getNearbyStation, isNearPeriscope, setQuality, toggleRedAlert, setAutoRedAlert, resetRedAlert, addShake, triggerHullHit,
-    isActive: () => active, isRedAlert: () => redAlert, getRoomName: () => player.room, getPlayerPos: () => ({ x: player.x, z: player.z }), dispose,
+    applyLookDelta: (dY, dP) => { player.yaw += dY; player.pitch = THREE.MathUtils.clamp(player.pitch + dP, -1.18, 1.18); }, isActive: () => active, isRedAlert: () => redAlert, getRoomName: () => player.room, getPlayerPos: () => ({ x: player.x, z: player.z }), dispose,
   };
 }

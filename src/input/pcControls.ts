@@ -10,6 +10,7 @@ export type PcStage =
   | 'abandon_alert'
   | 'sdv_escape'
   | 'deck_hijack'
+  | 'sub_defense'
   | 'captured_ship';
 
 export interface PcControlsDeps {
@@ -29,7 +30,7 @@ export interface PcControlsDeps {
   onPointerLockChange?: (locked: boolean) => void;
 }
 
-const LOCK_STAGES = new Set<PcStage>(['walk', 'periscope', 'sdv_escape', 'deck_hijack', 'captured_ship']);
+const LOCK_STAGES = new Set<PcStage>(['walk', 'periscope', 'sdv_escape', 'deck_hijack', 'sub_defense', 'captured_ship']);
 
 function clickVisibleButton(selector: string): boolean {
   const el = document.querySelector(selector) as HTMLButtonElement | null;
@@ -103,7 +104,7 @@ export function createPcControls(deps: PcControlsDeps) {
 
   const onContextMenu = (e: MouseEvent) => {
     const stage = deps.getStage();
-    if (deps.getInputMode() === 'pc' && (stage === 'periscope' || stage === 'deck_hijack' || stage === 'captured_ship')) {
+    if (deps.getInputMode() === 'pc' && (stage === 'periscope' || stage === 'deck_hijack' || stage === 'sub_defense' || stage === 'captured_ship')) {
       e.preventDefault();
     }
   };

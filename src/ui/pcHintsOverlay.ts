@@ -13,6 +13,7 @@ const STAGE_TITLES: Record<PcStage, string> = {
   abandon_alert: 'Hull Critical',
   sdv_escape: 'SDV Escape',
   deck_hijack: 'Deck Combat',
+  sub_defense: 'Submarine Defense',
   captured_ship: 'Warship Bridge',
 };
 
@@ -61,6 +62,15 @@ const STAGE_HINTS: Record<PcStage, readonly HintRow[]> = {
     ['C / Ctrl', 'Crouch'],
     ['R', 'Reload'],
     ['E', 'Enter Bridge / Sit'],
+  ],
+  sub_defense: [
+    ['WASD', 'Move Rooms'],
+    ['Mouse', 'Aim Carbine'],
+    ['Left Click / F', 'Fire'],
+    ['Right Click / V', 'ADS Zoom'],
+    ['C / Ctrl', 'Crouch'],
+    ['R', 'Reload'],
+    ['E', 'Grab / Seal Door / Patch Hatch'],
   ],
   captured_ship: [
     ['1 / 2 / 3 / X', 'Helm / Weapons / Chair / Walk'],

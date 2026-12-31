@@ -103,6 +103,10 @@ export function createMpCoordinator(deps: MpCoordinatorDeps) {
     },
     requestBreachDoor: () => hijackSync.requestBreachDoor(),
     canOperateBridgeStation: (role: 'captain' | 'helmsman' | 'weapons') => bridgeSync.canOperateBridgeStation(role),
+    bindDefense: (cb: { onRhib: (id: string, x: number, z: number) => void; onSiege: (hp: number, ph: string) => void; onDoor: (i: number, s: boolean) => void; onPatch: () => void }) => {
+      subSync.setCallbacks({ onFireTorpedo: deps.onFireTorpedo, onSonarPing: deps.onSonarPing, onSfxEvent: (k) => { if (k === 'ping') deps.onSonarPing(); }, onDefRhib: cb.onRhib, onDefSiege: cb.onSiege, onDefDoor: cb.onDoor, onDefPatch: cb.onPatch });
+      return { sendRhib: subSync.sendDefRhib, sendSiege: subSync.sendDefSiege, sendDoor: subSync.sendDefDoor, sendPatch: subSync.sendDefPatch };
+    },
     resetRuntime,
     leaveAndReset,
     syncHud,

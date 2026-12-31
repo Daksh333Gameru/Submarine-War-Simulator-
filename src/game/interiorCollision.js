@@ -103,8 +103,13 @@ function pushOutOfCircle(pos, circle) {
  * Resolves solid physical movement from (prevX, prevZ) to (targetX, targetZ)
  * using sub-stepped circle-vs-AABB/circle projection so walls block cleanly
  * without doorway teleportation and every open interior space is walkable.
+ * @param {number} prevX
+ * @param {number} prevZ
+ * @param {number} targetX
+ * @param {number} targetZ
+ * @param {number[] | null} [closedDoorZs]
  */
-export function resolveInteriorMove(prevX, prevZ, targetX, targetZ) {
+export function resolveInteriorMove(prevX, prevZ, targetX, targetZ, closedDoorZs = null) {
   const pos = { x: prevX, z: prevZ };
   const moveDist = Math.hypot(targetX - prevX, targetZ - prevZ);
   const steps = Math.max(1, Math.min(4, Math.ceil(moveDist / 0.14)));
@@ -119,6 +124,12 @@ export function resolveInteriorMove(prevX, prevZ, targetX, targetZ) {
     pos.z += stepZ;
     for (let iter = 0; iter < 3; iter++) {
       for (let i = 0; i < SOLID_BOXES.length; i++) pushOutOfBox(pos, SOLID_BOXES[i]);
+      if (closedDoorZs) {
+        for (let i = 0; i < closedDoorZs.length; i++) {
+          const dz = closedDoorZs[i];
+          pushOutOfBox(pos, [-0.82, 0.82, dz - 0.16, dz + 0.16]);
+        }
+      }
       for (let i = 0; i < SOLID_CIRCLES.length; i++) pushOutOfCircle(pos, SOLID_CIRCLES[i]);
       pos.x = THREE.MathUtils.clamp(pos.x, -maxX, maxX);
       pos.z = THREE.MathUtils.clamp(pos.z, minZ, maxZ);

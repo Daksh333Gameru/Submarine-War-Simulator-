@@ -24,6 +24,10 @@ export interface Stage1Callbacks {
   onTagTarget?: (targetId: number) => void;
   onHullFailing?: () => void;
   onSfxEvent?: (kind: 'launch' | 'ping' | 'impact' | 'decoy') => void;
+  onDefRhib?: (shipId: string, x: number, z: number) => void;
+  onDefSiege?: (hp: number, phase: string) => void;
+  onDefDoor?: (idx: number, sealed: boolean) => void;
+  onDefPatch?: () => void;
 }
 
 const SNAPSHOT_INTERVAL = 0.066; // ~15Hz
@@ -40,6 +44,10 @@ export interface SubSyncApi {
   sendTagTarget: (targetId: number) => void;
   sendHullFailing: () => void;
   broadcastSfx: (kind: 'launch' | 'ping' | 'impact' | 'decoy') => void;
+  sendDefRhib: (shipId: string, x: number, z: number) => void;
+  sendDefSiege: (hp: number, phase: string) => void;
+  sendDefDoor: (idx: number, sealed: boolean) => void;
+  sendDefPatch: () => void;
   canOperateStation: (role: SquadRole) => boolean;
   setCallbacks: (cb: Stage1Callbacks) => void;
   reset: () => void;
@@ -105,6 +113,14 @@ export function createSubSync(initialCb: Stage1Callbacks = {}): SubSyncApi {
     } else if (t === 'S1_SFX') {
       const k = msg.k as 'launch' | 'ping' | 'impact' | 'decoy';
       if (k) cb.onSfxEvent?.(k);
+    } else if (t === 'DEF_RHIB' && !st.isHost) {
+      cb.onDefRhib?.(String(msg.id || ''), Number(msg.x) || 0, Number(msg.z) || 0);
+    } else if (t === 'DEF_SIEGE' && !st.isHost) {
+      cb.onDefSiege?.(Number(msg.hp) || 0, String(msg.ph || 'IDLE'));
+    } else if (t === 'DEF_DOOR') {
+      cb.onDefDoor?.(Number(msg.i) || 0, Boolean(msg.s));
+    } else if (t === 'DEF_PATCH' && !st.isHost) {
+      cb.onDefPatch?.();
     }
   });
 
@@ -212,6 +228,10 @@ export function createSubSync(initialCb: Stage1Callbacks = {}): SubSyncApi {
     sendTagTarget: (targetId) => sendNet('reliable', { t: 'S1_TAG', id: targetId }),
     sendHullFailing: () => sendNet('reliable', { t: 'S1_HULL_FAIL' }),
     broadcastSfx: (kind) => sendNet('reliable', { t: 'S1_SFX', k: kind }),
+    sendDefRhib: (shipId, x, z) => sendNet('reliable', { t: 'DEF_RHIB', id: shipId, x: +x.toFixed(1), z: +z.toFixed(1) }),
+    sendDefSiege: (hp, phase) => sendNet('reliable', { t: 'DEF_SIEGE', hp: Math.round(hp), ph: phase }),
+    sendDefDoor: (idx, sealed) => sendNet('reliable', { t: 'DEF_DOOR', i: idx, s: sealed ? 1 : 0 }),
+    sendDefPatch: () => sendNet('reliable', { t: 'DEF_PATCH' }),
     canOperateStation,
     setCallbacks: (next) => { cb = next; },
     reset: () => { hasSnap = false; hostTimer = 0; helmTimer = 0; shipSnaps.length = 0; projSnaps.length = 0; },

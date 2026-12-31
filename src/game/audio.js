@@ -225,6 +225,7 @@ export function createAudioEngine() {
   return {
     unlock, update, setAmbienceMode, stopAlarm, playClick, playCutscene, playAlertCue, playAbandon,
     playTorpedoLaunch, playSupersonicLaunch, playTorpedoExplosion,
+    getRawContext: getActiveCtx, getMasterBus: getActiveMaster,
     setMuted, setTabSuspended, toggleMuted, isMuted: () => muted, dispose,
   };
 }

@@ -11,7 +11,7 @@ const _s3 = new THREE.Vector3(), _zFwd = new THREE.Vector3(0, 0, 1);
 const _cSparkOrange = new THREE.Color(0xff9028), _cSparkElec = new THREE.Color(0xa6ecff), _cTmp = new THREE.Color();
 
 /** Pooled surface-aware ballistics FX: 80 decals, steel/console/pipe/ocean reactions, 2x2 cloud sheet, PG-13 green puff, casings & tracers. */
-export function createBulletFx(deckGroup: THREE.Group, worldScene: THREE.Scene, camera: THREE.PerspectiveCamera) {
+export function createBulletFx(deckGroup: THREE.Group, worldScene: THREE.Scene, camera: THREE.PerspectiveCamera, floorY = DECK_Y) {
   const disposables: Array<{ dispose: () => void }> = [];
   const trk = <T extends { dispose: () => void }>(x: T): T => { disposables.push(x); return x; };
   const cloudTex = acquireCloudSheetTex();
@@ -172,7 +172,7 @@ export function createBulletFx(deckGroup: THREE.Group, worldScene: THREE.Scene, 
       const s = sparks[i];
       if (s.life > 0) {
         s.life -= dt; s.v.y -= 13.5 * dt; s.p.addScaledVector(s.v, dt);
-        if (s.p.y < DECK_Y + 0.02 && s.v.y < 0) { s.p.y = DECK_Y + 0.02; s.v.y *= -0.35; s.v.x *= 0.6; s.v.z *= 0.6; }
+        if (s.p.y < floorY + 0.02 && s.v.y < 0) { s.p.y = floorY + 0.02; s.v.y *= -0.35; s.v.x *= 0.6; s.v.z *= 0.6; }
         _vA.copy(s.v).normalize(); _q.setFromUnitVectors(_zFwd, _vA); _s3.set(1, 1, Math.min(1.3, s.life * 4.8)); _m4.compose(s.p, _q, _s3);
       } else { _vA.set(0, -999, 0); _q.identity(); _s3.setScalar(0.001); _m4.compose(_vA, _q, _s3); }
       sparkMesh.setMatrixAt(i, _m4);
@@ -216,7 +216,7 @@ export function createBulletFx(deckGroup: THREE.Group, worldScene: THREE.Scene, 
       const c = casings[i];
       if (c.life > 0) {
         c.life -= dt; c.v.y -= 14.0 * dt; c.p.addScaledVector(c.v, dt); c.rot.addScaledVector(c.spin, dt);
-        if (c.p.y <= DECK_Y + 0.015 && c.v.y < 0) { c.p.y = DECK_Y + 0.015; c.v.y = c.bounced ? 0 : -c.v.y * 0.42; c.v.x *= 0.45; c.v.z *= 0.45; c.spin.multiplyScalar(0.3); c.bounced = true; }
+        if (c.p.y <= floorY + 0.015 && c.v.y < 0) { c.p.y = floorY + 0.015; c.v.y = c.bounced ? 0 : -c.v.y * 0.42; c.v.x *= 0.45; c.v.z *= 0.45; c.spin.multiplyScalar(0.3); c.bounced = true; }
         _euler.set(c.rot.x, c.rot.y, c.rot.z); _q.setFromEuler(_euler); _s3.setScalar(Math.max(0.01, c.life < 0.25 ? c.life / 0.25 : 1)); _m4.compose(c.p, _q, _s3);
       } else { _vA.set(0, -999, 0); _q.identity(); _s3.setScalar(0.001); _m4.compose(_vA, _q, _s3); }
       casMesh.setMatrixAt(i, _m4);
