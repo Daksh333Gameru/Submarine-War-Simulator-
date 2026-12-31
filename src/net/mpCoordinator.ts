@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { getMultiplayerState, leaveRoom, setSquadListeners } from './squadNet.ts';
+import { getMultiplayerState, leaveRoom, setLocalSkin, setSquadListeners } from './squadNet.ts';
 import { createSubSync } from './subSync.ts';
 import { createHijackSync } from './hijackSync.ts';
 import { createBridgeSync } from './bridgeSync.ts';
@@ -89,7 +89,7 @@ export function createMpCoordinator(deps: MpCoordinatorDeps) {
     const mpSt = getMultiplayerState();
     if (!mpSt.active) return false;
     const isClient = !mpSt.isHost;
-    if (abActive) coopAvatars.update(dt, hijackSync.getRemotes(), (id) => mpSt.players.find((p) => p.peerId === id)?.name || 'Sailor');
+    if (abActive) coopAvatars.update(dt, hijackSync.getRemotes(), (id) => mpSt.players.find((p) => p.peerId === id)?.name || 'Sailor', (id) => mpSt.players.find((p) => p.peerId === id)?.skinId || 'standard');
     if (playingNow) {
       if (mpSt.isHost) subSync.tickHost(dt, subState, ships, hullHp);
       else subSync.tickClient(dt, subState, ships, onClientHull);
@@ -109,6 +109,7 @@ export function createMpCoordinator(deps: MpCoordinatorDeps) {
     notifyDowned: () => { if (getMultiplayerState().active) hijackSync.sendPlayerDowned(); },
     notifyRevived: (peerId = 'local') => { if (getMultiplayerState().active) hijackSync.sendPlayerRevived(peerId); },
     pingCallForHelp: () => { if (getMultiplayerState().active) { hijackSync.sendPlayerDowned(); radioComms.showNotice('[SQUAD]', 'Help ping sent to squad!'); } },
+    syncLocalSkin: (skinId: string) => setLocalSkin(skinId),
     canOperateBridgeStation: (role: 'captain' | 'helmsman' | 'weapons') => bridgeSync.canOperateBridgeStation(role),
     bindDefense: (cb: { onRhib: (id: string, x: number, z: number) => void; onSiege: (hp: number, ph: string) => void; onDoor: (i: number, s: boolean) => void; onPatch: () => void }) => {
       subSync.setCallbacks({ onFireTorpedo: deps.onFireTorpedo, onSonarPing: deps.onSonarPing, onSfxEvent: (k) => { if (k === 'ping') deps.onSonarPing(); }, onDefRhib: cb.onRhib, onDefSiege: cb.onSiege, onDefDoor: cb.onDoor, onDefPatch: cb.onPatch });

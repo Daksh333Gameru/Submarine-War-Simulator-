@@ -163,6 +163,7 @@ export function createRifleOpticModel(): RifleOpticModel {
   haloSprite.position.set(0, OPTIC_WINDOW_Y, OPTIC_LENS_Z + 0.0008);
   haloSprite.scale.set(0.0095, 0.0095, 1);
   haloSprite.renderOrder = 9;
+  haloSprite.userData.isReticleHalo = true;
 
   const dotMat = trk(new THREE.MeshBasicMaterial({
     color: 0xff1e1e, depthTest: false, depthWrite: false, transparent: true, opacity: 0.98,
@@ -170,12 +171,23 @@ export function createRifleOpticModel(): RifleOpticModel {
   const dotCore = new THREE.Mesh(trk(new THREE.CircleGeometry(0.00125, 12)), dotMat);
   dotCore.position.set(0, OPTIC_WINDOW_Y, OPTIC_LENS_Z + 0.0010);
   dotCore.renderOrder = 10;
+  dotCore.userData.isReticleCore = true;
+
+  const shapeMat = trk(new THREE.MeshBasicMaterial({
+    color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, opacity: 0.98,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  }));
+  const shapeQuad = new THREE.Mesh(trk(new THREE.PlaneGeometry(0.011, 0.011)), shapeMat);
+  shapeQuad.position.set(0, OPTIC_WINDOW_Y, OPTIC_LENS_Z + 0.0011);
+  shapeQuad.renderOrder = 11;
+  shapeQuad.visible = false;
+  shapeQuad.userData.isReticleShape = true;
 
   root.add(
     basePlate, riserDeck, clampBolt, clampNut,
     postL, postR, archTop, topBar, botRim,
     elevTurret, windTurret,
-    glassLens, glassGlint, haloSprite, dotCore
+    glassLens, glassGlint, haloSprite, dotCore, shapeQuad
   );
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh || (o as THREE.Sprite).isSprite) o.frustumCulled = false;
@@ -189,6 +201,7 @@ export function createRifleOpticModel(): RifleOpticModel {
       glintMat.opacity = 0.20 - t * 0.10;
       haloMat.opacity = 0.48 + t * 0.22;
       dotCore.scale.setScalar(1.0 - t * 0.18);
+      shapeQuad.scale.setScalar(1.0 - t * 0.14);
     },
     dispose() {
       for (const d of disposables) d.dispose();

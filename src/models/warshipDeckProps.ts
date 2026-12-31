@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { getDeckMetalMat, getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 import { buildWarshipSuperstructure } from './warshipSuperstructure.ts';
+import { attachDeckDetailPolish } from '../interior/envDetailPass.ts';
 
 export interface WarshipDeckProps {
   root: THREE.Group;
@@ -188,6 +189,7 @@ export function buildWarshipDeckProps(deckY: number, crateSlots: readonly [numbe
   // 4. Perimeter safety railings, deckhouse portholes/doors/pipes & smokestack louvers/ladder/soot
   const superDetail = buildWarshipSuperstructure(deckY);
   root.add(superDetail.root);
+  const deckPolish = attachDeckDetailPolish(root, crateSlots, deckY);
 
   function hideOrangeBoats(ship: any): Array<{ obj: THREE.Object3D; vis: boolean }> {
     const saved: Array<{ obj: THREE.Object3D; vis: boolean }> = [];
@@ -207,6 +209,7 @@ export function buildWarshipDeckProps(deckY: number, crateSlots: readonly [numbe
     root,
     hideOrangeBoats,
     dispose() {
+      deckPolish.dispose();
       superDetail.dispose();
       if (root.parent) root.parent.remove(root);
       disposables.forEach((d) => d.dispose());

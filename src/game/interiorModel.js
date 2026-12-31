@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { createEscapeArmoryBay } from '../interior/escapeArmoryBay.ts';
 import { getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 import { attachCrewBunkDetails, attachTorpedoRoomDetails, buildDetailedExtinguisher } from '../interior/subRoomDetails.ts';
+import { attachSubInteriorPolish } from '../interior/envDetailPass.ts';
 
 /**
  * Builds the 4-compartment walkable 3D submarine interior along canonical
@@ -217,9 +218,10 @@ export function buildInteriorModel(textures) {
   // 6. AFT ARMORY & 4-CAPSULE EMERGENCY ESCAPE BAY (Z: +14.2 to +21.8)
   const escapeBay = createEscapeArmoryBay(textures);
   root.add(escapeBay.root);
+  const envPolish = attachSubInteriorPolish(root);
 
   return {
-    root, lampMat, yokeLeft, yokeRight, tubeLeds, driveShaft, escapeBay,
-    dispose: () => { escapeBay.dispose(); disposables.forEach((d) => d.dispose()); },
+    root, lampMat, yokeLeft, yokeRight, tubeLeds, driveShaft, escapeBay, envPolish,
+    dispose: () => { envPolish.dispose(); escapeBay.dispose(); disposables.forEach((d) => d.dispose()); },
   };
 }

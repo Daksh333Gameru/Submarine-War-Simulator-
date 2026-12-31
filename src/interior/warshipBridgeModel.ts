@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+import { attachBridgeDetailPolish } from './envDetailPass.ts';
 
 export interface WarshipBridgeModel {
   root: THREE.Group;
@@ -187,6 +188,7 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
   }
   guideGroup.visible = false; root.add(guideGroup);
   helmRing.visible = false;
+  const bridgePolish = attachBridgeDetailPolish(root, spec);
 
   return {
     root, doorLeaf, doorBeaconMat, chairAccentMat, helmAccentMat, weaponsAccentMat,
@@ -205,6 +207,6 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
       chairAccentMat.opacity = st === 'chair' ? 0.38 : 0.16;
     },
     setRingsVisible: (vis) => { helmRing.visible = vis; wpRing.visible = vis; ring.visible = vis; },
-    dispose() { disposables.forEach((d) => d.dispose()); },
+    dispose() { bridgePolish.dispose(); disposables.forEach((d) => d.dispose()); },
   };
 }

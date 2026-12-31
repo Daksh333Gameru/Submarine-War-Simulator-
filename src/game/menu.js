@@ -10,7 +10,7 @@ const ICON_COIN = '<svg class="w-3.5 h-3.5 shrink-0 text-amber-300" viewBox="0 0
 export function createMainMenu(parentEl, options) {
   const {
     initialMuted, initialCoins = 0, onPlay, onOpenMultiplayer, onOpenCrewShop,
-    onOpenSettings, onToggleMute,
+    onOpenGunSkins, onOpenSettings, onToggleMute,
   } = options;
 
   let isOpen = true, activeView = 'home', viewTimer = 0;
@@ -39,9 +39,14 @@ export function createMainMenu(parentEl, options) {
           <button type="button" data-btn-multiplayer class="min-h-[46px] px-5 rounded-xl hud-panel hover:bg-slate-800/90 border border-cyan-400/35 text-cyan-100 font-display text-sm font-bold tracking-wide transition-colors cursor-pointer text-center">
             Multiplayer
           </button>
-          <button type="button" data-btn-crew class="min-h-[46px] px-4 rounded-xl hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer flex items-center justify-between gap-2">
-            <span>Crew</span>
-            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#041422]/85 border border-amber-300/30 font-telemetry text-xs font-semibold text-amber-200">${ICON_COIN}<span data-menu-coins>0</span></span>
+          <div class="flex gap-2">
+            <button type="button" data-btn-crew class="flex-1 min-h-[46px] px-3 rounded-xl hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer flex items-center justify-between gap-1.5">
+              <span>Crew</span>
+              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#041422]/85 border border-amber-300/30 font-telemetry text-[11px] font-semibold text-amber-200">${ICON_COIN}<span data-menu-coins>0</span></span>
+            </button>
+          </div>
+          <button type="button" data-btn-skins class="min-h-[44px] px-5 rounded-xl hud-panel hover:bg-slate-800/90 border border-amber-300/35 text-amber-100 font-display text-sm font-bold tracking-wide transition-colors cursor-pointer text-center">
+            Gun Skins
           </button>
           <button type="button" data-btn-settings class="min-h-[46px] px-5 rounded-xl hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer text-center">
             Settings
@@ -83,7 +88,7 @@ export function createMainMenu(parentEl, options) {
   const els = {
     homeView: q('[data-view-home]'), diffView: q('[data-view-difficulty]'),
     playBtn: q('[data-btn-play]'), mpBtn: q('[data-btn-multiplayer]'),
-    crewBtn: q('[data-btn-crew]'), menuCoinsEl: q('[data-menu-coins]'),
+    crewBtn: q('[data-btn-crew]'), skinsBtn: q('[data-btn-skins]'), menuCoinsEl: q('[data-menu-coins]'),
     settingsBtn: q('[data-btn-settings]'), diffBackBtn: q('[data-btn-diff-back]'),
     modeBtns: Array.from(root.querySelectorAll('[data-mode]')),
     muteCornerBtn: q('[data-btn-mute-corner]'), muteIcon: q('[data-mute-icon]'), muteText: q('[data-mute-text]'),
@@ -151,6 +156,7 @@ export function createMainMenu(parentEl, options) {
     [els.playBtn, () => setView('difficulty')],
     [els.mpBtn, () => { if (onOpenMultiplayer) onOpenMultiplayer(); }],
     [els.crewBtn, () => { if (onOpenCrewShop) onOpenCrewShop(); }],
+    [els.skinsBtn, () => { if (onOpenGunSkins) onOpenGunSkins(); }],
     [els.settingsBtn, () => { if (onOpenSettings) onOpenSettings(); }],
     [els.diffBackBtn, () => setView('home')],
     ...els.modeBtns.map((b) => [b, handleModePick]),

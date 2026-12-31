@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { RemotePose } from '../net/hijackSync.ts';
 import { createThirdPersonCarbine, type ThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
+import { applySkinToThirdPersonCarbine } from '../weapons/skinApplier.ts';
 
 interface AvatarSlot {
   peerId: string | null;
@@ -15,10 +16,11 @@ interface AvatarSlot {
   labelCtx: CanvasRenderingContext2D | null;
   labelTex: THREE.CanvasTexture;
   lastLabelKey: string;
+  lastSkinId: string;
 }
 
 export interface CoopAvatarsApi {
-  update: (dt: number, remotes: Map<string, RemotePose>, nameLookup: (peerId: string) => string) => void;
+  update: (dt: number, remotes: Map<string, RemotePose>, nameLookup: (peerId: string) => string, skinLookup?: (peerId: string) => string) => void;
   hideAll: () => void;
   dispose: () => void;
 }
@@ -78,7 +80,7 @@ export function createCoopAvatars(scene: THREE.Scene): CoopAvatarsApi {
 
     slots.push({
       peerId: null, root, sdvGroup, deckGroup, bodyMesh, muzzleMesh, carbine,
-      labelSprite, labelCanvas, labelCtx, labelTex, lastLabelKey: '',
+      labelSprite, labelCanvas, labelCtx, labelTex, lastLabelKey: '', lastSkinId: '',
     });
   }
 
@@ -110,7 +112,7 @@ export function createCoopAvatars(scene: THREE.Scene): CoopAvatarsApi {
     }
   }
 
-  function update(dt: number, remotes: Map<string, RemotePose>, nameLookup: (peerId: string) => string): void {
+  function update(dt: number, remotes: Map<string, RemotePose>, nameLookup: (peerId: string) => string, skinLookup?: (peerId: string) => string): void {
     const k = Math.min(1, dt * LERP_SPEED);
     const now = performance.now();
 
@@ -144,6 +146,8 @@ export function createCoopAvatars(scene: THREE.Scene): CoopAvatarsApi {
       if (!isSdv) {
         slot.deckGroup.position.y = pose.downed ? -0.42 : 0;
         slot.muzzleMesh.visible = !pose.downed && now - pose.muzzleAt < 95;
+        const skinId = skinLookup ? skinLookup(peerId) : 'standard';
+        if (skinId !== slot.lastSkinId) { slot.lastSkinId = skinId; applySkinToThirdPersonCarbine(slot.carbine.root, skinId); }
       }
       paintLabel(slot, nameLookup(peerId), pose.hp, pose.downed);
     });

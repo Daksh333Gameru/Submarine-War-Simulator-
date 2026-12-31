@@ -131,6 +131,8 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
       compLights[i].visible = detailed || i === 1;
       compLights[i].intensity = isUltra ? 15 : detailed ? 20 : 25;
     }
+    lightCones.setState(detailed, redAlert);
+    model.envPolish?.setQualityTier(quality);
     for (let i = 0; i < spots.length; i++) {
       spots[i].visible = isUltra;
       spots[i].color.setHex(redAlert ? 0xff3828 : (i === 2 ? 0xffc688 : 0xe4f4ff));
@@ -230,12 +232,9 @@ export function createInteriorSystem(domElement, renderer, particleTex, maxAniso
   applyLighting();
 
   function dispose() {
-    domElement.removeEventListener('pointerdown', onPointerDown);
-    window.removeEventListener('mousemove', onMouseMoveLock);
-    window.removeEventListener('pointermove', onPointerMove);
-    window.removeEventListener('pointerup', onPointerUp);
-    window.removeEventListener('pointercancel', onPointerUp);
-    window.removeEventListener('blur', onBlur);
+    domElement.removeEventListener('pointerdown', onPointerDown); window.removeEventListener('mousemove', onMouseMoveLock);
+    window.removeEventListener('pointermove', onPointerMove); window.removeEventListener('pointerup', onPointerUp);
+    window.removeEventListener('pointercancel', onPointerUp); window.removeEventListener('blur', onBlur);
     dustGeo.dispose(); dustMat.dispose(); interiorEnv.dispose(); lightCones.dispose();
     for (const sp of spots) if (sp.shadow.map) { sp.shadow.map.dispose(); sp.shadow.map = null; }
     model.dispose(); textures.dispose();

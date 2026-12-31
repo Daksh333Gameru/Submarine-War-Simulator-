@@ -3,6 +3,8 @@ import { createEscapeCapsuleModel, type CapsuleStatus, type EscapeCapsuleModel }
 import { getDiamondPlateMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
 import { createThirdPersonCarbine, type ThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
 import { createFirstAidBox, type FirstAidBox } from './firstAidBox.ts';
+import { getEquippedSkinId } from '../weapons/gunSkins.ts';
+import { applySkinToThirdPersonCarbine } from '../weapons/skinApplier.ts';
 
 export const POD_X_POSITIONS = [-1.62, -0.54, 0.54, 1.62] as const;
 export const POD_Z_POS = 20.15;
@@ -19,6 +21,7 @@ export interface EscapeArmoryBay {
   capsules: EscapeCapsuleModel[];
   firstAidBox: FirstAidBox;
   setRackRifleVisible: (idx: number, visible: boolean) => void;
+  applyRackSkin: (skinId: string) => void;
   setPodDoorOpen: (idx: number, open01: number) => void;
   setPodStatus: (idx: number, status: CapsuleStatus) => void;
   setAlertMode: (redAlert: boolean) => void;
@@ -204,12 +207,18 @@ export function createEscapeArmoryBay(_textures: any): EscapeArmoryBay {
     firstAidBox.reset();
   };
 
+  const applyRackSkin = (skinId: string) => {
+    for (let i = 0; i < rackCarbines.length; i++) applySkinToThirdPersonCarbine(rackCarbines[i].root, skinId);
+  };
+  applyRackSkin(getEquippedSkinId());
+
   return {
     root,
     rackRifles,
     capsules,
     firstAidBox,
     setRackRifleVisible: (idx, vis) => { if (rackRifles[idx]) rackRifles[idx].visible = vis; },
+    applyRackSkin,
     setPodDoorOpen: (idx, open01) => { capsules[idx]?.setDoorOpen(open01); },
     setPodStatus: (idx, status) => { capsules[idx]?.setStatus(status); },
     setAlertMode: (redAlert) => {
