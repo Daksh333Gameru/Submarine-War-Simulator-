@@ -67,10 +67,10 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
       <button type="button" data-cs-st="walk" class="min-h-[30px] px-2.5 tac-btn text-[11px] font-display font-bold whitespace-nowrap cursor-pointer">[X] Walk</button>
     </div>
 
-    <!-- Center crosshair + framed Enemy Ship Healthbar inside Locked On badge -->
+    <!-- Center crosshair + framed Enemy Ship Healthbar clear of windshield pillar -->
     <div data-cs-retwrap class="hidden fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
       <div data-cs-reticle class="w-9 h-9 rounded-full border border-cyan-200/75 flex items-center justify-center"><div class="w-1.5 h-1.5 rounded-full bg-cyan-300"></div></div>
-      <div data-cs-dist class="mt-1.5 px-2.5 py-1 rounded-[4px] bg-[#041320]/90 border border-cyan-300/45 font-telemetry text-[11px] text-cyan-100 whitespace-nowrap hidden flex flex-col items-center gap-1">
+      <div data-cs-dist class="mt-9 px-2.5 py-1 rounded-[4px] bg-[#041320]/92 border border-cyan-300/50 font-telemetry text-[11px] text-cyan-100 whitespace-nowrap hidden flex flex-col items-center gap-1">
         <span data-cs-dist-txt></span>
         <div data-cs-ehp-wrap class="hidden flex items-center gap-1.5">
           <div class="w-20 h-1.5 rounded-full bg-slate-950 border border-slate-500/60 overflow-hidden"><div data-cs-ehp-bar class="h-full bg-emerald-400" style="width:100%"></div></div>
@@ -171,16 +171,17 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
       const inHelm = h.station === 'helm', inWeps = h.station === 'weapons', inChair = h.station === 'chair', inWalk = h.station === 'walk';
       lastNear = h.nearbyStation;
       hurtEl.style.opacity = String(h.hurtFlash * 0.65);
-      bannerEl.style.opacity = String(h.bannerAlpha); bannerEl.classList.toggle('hidden', h.bannerAlpha <= 0.02);
+      const showBanner = h.bannerAlpha > 0.02;
+      bannerEl.style.opacity = String(h.bannerAlpha); bannerEl.classList.toggle('hidden', !showBanner);
       const pct = Math.max(0, Math.min(100, Math.round(h.hpPct)));
       hpEl.style.width = `${pct}%`; hpEl.style.backgroundColor = getHealthBarColor(pct); hpPctEl.textContent = `${pct}%`;
       leftEl.textContent = String(h.enemiesLeft); stLabel.textContent = PLAIN_LABELS.bridgeRoles[h.station];
-      // Hide overlapping side/bottom action buttons while Orders panel is open
+      // Strictly hide ALL overlapping weapon/role/reticle controls while Orders is expanded
       helmEl.classList.toggle('hidden', !inHelm || ordersOpen);
       weaponsEl.classList.toggle('hidden', !inWeps || ordersOpen);
       chairEl.classList.toggle('hidden', !inChair || ordersOpen);
       walkPad.classList.toggle('hidden', !inWalk || isPcMode || ordersOpen);
-      retWrap.classList.toggle('hidden', !inWeps && !inChair);
+      retWrap.classList.toggle('hidden', (!inWeps && !inChair) || ordersOpen);
       interactBtn.classList.toggle('hidden', !inWalk || !h.nearbyStation || ordersOpen);
       if (inWalk && h.nearbyStation) interactBtn.textContent = `[E] Use ${PLAIN_LABELS.bridgeRoles[h.nearbyStation]}`;
       for (const b of stBtns) { const on = b.getAttribute('data-cs-st') === h.station; b.style.backgroundColor = on ? 'rgba(34,211,238,0.34)' : ''; b.style.borderColor = on ? '#67e8f9' : ''; }
@@ -193,16 +194,18 @@ export function createCapturedHud(parentEl: HTMLElement, cb: CapturedHudCallback
       cannonBtn.textContent = h.cannonLeft > 0.05 ? `Cannon ${h.cannonLeft.toFixed(1)}s` : 'Cannon';
       ciwsBtn.textContent = h.ciwsLeft > 0.05 ? `${h.ciwsLeft.toFixed(0)}s` : PLAIN_LABELS.missileShield;
       reticle.style.transform = h.zoomed ? 'scale(1.22)' : '';
-      distEl.classList.toggle('hidden', !((inWeps || inChair) && (h.lockedDist !== null || h.zoomed)));
+      distEl.classList.toggle('hidden', ordersOpen || !((inWeps || inChair) && (h.lockedDist !== null || h.zoomed)));
       if (!distEl.classList.contains('hidden')) {
         distTxt.textContent = h.lockedLabel || `Direction ${String(h.bearingDeg).padStart(3, '0')}°`;
         const showEhp = h.lockedHpPct !== null;
         ehpWrap.classList.toggle('hidden', !showEhp);
         if (showEhp) { const ep = h.lockedHpPct!; ehpBar.style.width = `${ep}%`; ehpBar.style.backgroundColor = getHealthBarColor(ep); ehpPct.textContent = `${ep}%`; }
       }
-      leadEl.classList.toggle('hidden', !(inWeps && h.leadPip));
+      leadEl.classList.toggle('hidden', ordersOpen || !(inWeps && h.leadPip));
       if (h.leadPip) { leadEl.style.left = `${h.leadPip.xPct.toFixed(1)}%`; leadEl.style.top = `${h.leadPip.yPct.toFixed(1)}%`; }
-      calloutEl.classList.toggle('hidden', !h.callout); if (h.callout) calloutEl.textContent = h.callout;
+      // Never stack Guns ready callout directly beneath the intro banner
+      const showCallout = Boolean(h.callout) && !showBanner;
+      calloutEl.classList.toggle('hidden', !showCallout); if (showCallout) calloutEl.textContent = h.callout;
       const showWarn = h.incomingAlert.active;
       warnEl.classList.toggle('hidden', !showWarn);
       if (showWarn) warnEl.textContent = formatMissileWarning((h.incomingAlert.dirLabel as RelativeSide) || 'Front', h.incomingAlert.distM);

@@ -125,9 +125,11 @@ export function buildInteriorModel(textures) {
   addMesh(new THREE.BoxGeometry(0.26, 0.16, 0.30), darkMetalMat, 0, 1.60, -1.16);
   addMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.30, 10), brassMat, -0.25, 1.46, -1.14, 0, 0, 0.35);
   addMesh(new THREE.CylinderGeometry(0.025, 0.025, 0.30, 10), brassMat, 0.25, 1.46, -1.14, 0, 0, -0.35);
-  addMesh(new THREE.CylinderGeometry(0.68, 0.68, 0.55, 22), steelMat, 0, 4.3, -1.4);
+  const shaftMat = track(new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.65, metalness: 0.58, side: THREE.DoubleSide }));
+  addMesh(new THREE.CylinderGeometry(0.66, 0.66, 0.96, 22, 1, true), shaftMat, 0, 4.46, -1.4, 0, 0, 0, root, false);
+  addMesh(new THREE.TorusGeometry(0.66, 0.055, 8, 22), darkMetalMat, 0, 3.98, -1.4, Math.PI / 2, 0, 0, root, false);
   const rungGeo = track(new THREE.CylinderGeometry(0.018, 0.018, 0.34, 8)); rungGeo.rotateZ(Math.PI / 2);
-  for (let ly = 0.55; ly <= 3.85; ly += 0.42) {
+  for (let ly = 0.55; ly <= 4.65; ly += 0.42) {
     const rung = new THREE.Mesh(rungGeo, chromeMat); rung.position.set(0, ly, -1.68); root.add(rung);
   }
 

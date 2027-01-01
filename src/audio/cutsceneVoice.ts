@@ -1,23 +1,24 @@
 /**
- * 100% offline naval radio voice & subtitle scheduler for all 6 cutscenes.
+ * 100% offline naval radio squelch & subtitle scheduler for all 6 cutscenes.
  * Uses the shared singleton AudioContext for crisp radio squelch open/close
- * and fallback cadence tones + optional window.speechSynthesis.
- * Zero external MP3/CDN URLs. Calling stopAllCutsceneAudio() halts everything instantly.
+ * and subtle cadence tones — zero robotic speechSynthesis, zero external URLs.
+ * Exposes registerVoClips() so Pass C can drop in local public/audio/vo/*.mp3 clips.
  */
 export type VoiceSpeaker = 'Captain' | 'Driver' | 'Sonar' | 'Weapons' | 'Enemy';
 
-interface SpeakerCfg { pitch: number; rate: number; badge: string; toneHz: number; label: string; }
+interface SpeakerCfg { badge: string; toneHz: number; label: string; }
 const SPEAKERS: Record<VoiceSpeaker, SpeakerCfg> = {
-  Captain: { pitch: 0.86, rate: 0.94, badge: '#67e8f9', toneHz: 168, label: 'Captain' },
-  Driver: { pitch: 1.04, rate: 1.02, badge: '#fde68a', toneHz: 214, label: 'Driver' },
-  Sonar: { pitch: 1.12, rate: 1.06, badge: '#86efac', toneHz: 262, label: 'Sonar' },
-  Weapons: { pitch: 0.90, rate: 1.06, badge: '#fdba74', toneHz: 192, label: 'Weapons' },
-  Enemy: { pitch: 0.74, rate: 0.88, badge: '#fca5a5', toneHz: 136, label: 'Enemy Ship' },
+  Captain: { badge: '#67e8f9', toneHz: 168, label: 'Captain' },
+  Driver: { badge: '#fde68a', toneHz: 214, label: 'Driver' },
+  Sonar: { badge: '#86efac', toneHz: 262, label: 'Sonar' },
+  Weapons: { badge: '#fdba74', toneHz: 192, label: 'Weapons' },
+  Enemy: { badge: '#fca5a5', toneHz: 136, label: 'Enemy Ship' },
 };
 
 export interface CutsceneVoiceApi {
-  speak: (speaker: VoiceSpeaker, text: string, durSec?: number) => void;
-  schedule: (delaySec: number, speaker: VoiceSpeaker, text: string, durSec?: number) => void;
+  speak: (speaker: VoiceSpeaker, text: string, durSec?: number, clipKey?: string) => void;
+  schedule: (delaySec: number, speaker: VoiceSpeaker, text: string, durSec?: number, clipKey?: string) => void;
+  registerVoClips: (map: Record<string, string>) => void;
   stopAllCutsceneAudio: () => void;
   dispose: () => void;
 }
@@ -30,6 +31,8 @@ export function createCutsceneVoice(
 ): CutsceneVoiceApi {
   const timers = new Set<number>();
   const activeNodes = new Set<{ stop: () => void }>();
+  const voClips = new Map<string, string>();
+  let activeVoEl: HTMLAudioElement | null = null;
   let hideTimer = 0, cachedCtx: AudioContext | null = null, noiseBuf: AudioBuffer | null = null;
   let seqId = 0;
 
@@ -61,12 +64,12 @@ export function createCutsceneVoice(
     const buf = ensureNoise(ctx);
     if (!buf) return;
     try {
-      const t = ctx.currentTime, dur = open ? 0.085 : 0.11;
+      const t = ctx.currentTime, dur = open ? 0.08 : 0.105;
       const src = ctx.createBufferSource(); src.buffer = buf;
       const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = open ? 1850 : 1280; bp.Q.value = 1.6;
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(open ? 0.085 : 0.065, t + 0.01);
+      g.gain.linearRampToValueAtTime(open ? 0.09 : 0.068, t + 0.01);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
       src.connect(bp); bp.connect(g); g.connect(out);
       const handle = { stop: () => { try { src.stop(); src.disconnect(); bp.disconnect(); g.disconnect(); } catch { /* done */ } } };
@@ -74,45 +77,64 @@ export function createCutsceneVoice(
       src.onended = () => { activeNodes.delete(handle); try { src.disconnect(); bp.disconnect(); g.disconnect(); } catch { /* done */ } };
       src.start(t, Math.random() * 0.1, dur + 0.02);
 
-      // Subtle radio PTT click chirp
+      // Crisp PTT radio click chirp
       const osc = ctx.createOscillator(); osc.type = 'sine';
       osc.frequency.setValueAtTime(open ? 1120 : 760, t);
       osc.frequency.exponentialRampToValueAtTime(open ? 1440 : 520, t + 0.03);
-      const og = ctx.createGain(); og.gain.setValueAtTime(0.032, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
+      const og = ctx.createGain(); og.gain.setValueAtTime(0.034, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.035);
       osc.connect(og); og.connect(out); osc.start(t); osc.stop(t + 0.04);
     } catch { /* ignore */ }
   }
 
-  function playFallbackCadence(toneHz: number, words: number) {
+  function playCadencePips(toneHz: number, words: number) {
     if (isMuted()) return;
     const ctx = getCtx(), out = getMaster();
     if (!ctx || !out || ctx.state !== 'running') return;
     try {
-      const count = Math.min(5, Math.max(2, Math.round(words * 0.5)));
+      const count = Math.min(4, Math.max(2, Math.round(words * 0.4)));
       for (let i = 0; i < count; i++) {
-        const t = ctx.currentTime + 0.06 + i * 0.11;
+        const t = ctx.currentTime + 0.055 + i * 0.095;
         const osc = ctx.createOscillator(); osc.type = 'triangle';
-        osc.frequency.setValueAtTime(toneHz * (0.94 + (i % 3) * 0.06), t);
-        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1100; bp.Q.value = 2.0;
+        osc.frequency.setValueAtTime(toneHz * (0.95 + (i % 3) * 0.055), t);
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 1150; bp.Q.value = 2.2;
         const g = ctx.createGain();
-        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.045, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+        g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.028, t + 0.012); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.065);
         osc.connect(bp); bp.connect(g); g.connect(out);
         const handle = { stop: () => { try { osc.stop(); osc.disconnect(); bp.disconnect(); g.disconnect(); } catch { /* done */ } } };
         activeNodes.add(handle);
         osc.onended = () => { activeNodes.delete(handle); try { osc.disconnect(); bp.disconnect(); g.disconnect(); } catch { /* done */ } };
-        osc.start(t); osc.stop(t + 0.095);
+        osc.start(t); osc.stop(t + 0.075);
       }
     } catch { /* ignore */ }
   }
 
-  function pickLocalVoice(): SpeechSynthesisVoice | null {
-    try {
-      const voices = window.speechSynthesis?.getVoices?.() || [];
-      return voices.find((v) => v.localService && /^en/i.test(v.lang)) || voices.find((v) => /^en/i.test(v.lang)) || null;
-    } catch { return null; }
+  function stopLocalClip() {
+    if (!activeVoEl) return;
+    try { activeVoEl.pause(); activeVoEl.src = ''; } catch { /* ignore */ }
+    activeVoEl = null;
   }
 
-  function speak(speaker: VoiceSpeaker, text: string, durSec = 2.4) {
+  function tryPlayLocalClip(key?: string): boolean {
+    if (!key) return false;
+    const url = voClips.get(key);
+    if (!url || !url.startsWith('./audio/vo/')) return false;
+    try {
+      stopLocalClip();
+      const el = new Audio(url);
+      el.volume = 0.88;
+      activeVoEl = el;
+      el.play().catch(() => { if (activeVoEl === el) activeVoEl = null; });
+      return true;
+    } catch { return false; }
+  }
+
+  function registerVoClips(map: Record<string, string>) {
+    for (const [k, v] of Object.entries(map)) {
+      if (typeof v === 'string' && v.startsWith('./audio/vo/')) voClips.set(k, v);
+    }
+  }
+
+  function speak(speaker: VoiceSpeaker, text: string, durSec = 2.4, clipKey?: string) {
     const cfg = SPEAKERS[speaker] || SPEAKERS.Captain;
     const mySeq = ++seqId;
     spkEl.textContent = `${cfg.label}:`;
@@ -126,26 +148,15 @@ export function createCutsceneVoice(
 
     if (isMuted()) return;
     playSquelch(true);
-    let usedSpeech = false;
-    try {
-      const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
-      if (synth && typeof SpeechSynthesisUtterance !== 'undefined') {
-        synth.cancel();
-        const u = new SpeechSynthesisUtterance(text);
-        u.pitch = cfg.pitch; u.rate = cfg.rate; u.volume = 0.85;
-        const lv = pickLocalVoice(); if (lv) u.voice = lv;
-        u.onerror = () => { if (seqId === mySeq) playFallbackCadence(cfg.toneHz, text.split(' ').length); };
-        synth.speak(u);
-        usedSpeech = true;
-      }
-    } catch { usedSpeech = false; }
-    if (!usedSpeech) playFallbackCadence(cfg.toneHz, text.split(' ').length);
+    if (!tryPlayLocalClip(clipKey)) {
+      playCadencePips(cfg.toneHz, text.split(' ').length);
+    }
   }
 
-  function schedule(delaySec: number, speaker: VoiceSpeaker, text: string, durSec = 2.3) {
+  function schedule(delaySec: number, speaker: VoiceSpeaker, text: string, durSec = 2.3, clipKey?: string) {
     const id = window.setTimeout(() => {
       timers.delete(id);
-      speak(speaker, text, durSec);
+      speak(speaker, text, durSec, clipKey);
     }, Math.max(0, Math.round(delaySec * 1000)));
     timers.add(id);
   }
@@ -156,17 +167,18 @@ export function createCutsceneVoice(
     timers.clear();
     window.clearTimeout(hideTimer); hideTimer = 0;
     subEl.classList.add('hidden');
-    try { window.speechSynthesis?.cancel?.(); } catch { /* ignore */ }
+    stopLocalClip();
     activeNodes.forEach((h) => h.stop());
     activeNodes.clear();
   }
 
   function dispose() {
     stopAllCutsceneAudio();
+    voClips.clear();
     subEl.remove();
     noiseBuf = null;
     cachedCtx = null;
   }
 
-  return { speak, schedule, stopAllCutsceneAudio, dispose };
+  return { speak, schedule, registerVoClips, stopAllCutsceneAudio, dispose };
 }

@@ -50,24 +50,30 @@ export function buildSubDefenseProps(fxGroup: THREE.Group, doors: DoorState[], o
   const stripeGeo = trk(new THREE.BoxGeometry(1.38, 0.14, 0.19));
   const doorMeshes = doors.map((d, idx) => {
     const dm = new THREE.Mesh(doorGeo, doorMat);
-    dm.position.set(1.52, 1.08, d.z); dm.userData.fxSurface = 'steel'; dm.userData.doorIdx = idx; dm.visible = false;
-    dm.add(new THREE.Mesh(stripeGeo, stripeMat));
+    const bar = new THREE.Mesh(stripeGeo, stripeMat);
+    bar.visible = false; dm.add(bar);
+    dm.position.set(1.52, 1.08, d.z); dm.userData.fxSurface = 'steel'; dm.userData.doorIdx = idx; dm.userData.lockBar = bar; dm.visible = false;
     fxGroup.add(dm); obstacles.push(dm); return dm;
   });
   const hatchLid = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.62, 0.62, 0.12, 16)), doorMat);
   hatchLid.position.set(0, 4.02, -1.4); hatchLid.userData.fxSurface = 'steel'; fxGroup.add(hatchLid);
   const hatchGlow = new THREE.Mesh(
-    trk(new THREE.CircleGeometry(0.56, 16)),
-    trk(new THREE.MeshBasicMaterial({ color: 0x7dd3fc, transparent: true, opacity: 0.55, side: THREE.DoubleSide })),
+    trk(new THREE.CircleGeometry(0.65, 20)),
+    trk(new THREE.MeshBasicMaterial({ color: 0x9be2ff, transparent: true, opacity: 0.96, side: THREE.DoubleSide })),
   );
-  hatchGlow.rotation.x = Math.PI / 2; hatchGlow.position.set(0, 4.24, -1.4); hatchGlow.visible = false; fxGroup.add(hatchGlow);
+  hatchGlow.rotation.x = Math.PI / 2; hatchGlow.position.set(0, 4.92, -1.4); hatchGlow.visible = false; fxGroup.add(hatchGlow);
+  const hatchPatch = new THREE.Group(); hatchPatch.position.set(0, 4.0, -1.4); hatchPatch.visible = false;
+  const pPlate = new THREE.Mesh(trk(new THREE.BoxGeometry(0.96, 0.06, 0.96)), trk(new THREE.MeshStandardMaterial({ color: 0x4f5c69, roughness: 0.56, metalness: 0.72 })));
+  const pWeld = new THREE.Mesh(trk(new THREE.RingGeometry(0.45, 0.52, 4)), stripeMat);
+  pWeld.rotation.set(-Math.PI / 2, 0, Math.PI / 4); pWeld.position.y = -0.032;
+  hatchPatch.add(pPlate, pWeld); fxGroup.add(hatchPatch);
   const allyGuns = [STATIONS.helmSeated, STATIONS.sonar, STATIONS.torpedo].map((st) => {
     const c = createThirdPersonCarbine(0.92);
     c.root.position.set(st.x, 1.15, st.z + (st.z < -10 ? 0.35 : -0.35));
     c.root.visible = false; fxGroup.add(c.root); return c;
   });
   return {
-    doorMeshes, hatchLid, hatchGlow, allyGuns,
+    doorMeshes, hatchLid, hatchGlow, hatchPatch, allyGuns,
     dispose: () => { for (const g of allyGuns) g.dispose(); disposables.forEach((d) => d.dispose()); },
   };
 }

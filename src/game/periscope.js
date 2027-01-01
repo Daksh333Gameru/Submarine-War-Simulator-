@@ -236,6 +236,7 @@ export function createPeriscopeSystem(domElement) {
     isZoomed: () => zoomed,
     getAimHeading,
     getLastLockedTarget: () => (lastLockedShip && lastLockedShip.active && lastLockedShip.alive ? { x: lastLockedShip.x, z: lastLockedShip.z } : null),
+    getLockedShip: () => (lastLockedShip && lastLockedShip.active && lastLockedShip.alive ? lastLockedShip : null),
     clearLastLockedTarget: () => { lastLockedShip = null; },
     addLaunchKick: () => { launchKick = 1.0; },
     isUnderwater: () => isUnderwater,

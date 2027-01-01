@@ -23,7 +23,7 @@ export const ARMORY_RACK_POS = { x: -2.14, y: 1.38, z: 16.95 } as const;
 export const PATCH_DURATION_SEC = 3.0;
 export const PATCHED_HATCH_HP = 60;
 export const BACKUP_GRAB_SEC = 1.2;
-const SIEGE_TOTAL_SEC = 16.0, C4_START_SEC = 13.5;
+const SIEGE_TOTAL_SEC = 16.0, C4_START_SEC = 14.0;
 
 function playTone(ctx: AudioContext | null, out: AudioNode | null, freq: number, dur: number, vol: number, type: OscillatorType = 'triangle', endFreq?: number) {
   if (!ctx || !out) return;
@@ -94,7 +94,7 @@ export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
   function update(dt: number, subDepth: number, holdInteract: boolean, px: number, pz: number, isHost = true): HatchSiegeState {
     if (phase === 'HATCH_SIEGE') {
       siegeElapsed += dt;
-      hatchHp = siegeElapsed < C4_START_SEC ? 100 - (siegeElapsed / C4_START_SEC) * 55 : Math.max(42, 45 - ((siegeElapsed - C4_START_SEC) / (SIEGE_TOTAL_SEC - C4_START_SEC)) * 3);
+      hatchHp = Math.max(0, 100 * (1 - siegeElapsed / SIEGE_TOTAL_SEC));
       bangTimer -= dt;
       if (bangTimer <= 0) { bangTimer = 0.85 + Math.random() * 0.75; playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 190 + Math.random() * 90, 0.22, 0.34); cb.onCameraShake?.(0.18); }
       gunTimer -= dt;

@@ -67,8 +67,7 @@ function worleyBubble(u: number, v: number, cells: number, seed: number): number
  * Generates seamless tileable 512x512 choppy water normal map from sharp multi-octave
  * periodic ripples + capillary waves, completely eliminating the smooth plastic look.
  */
-function buildChoppyNormalMap(maxAniso: number): THREE.DataTexture {
-  const S = 512;
+function buildChoppyNormalMap(maxAniso: number, S: number): THREE.DataTexture {
   const h = new Float32Array(S * S);
   const twoPi = Math.PI * 2;
   for (let y = 0; y < S; y++) {
@@ -118,11 +117,10 @@ function buildChoppyNormalMap(maxAniso: number): THREE.DataTexture {
 }
 
 /**
- * Generates seamless tileable 512x512 cellular sea-bubble & lacy foam texture:
+ * Generates seamless tileable cellular sea-bubble & lacy foam texture:
  * R = fine lacy cellular bubble web, G = random drifting bubble clusters, B = wind foam streaks.
  */
-function buildBubbleFoamMap(maxAniso: number): THREE.DataTexture {
-  const S = 512;
+function buildBubbleFoamMap(maxAniso: number, S: number): THREE.DataTexture {
   const out = new Uint8Array(S * S * 4);
   for (let y = 0; y < S; y++) {
     const v = y / S;
@@ -190,8 +188,10 @@ let cachedPack: OceanTexturePack | null = null;
 /** Generates and caches all procedural ocean textures ONCE on startup (zero CDN fetches). */
 export function getOceanTextures(maxAniso = 4): OceanTexturePack {
   if (cachedPack) return cachedPack;
-  const normalMap = buildChoppyNormalMap(maxAniso);
-  const bubbleMap = buildBubbleFoamMap(maxAniso);
+  const isMobile = typeof navigator !== 'undefined' && (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') || Math.min(window.innerWidth || 800, window.innerHeight || 600) < 600);
+  const S = isMobile ? 256 : 512;
+  const normalMap = buildChoppyNormalMap(maxAniso, S);
+  const bubbleMap = buildBubbleFoamMap(maxAniso, S);
   const mistSprite = buildSoftMistSprite();
   cachedPack = {
     normalMap,

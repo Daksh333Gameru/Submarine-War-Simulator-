@@ -4,8 +4,9 @@ import * as THREE from 'three';
  * Generates high-resolution (1024px) procedural anechoic tile albedo, bump,
  * and wet-steel roughness maps plus sail hull markings & naval warship plating.
  */
-export function createHullTextures(maxAnisotropy = 4) {
-  const size = 1024;
+export function createHullTextures(maxAnisotropy = 4, quality = 'low') {
+  const isMobile = typeof navigator !== 'undefined' && (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') || Math.min(window.innerWidth || 800, window.innerHeight || 600) < 600);
+  const size = isMobile || quality === 'low' ? 512 : 1024;
   const colorCanvas = document.createElement('canvas');
   colorCanvas.width = size; colorCanvas.height = size;
   const ctx = colorCanvas.getContext('2d');
@@ -64,16 +65,17 @@ export function createHullTextures(maxAnisotropy = 4) {
   bumpMap.colorSpace = THREE.NoColorSpace;
   bumpMap.anisotropy = maxAnisotropy;
 
+  const rs = size === 512 ? 256 : 512;
   const roughCanvas = document.createElement('canvas');
-  roughCanvas.width = 512; roughCanvas.height = 512;
+  roughCanvas.width = rs; roughCanvas.height = rs;
   const rctx = roughCanvas.getContext('2d');
   rctx.fillStyle = '#8a8a8a';
-  rctx.fillRect(0, 0, 512, 512);
+  rctx.fillRect(0, 0, rs, rs);
   for (let i = 0; i < 160; i++) {
-    const x = (Math.sin(i * 91.3) * 0.5 + 0.5) * 512;
-    const y = (Math.cos(i * 47.7) * 0.5 + 0.5) * 512;
+    const x = (Math.sin(i * 91.3) * 0.5 + 0.5) * rs;
+    const y = (Math.cos(i * 47.7) * 0.5 + 0.5) * rs;
     rctx.fillStyle = i % 2 === 0 ? 'rgba(72,72,72,0.34)' : 'rgba(195,195,195,0.24)';
-    rctx.fillRect(x, y, 46, 18);
+    rctx.fillRect(x, y, rs * 0.09, rs * 0.035);
   }
   const roughnessMap = new THREE.CanvasTexture(roughCanvas);
   roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;

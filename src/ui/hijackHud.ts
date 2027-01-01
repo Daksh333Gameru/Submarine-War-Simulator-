@@ -174,6 +174,13 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     surrEl.classList.toggle('hidden', mode !== 'SURRENDER');
     redEl.classList.toggle('hidden', mode !== 'ALERT');
     if (mode !== 'ALERT') redEl.style.opacity = '0';
+    if (mode === 'SDV_ESCAPE') {
+      calloutEl.classList.remove('top-[max(3.4rem,calc(env(safe-area-inset-top)+2.7rem))]');
+      calloutEl.classList.add('bottom-[max(7.6rem,calc(env(safe-area-inset-bottom)+7.1rem))]');
+    } else {
+      calloutEl.classList.remove('bottom-[max(7.6rem,calc(env(safe-area-inset-bottom)+7.1rem))]');
+      calloutEl.classList.add('top-[max(3.4rem,calc(env(safe-area-inset-top)+2.7rem))]');
+    }
     if (mode !== 'SURRENDER') { surrSub.classList.add('hidden'); flashEl.style.opacity = '0'; }
     if (mode === 'ALERT') { grabBtn.disabled = false; surrBtn.disabled = false; alertBarEl.style.width = '100%'; alertTimerEl.textContent = '5.0s'; }
     syncInputUi();

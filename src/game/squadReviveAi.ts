@@ -4,7 +4,7 @@ import { resolveInteriorMove } from './interiorCollision.js';
 import { pushOutDeckProps } from './deckCollision.ts';
 import { REVIVE_SEC, type MedicalSystem } from './medicalSystem.ts';
 
-export type RescuePose = 'idle' | 'move' | 'suppress' | 'reviving' | 'downed';
+export type RescuePose = 'idle' | 'combat' | 'move' | 'suppress' | 'reviving' | 'downed';
 export type RescueMode = 'sub' | 'deck';
 export interface EnemyLite { x: number; z: number; alive: boolean; }
 export interface RescueActorState {
@@ -13,7 +13,10 @@ export interface RescueActorState {
   wantsShot: boolean; shotX: number; shotZ: number;
 }
 const SUB_HOMES: ReadonlyArray<[number, number, number]> = [[1.25, -3.95, Math.PI], [-1.62, -4.08, Math.PI], [-0.55, -14.15, Math.PI]];
-const DECK_HOMES: ReadonlyArray<[number, number, number]> = [[-2.25, 15.8, Math.PI], [2.25, 15.2, Math.PI], [-2.45, 9.4, Math.PI]];
+// Standing tactical cover positions clear of chairs/doorways during sub interior raids
+const SUB_COMBAT_HOMES: ReadonlyArray<[number, number, number]> = [[1.05, -2.95, 0], [-1.52, -2.55, 0], [0.85, -7.8, 0]];
+// Flanking positions shifted clear of DECK_CRATE_SLOTS faces so allies never stare at blank crates
+const DECK_HOMES: ReadonlyArray<[number, number, number]> = [[-2.75, 14.8, Math.PI], [2.75, 14.2, Math.PI], [-2.72, 8.9, Math.PI]];
 const ARRIVE_DIST_M = 1.72, MOVE_SPEED_SUB = 3.15, MOVE_SPEED_DECK = 4.35;
 
 /** Smart Solo/Co-Op AI Rescue Controller shared by Stage 1 Sub Defense & Stage 3 Deck Hijack. */
@@ -106,10 +109,12 @@ export function createSquadReviveAi(medical: MedicalSystem) {
 
   function update(dt: number, px: number, pz: number, enemies: readonly EnemyLite[], isLosBlocked?: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => boolean, onOpenDoor?: (idx: number) => void, combatActive = true) {
     medical.squad[0].x = px; medical.squad[0].z = pz;
-    if (!combatActive) {
+    const anyDowned = medical.squad.some((m, idx) => idx >= 1 && m.downed && !m.bledOut);
+    if (!combatActive && !anyDowned) {
       playerCalledHelp = false; playerDownElapsed = 0;
       for (let i = 0; i < 3; i++) {
-        const s = states[i]; s.targetIdx = -1; s.wantsShot = false; s.moveSpeed = 0; s.pose = 'idle'; s.x = s.homeX; s.z = s.homeZ; s.yaw = s.homeYaw;
+        const s = states[i]; s.targetIdx = -1; s.wantsShot = false; s.moveSpeed = 0; s.pose = 'idle';
+        s.x = s.homeX; s.z = s.homeZ; s.yaw = s.homeYaw;
         medical.squad[s.squadIdx].x = s.x; medical.squad[s.squadIdx].z = s.z;
       }
       return;
@@ -136,6 +141,9 @@ export function createSquadReviveAi(medical: MedicalSystem) {
     for (let i = 0; i < 3; i++) {
       const s = states[i], m = medical.squad[s.squadIdx]; if (m.downed || m.bledOut) continue;
       if (s.suppressCd > 0) s.suppressCd = Math.max(0, s.suppressCd - dt);
+      const goalX = combatActive && mode === 'sub' ? SUB_COMBAT_HOMES[i][0] : s.homeX;
+      const goalZ = combatActive && mode === 'sub' ? SUB_COMBAT_HOMES[i][1] : s.homeZ;
+      const goalYaw = combatActive && mode === 'sub' ? SUB_COMBAT_HOMES[i][2] : s.homeYaw;
       if (s.targetIdx >= 0) {
         const tgt = medical.squad[s.targetIdx];
         if (Math.hypot(tgt.x - s.x, tgt.z - s.z) <= ARRIVE_DIST_M) {
@@ -154,10 +162,13 @@ export function createSquadReviveAi(medical: MedicalSystem) {
         }
         const [wx, wz] = mode === 'deck' ? computeDeckWaypoint(s, tgt.x, tgt.z) : computeSubWaypoint(s, tgt.x, tgt.z, onOpenDoor);
         moveToward(s, wx, wz, spd, dt); s.pose = 'move';
-      } else if (Math.hypot(s.homeX - s.x, s.homeZ - s.z) > 0.25) {
-        const [wx, wz] = mode === 'deck' ? computeDeckWaypoint(s, s.homeX, s.homeZ) : computeSubWaypoint(s, s.homeX, s.homeZ, onOpenDoor);
+      } else if (Math.hypot(goalX - s.x, goalZ - s.z) > 0.25) {
+        const [wx, wz] = mode === 'deck' ? computeDeckWaypoint(s, goalX, goalZ) : computeSubWaypoint(s, goalX, goalZ, onOpenDoor);
         moveToward(s, wx, wz, spd * 0.9, dt); s.pose = 'move';
-      } else { s.x = s.homeX; s.z = s.homeZ; s.yaw = s.homeYaw; s.moveSpeed = 0; s.pose = 'idle'; }
+      } else {
+        s.x = goalX; s.z = goalZ; s.yaw = goalYaw; s.moveSpeed = 0;
+        s.pose = combatActive && mode === 'sub' ? 'combat' : 'idle';
+      }
       m.x = s.x; m.z = s.z;
     }
   }

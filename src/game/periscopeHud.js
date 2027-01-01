@@ -5,12 +5,12 @@
  * Fire Torpedo trigger with integrated glowing tube-status bars.
  */
 export function createPeriscopeHud(parentEl, options = {}) {
-  const { onExit, onToggleZoom, onFireTorpedo, onRequestRise } = options;
+  const { onExit, onToggleZoom, onFireTorpedo, onFireMissile, onRequestRise, onToggleDive } = options;
 
   const root = document.createElement('div');
   root.className = 'pointer-events-none fixed inset-0 z-30 hidden overflow-hidden select-none';
   root.innerHTML = `
-    <div data-scope-tint class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300" style="background: radial-gradient(circle at 50% 42%, rgba(12,72,88,0.40), rgba(4,28,40,0.68)); backdrop-filter: blur(3px);">
+    <div data-scope-tint class="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300" style="background: radial-gradient(circle at 50% 42%, rgba(12,72,88,0.45), rgba(4,28,40,0.74));">
       <span class="absolute left-[22%] top-[68%] w-2 h-2 rounded-full bg-cyan-200/28"></span>
       <span class="absolute left-[31%] top-[54%] w-1.5 h-1.5 rounded-full bg-cyan-100/22"></span>
       <span class="absolute left-[68%] top-[60%] w-2.5 h-2.5 rounded-full bg-cyan-200/22"></span>
@@ -48,6 +48,7 @@ export function createPeriscopeHud(parentEl, options = {}) {
           <span data-scope-ehp-pct class="text-[11px] tabular-nums text-emerald-300">100%</span>
         </div>
       </div>
+      <div data-scope-hit class="hidden px-3 py-1 rounded-[4px] bg-emerald-950/92 border border-emerald-400/85 font-display text-xs font-bold text-emerald-200 whitespace-nowrap shadow-lg">HIT! -34%</div>
       <div data-scope-msl class="hidden px-3 py-1 rounded-[4px] bg-amber-950/92 border border-amber-400/85 font-display text-[11px] font-bold text-amber-100 whitespace-nowrap animate-pulse"></div>
     </div>
 
@@ -60,6 +61,9 @@ export function createPeriscopeHud(parentEl, options = {}) {
     </div>
 
     <div class="pointer-events-auto fixed bottom-[max(0.65rem,env(safe-area-inset-bottom))] left-[max(0.65rem,env(safe-area-inset-left))] flex flex-col gap-1.5">
+      <button type="button" data-scope-dive class="min-h-[34px] px-3 tac-btn border-amber-300/50 text-[10px] sm:text-[11px] font-display font-bold text-amber-100 cursor-pointer whitespace-nowrap">
+        Dive (14m)
+      </button>
       <button type="button" data-scope-zoom class="min-h-[34px] px-3 tac-btn text-[10px] sm:text-[11px] font-telemetry font-semibold text-cyan-100 cursor-pointer whitespace-nowrap">
         1.5× [Z]
       </button>
@@ -68,12 +72,16 @@ export function createPeriscopeHud(parentEl, options = {}) {
       </button>
     </div>
 
-    <div class="pointer-events-auto fixed bottom-[max(0.65rem,env(safe-area-inset-bottom))] right-[max(0.65rem,env(safe-area-inset-right))] flex flex-col items-end gap-1">
+    <div class="pointer-events-auto fixed bottom-[max(0.65rem,env(safe-area-inset-bottom))] right-[max(0.65rem,env(safe-area-inset-right))] flex flex-col items-end gap-1.5">
+      <div class="flex items-center gap-1">
+        <button type="button" data-wpn-torp class="min-h-[28px] px-2 rounded-[3px] border text-[10px] font-display font-bold cursor-pointer whitespace-nowrap bg-cyan-500/30 border-cyan-300 text-cyan-50">Torpedo · Silent</button>
+        <button type="button" data-wpn-msl class="min-h-[28px] px-2 rounded-[3px] border text-[10px] font-display font-bold cursor-pointer whitespace-nowrap bg-[#061826]/85 border-slate-500/50 text-slate-300">Missile · Loud</button>
+      </div>
       <div class="flex items-center gap-1 w-full" aria-label="Torpedo Tubes">
         ${[0, 1, 2, 3].map((i) => `<span data-tube-bar="${i}" class="h-1 flex-1 rounded-[1px] bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]"></span>`).join('')}
       </div>
       <button type="button" data-scope-fire class="min-h-[42px] sm:min-h-[46px] px-4 rounded-[3px] border border-red-400/70 text-white font-display text-xs font-bold uppercase tracking-[0.1em] flex items-center gap-2 cursor-pointer shadow-[0_0_14px_rgba(220,38,38,0.28)] whitespace-nowrap" style="background: linear-gradient(180deg, rgba(185,28,28,0.82) 0%, rgba(127,29,29,0.92) 100%);">
-        <span>Launch</span>
+        <span data-scope-fire-lbl>Launch</span>
         <span data-scope-ready class="font-telemetry text-[11px] text-amber-200 px-1 py-0.5 rounded-[2px] bg-black/30">4/4</span>
       </button>
     </div>
@@ -88,26 +96,36 @@ export function createPeriscopeHud(parentEl, options = {}) {
   const els = {
     tint: q('[data-scope-tint]'), brg: q('[data-scope-brg]'), rel: q('[data-scope-rel]'), dep: q('[data-scope-dep]'),
     lockBox: q('[data-scope-lock]'), dist: q('[data-scope-dist]'), ehpBar: q('[data-scope-ehp-bar]'), ehpPct: q('[data-scope-ehp-pct]'),
-    msl: q('[data-scope-msl]'), reticleRing: q('[data-reticle-ring]'),
-    leadPip: q('[data-scope-lead]'),
+    hit: q('[data-scope-hit]'), msl: q('[data-scope-msl]'), reticleRing: q('[data-reticle-ring]'), leadPip: q('[data-scope-lead]'),
     deepBox: q('[data-scope-deep]'), deepTxt: q('[data-scope-deep-txt]'), surfaceBtn: q('[data-scope-surface]'),
-    zoomBtn: q('[data-scope-zoom]'), exitBtn: q('[data-scope-exit]'), fireBtn: q('[data-scope-fire]'),
+    diveBtn: q('[data-scope-dive]'), zoomBtn: q('[data-scope-zoom]'), exitBtn: q('[data-scope-exit]'),
+    torpBtn: q('[data-wpn-torp]'), mslBtn: q('[data-wpn-msl]'), fireBtn: q('[data-scope-fire]'), fireLbl: q('[data-scope-fire-lbl]'),
     ready: q('[data-scope-ready]'), hints: q('[data-scope-hints]'),
   };
   const tubeBars = [0, 1, 2, 3].map((i) => q(`[data-tube-bar="${i}"]`));
 
-  let visible = false, isTouch = false, lastZoomed = false, risingTo4 = false;
+  let visible = false, isTouch = false, lastZoomed = false, risingTo4 = false, weaponMode = 'torpedo', hitTimer = 0;
 
+  function syncWpnMode() {
+    const isM = weaponMode === 'missile';
+    els.torpBtn.className = `min-h-[28px] px-2 rounded-[3px] border text-[10px] font-display font-bold cursor-pointer whitespace-nowrap ${!isM ? 'bg-cyan-500/30 border-cyan-300 text-cyan-50' : 'bg-[#061826]/85 border-slate-500/50 text-slate-300'}`;
+    els.mslBtn.className = `min-h-[28px] px-2 rounded-[3px] border text-[10px] font-display font-bold cursor-pointer whitespace-nowrap ${isM ? 'bg-amber-500/35 border-amber-300 text-amber-50' : 'bg-[#061826]/85 border-slate-500/50 text-slate-300'}`;
+    els.fireLbl.textContent = isM ? 'Fire Missile' : 'Launch';
+  }
   function applyButtonLabels() {
     els.zoomBtn.textContent = isTouch ? `Zoom ${lastZoomed ? '6×' : '1.5×'}` : `Zoom ${lastZoomed ? '6×' : '1.5×'} [Z]`;
     els.exitBtn.textContent = isTouch ? 'Exit' : 'Exit [F]';
     els.hints.classList.toggle('lg:block', !isTouch);
   }
   const setControlMode = (mode) => { isTouch = mode === 'touch'; applyButtonLabels(); };
-  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; els.leadPip.classList.add('hidden'); els.deepBox.classList.add('hidden'); els.msl.classList.add('hidden'); } }
-  function setMissileWarning(text) {
-    els.msl.classList.toggle('hidden', !text || !visible);
-    if (text && visible) els.msl.textContent = text;
+  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; clearTimeout(hitTimer); els.hit.classList.add('hidden'); els.leadPip.classList.add('hidden'); els.deepBox.classList.add('hidden'); els.msl.classList.add('hidden'); } }
+  function setMissileWarning(text) { els.msl.classList.toggle('hidden', !text || !visible); if (text && visible) els.msl.textContent = text; }
+  function showHitConfirm(pct, isMissile = false, sunk = false) {
+    if (!visible) return;
+    els.hit.textContent = sunk ? 'SHIP SUNK!' : `${isMissile ? 'MISSILE ' : ''}HIT! -${Math.max(1, Math.round(pct))}%`;
+    els.hit.classList.remove('hidden');
+    clearTimeout(hitTimer);
+    hitTimer = window.setTimeout(() => els.hit.classList.add('hidden'), 1900);
   }
 
   function sync(info, weaponStatus) {
@@ -116,6 +134,7 @@ export function createPeriscopeHud(parentEl, options = {}) {
     els.dep.textContent = `${info.depth.toFixed(1)}m`;
     els.dep.classList.toggle('text-rose-300', info.isUnderwater);
     els.dep.classList.toggle('text-amber-300', !info.isUnderwater);
+    els.diveBtn.textContent = info.depth > 6 ? 'Surface (4m)' : 'Dive (14m)';
     lastZoomed = Boolean(info.zoomed); applyButtonLabels();
 
     if (!info.isUnderwater) risingTo4 = false;
@@ -141,44 +160,46 @@ export function createPeriscopeHud(parentEl, options = {}) {
       els.ehpPct.className = `text-[11px] tabular-nums ${hpPct > 60 ? 'text-emerald-300' : hpPct >= 30 ? 'text-orange-300' : 'text-red-300'}`;
     }
     els.reticleRing.setAttribute('stroke', locked ? 'rgba(251,191,36,0.95)' : 'rgba(165,243,252,0.68)');
-
     const pip = locked && info.leadPip && info.leadPip.xPct > 6 && info.leadPip.xPct < 94 && info.leadPip.yPct > 12 && info.leadPip.yPct < 88 ? info.leadPip : null;
     els.leadPip.classList.toggle('hidden', !pip);
     if (pip) { els.leadPip.style.left = `${pip.xPct.toFixed(1)}%`; els.leadPip.style.top = `${pip.yPct.toFixed(1)}%`; }
-
     if (weaponStatus) {
       const ready = weaponStatus.ready;
       els.ready.textContent = ready > 0 ? `${ready}/${weaponStatus.total}` : `${weaponStatus.nextReload}s`;
       els.fireBtn.style.opacity = ready > 0 ? '1' : '0.52';
       for (let i = 0; i < tubeBars.length; i++) {
         const isReady = weaponStatus.tubeTimers ? weaponStatus.tubeTimers[i] <= 0 : i < ready;
-        tubeBars[i].className = isReady
-          ? 'h-1 flex-1 rounded-[1px] bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]'
-          : 'h-1 flex-1 rounded-[1px] bg-amber-500/45 border border-amber-300/40';
+        tubeBars[i].className = isReady ? 'h-1 flex-1 rounded-[1px] bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]' : 'h-1 flex-1 rounded-[1px] bg-amber-500/45 border border-amber-300/40';
       }
     }
   }
 
   const onExitClick = (e) => { e.stopPropagation(); if (onExit) onExit(); };
   const onZoomClick = (e) => { e.stopPropagation(); if (onToggleZoom) onToggleZoom(); };
-  const onSurfaceClick = (e) => {
-    e.preventDefault(); e.stopPropagation();
-    risingTo4 = true;
-    if (onRequestRise) onRequestRise();
-  };
-  const onFireDown = (e) => { e.preventDefault(); e.stopPropagation(); if (onFireTorpedo) onFireTorpedo(); };
+  const onDiveClick = (e) => { e.stopPropagation(); if (onToggleDive) onToggleDive(); else if (onRequestRise) onRequestRise(); };
+  const onSurfaceClick = (e) => { e.preventDefault(); e.stopPropagation(); risingTo4 = true; if (onRequestRise) onRequestRise(); };
+  const onTorpSel = (e) => { e.stopPropagation(); weaponMode = 'torpedo'; syncWpnMode(); };
+  const onMslSel = (e) => { e.stopPropagation(); weaponMode = 'missile'; syncWpnMode(); };
+  const onFireDown = (e) => { e.preventDefault(); e.stopPropagation(); if (weaponMode === 'missile' && onFireMissile) onFireMissile(); else if (onFireTorpedo) onFireTorpedo(); };
 
   els.exitBtn.addEventListener('click', onExitClick);
   els.zoomBtn.addEventListener('click', onZoomClick);
+  els.diveBtn.addEventListener('click', onDiveClick);
   els.surfaceBtn.addEventListener('click', onSurfaceClick);
+  els.torpBtn.addEventListener('click', onTorpSel);
+  els.mslBtn.addEventListener('click', onMslSel);
   els.fireBtn.addEventListener('pointerdown', onFireDown);
 
   return {
-    setVisible, setControlMode, setMissileWarning, isVisible: () => visible, sync,
+    setVisible, setControlMode, setMissileWarning, showHitConfirm, getWeaponMode: () => weaponMode, isVisible: () => visible, sync,
     dispose() {
+      clearTimeout(hitTimer);
       els.exitBtn.removeEventListener('click', onExitClick);
       els.zoomBtn.removeEventListener('click', onZoomClick);
+      els.diveBtn.removeEventListener('click', onDiveClick);
       els.surfaceBtn.removeEventListener('click', onSurfaceClick);
+      els.torpBtn.removeEventListener('click', onTorpSel);
+      els.mslBtn.removeEventListener('click', onMslSel);
       els.fireBtn.removeEventListener('pointerdown', onFireDown);
       root.remove();
     },

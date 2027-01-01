@@ -34,7 +34,7 @@ export function createSubInteriorCombat(
 ) {
   const fxGroup = new THREE.Group(); fxGroup.name = 'sub_defense_fx'; interiorScene.add(fxGroup);
   const obstacles = collectInteriorObstacles(interiorScene), doors = createInitialDoors();
-  const props = buildSubDefenseProps(fxGroup, doors, obstacles), { doorMeshes, hatchLid, hatchGlow, allyGuns } = props;
+  const props = buildSubDefenseProps(fxGroup, doors, obstacles), { doorMeshes, hatchLid, hatchGlow, hatchPatch, allyGuns } = props;
   const fxPool = createBulletFx(fxGroup, interiorScene, camera, 0.0), ads = createAdsController();
   let perks = getActiveSkinPerks(), carbine: SmgRig | null = null, equipped = false, raidActive = false, baseFov = camera.fov || 64, baseNear = camera.near || 0.08;
   let ammo = perks.magSize, reloadTimer = 0, reloadStage = 0, fireCd = 0, muzzleLightT = 0;
@@ -50,6 +50,7 @@ export function createSubInteriorCombat(
     { id: 'torpedo', x: STATIONS.torpedo.x, z: STATIONS.torpedo.z, hp: 100, maxHp: 100, downed: false, stationary: true },
   ];
   const isPlayerKnocked = () => Boolean(medical && (medical.squad[0].downed || medical.squad[0].bledOut));
+  const hasDownedCrew = () => Boolean(medical?.squad.some((m, i) => i >= 1 && m.downed && !m.bledOut));
 
   function raycastObstacles(ax: number, ay: number, az: number, bx: number, by: number, bz: number, maxD: number, outPt?: THREE.Vector3, outNorm?: THREE.Vector3) {
     _vA.set(ax, ay, az); _vB.set(bx, by, bz).sub(_vA).normalize();
@@ -109,16 +110,20 @@ export function createSubInteriorCombat(
     if (carbine) carbine.root.visible = false;
     if (camera.parent === interiorScene) interiorScene.remove(camera);
   }
-  function setHatchBrokenVisual(broken: boolean) {
-    hatchLid.rotation.x = broken ? -1.42 : 0; hatchLid.position.set(0, broken ? 4.46 : 4.02, broken ? -2.02 : -1.4); hatchGlow.visible = broken;
+  function setHatchBrokenVisual(broken: boolean, patched = false) {
+    hatchLid.rotation.x = broken ? -1.48 : 0;
+    hatchLid.position.set(0, broken ? 4.48 : 4.02, broken ? -2.06 : -1.4);
+    hatchGlow.visible = broken;
+    hatchPatch.visible = !broken && patched;
     if (broken) { _vA.set(0, 3.85, -1.4); fxPool.spawnSpark(_vA, 14); fxPool.spawnSmoke(_vA, 5, 0.35, 0.65); }
   }
   function toggleDoor(idx: number): boolean {
     const d = doors[idx]; if (!d) return false;
-    d.sealed = !d.sealed; d.hits = 0; doorMeshes[idx].visible = true; onSound?.('hatch'); return d.sealed;
+    d.sealed = !d.sealed; d.hits = 0; doorMeshes[idx].visible = true;
+    const bar = doorMeshes[idx].userData.lockBar; if (bar) bar.visible = d.sealed;
+    onSound?.('hatch'); return d.sealed;
   }
   const getNearbyDoor = (px: number, pz: number) => { for (let i = 0; i < DOOR_ZS.length; i++) if (Math.abs(px) < 1.25 && Math.abs(pz - DOOR_ZS[i]) < 1.65) return i; return -1; };
-
   function tryShoot() {
     if (!equipped || isPlayerKnocked() || reloadTimer > 0 || fireCd > 0) return;
     if (medical?.isBandaging()) medical.cancelBandage();
@@ -127,7 +132,7 @@ export function createSubInteriorCombat(
     ammo--; fireCd = 0.115; recoil = 1.0 * rMul; recoilPitch = Math.min(0.11, recoilPitch + 0.011 * rMul);
     recoilYaw = THREE.MathUtils.clamp(recoilYaw + (Math.random() - 0.5) * 0.01 * rMul, -0.03, 0.03);
     const spread = (0.001 + spreadBloom) * sMul; spreadBloom = Math.min(0.032, spreadBloom + 0.005 * sMul); muzzleLightT = 0.045; onSound?.('smg');
-    camera.updateMatrixWorld(true); camera.getWorldPosition(_wOrig); camera.getWorldDirection(_wDir);
+    camera.updateMatrixWorld(true); camera.getWorldPosition(_wOrig); camera.getWorldDirection(_wDir); boarders.notifySound(_wOrig.x, _wOrig.z, 10.0);
     _right.set(1, 0, 0).applyQuaternion(camera.quaternion); _up.set(0, 1, 0).applyQuaternion(camera.quaternion);
     _wDir.addScaledVector(_right, (Math.random() - 0.5) * spread).addScaledVector(_up, (Math.random() - 0.5) * spread).normalize();
     if (carbine) { carbine.triggerMuzzleFlash(Math.random() * Math.PI * 2, 0.9); carbine.getMuzzleWorldPos(_muz); carbine.getEjectWorldPos(_ej); fxPool.spawnSmoke(_muz, 1, 0.65, 0.18); fxPool.spawnCasing(_ej, _right, _up); }
@@ -145,31 +150,33 @@ export function createSubInteriorCombat(
     }
     if (bestIdx >= 0) {
       _vA.copy(_wOrig).addScaledVector(_wDir, bestT); fxPool.spawnTracer(_muz, _vA); fxPool.spawnGreenPuff(_vA, isHead);
-      boarders.applyDamage(bestIdx, Math.round(isHead ? 44 * perks.headshotMult : 28));
+      boarders.applyDamage(bestIdx, Math.round(isHead ? 44 * perks.headshotMult : 28), _wOrig.x, _wOrig.z);
       if (perks.staggerBonus > 0 && boarders.pool[bestIdx]) { boarders.pool[bestIdx].flinch = 1.0; boarders.pool[bestIdx].fireCd = Math.max(boarders.pool[bestIdx].fireCd, perks.staggerBonus); }
       hitFlash = 1.0; hitHeadshot = isHead; onSound?.('hitmarker', isHead);
     } else if (obs) {
       fxPool.spawnTracer(_muz, _hitPt);
-      if (obs.surface === 'console') fxPool.spawnConsoleHit(_hitPt, _vNorm, _wDir);
-      else if (obs.surface === 'pipe') fxPool.spawnPipeHit(_hitPt, _vNorm);
-      else fxPool.spawnSteelHit(_hitPt, _vNorm, _wDir);
+      if (obs.surface === 'console') fxPool.spawnConsoleHit(_hitPt, _vNorm, _wDir); else if (obs.surface === 'pipe') fxPool.spawnPipeHit(_hitPt, _vNorm); else fxPool.spawnSteelHit(_hitPt, _vNorm, _wDir);
       onSound?.('steelHit');
     } else fxPool.spawnTracer(_muz, _vB);
     if (ammo === 0) triggerReload();
   }
-
   function update(dt: number, elapsed: number, px: number, pz: number, moving: boolean, inScope: boolean): { cleared: boolean; crewLost: boolean; hud: SubCombatHudState } {
-    if (hatchGlow.visible) { smokeTick -= dt; if (smokeTick <= 0) { smokeTick = 0.45; _vA.set(0, 3.88, -1.4); fxPool.spawnSmoke(_vA, 1, -0.35, 0.55); } }
-    for (let i = 0; i < doors.length; i++) { const d = doors[i]; d.openT = THREE.MathUtils.damp(d.openT, d.sealed ? 0 : 1, 11, dt); doorMeshes[i].position.x = d.openT * 1.52; doorMeshes[i].visible = d.openT < 0.98 || d.sealed; }
+    if (hatchGlow.visible) { smokeTick -= dt; if (smokeTick <= 0) { smokeTick = 0.42; _vA.set(0, 3.88, -1.4); fxPool.spawnSmoke(_vA, 1, -0.35, 0.55); } }
+    for (let i = 0; i < doors.length; i++) {
+      const d = doors[i]; d.openT = THREE.MathUtils.damp(d.openT, d.sealed ? 0 : 1, 11, dt);
+      doorMeshes[i].position.x = d.openT * 1.52; doorMeshes[i].visible = d.openT < 0.92 || d.sealed;
+      const bar = doorMeshes[i].userData.lockBar; if (bar) bar.visible = d.sealed;
+    }
     if (muzzleLightT > 0) muzzleLightT -= dt; if (fireCd > 0) fireCd -= dt;
     const knocked = isPlayerKnocked(), reloadDur = RELOAD_SEC * perks.adsReloadMult;
     if (knocked) { ads.unscope(); reloadTimer = 0; }
     if (reloadTimer > 0) { reloadTimer -= dt; if (reloadStage === 0 && reloadTimer <= reloadDur * 0.52) { reloadStage = 1; onSound?.('reload', 1); } if (reloadTimer <= 0) { ammo = perks.magSize; reloadTimer = 0; reloadStage = 0; onSound?.('reload', 2); } }
     recoil = Math.max(0, recoil - dt * 10); recoilPitch = THREE.MathUtils.damp(recoilPitch, 0, 8, dt); recoilYaw = THREE.MathUtils.damp(recoilYaw, 0, 9, dt); spreadBloom = THREE.MathUtils.damp(spreadBloom, 0, 5.2, dt);
     hitFlash = Math.max(0, hitFlash - dt * 8.2); hurtFlash = Math.max(0, hurtFlash - dt * 3.0);
-    const goalEye = knocked ? EYE_CRAWL : crouched ? EYE_CROUCH : EYE_STAND;
-    eyeHeight = THREE.MathUtils.damp(eyeHeight, goalEye, knocked ? 8 : 14, dt); bobPhase += moving ? dt * (knocked ? 4.2 : crouched ? 6.5 : 9.8) : dt * 1.3;
+    eyeHeight = THREE.MathUtils.damp(eyeHeight, knocked ? EYE_CRAWL : crouched ? EYE_CROUCH : EYE_STAND, knocked ? 8 : 14, dt);
+    bobPhase += moving ? dt * (knocked ? 4.2 : crouched ? 6.5 : 9.8) : dt * 1.3;
     bandageDip = THREE.MathUtils.damp(bandageDip, medical?.isBandaging() ? 1 : 0, 12, dt);
+    if (moving && !crouched && raidActive) boarders.notifySound(px, pz, 10.0);
     if (equipped && !inScope && !knocked && (fireMouse || fireTouch || fireKey)) tryShoot();
     const adsW = equipped && !inScope && !knocked && !medical?.isBandaging() ? ads.update(dt / perks.adsReloadMult, camera, reloadTimer > 0) : 0;
     if (carbine) {
@@ -178,24 +185,25 @@ export function createSubInteriorCombat(
     }
     if (medical) medical.syncToSubSquad(subSquadHealth);
     let cleared = false, crewLost = false;
-    if (raidActive) {
-      for (let i = 0; i < boarders.pool.length && i < 6; i++) { const b = boarders.pool[i]; enemyBuf[i].x = b.x; enemyBuf[i].z = b.z; enemyBuf[i].alive = b.spawned && b.alive; }
-      reviveAi?.update(dt, px, pz, enemyBuf, isLosBlocked, (di) => { if (doors[di]?.sealed) toggleDoor(di); }, true);
+    if (raidActive || hasDownedCrew()) {
+      for (let i = 0; i < boarders.pool.length && i < 6; i++) { const b = boarders.pool[i]; enemyBuf[i].x = b.x; enemyBuf[i].z = b.z; enemyBuf[i].alive = raidActive && b.spawned && b.alive; }
+      reviveAi?.update(dt, px, pz, enemyBuf, isLosBlocked, (di) => { if (doors[di]?.sealed) toggleDoor(di); }, raidActive);
       targetsBuf[0].x = px; targetsBuf[0].z = pz; targetsBuf[0].hp = subSquadHealth[0].hp; targetsBuf[0].downed = subSquadHealth[0].downed;
       for (let i = 1; i < 4; i++) {
         const rs = reviveAi?.states[i - 1];
-        if (rs) { targetsBuf[i].x = rs.x; targetsBuf[i].z = rs.z; targetsBuf[i].stationary = rs.pose === 'idle'; allyGuns[i - 1].root.position.set(rs.x, 1.15, rs.z + (rs.z < -10 ? 0.35 : -0.35)); }
-        targetsBuf[i].hp = subSquadHealth[i].hp; targetsBuf[i].downed = subSquadHealth[i].downed; allyGuns[i - 1].root.visible = !subSquadHealth[i].downed && (!rs || rs.pose !== 'reviving');
-        if (rs?.wantsShot) { _vA.set(rs.x, 1.22, rs.z); _vB.set(rs.shotX, 1.2, rs.shotZ); fxPool.spawnTracer(_vA, _vB); onSound?.('enemySmg', 9); }
+        if (rs) { targetsBuf[i].x = rs.x; targetsBuf[i].z = rs.z; targetsBuf[i].stationary = rs.pose === 'idle'; allyGuns[i - 1].root.position.set(rs.x + Math.sin(rs.yaw) * 0.25, 1.15, rs.z + Math.cos(rs.yaw) * 0.25); allyGuns[i - 1].root.rotation.y = rs.yaw; }
+        targetsBuf[i].hp = subSquadHealth[i].hp; targetsBuf[i].downed = subSquadHealth[i].downed;
+        allyGuns[i - 1].root.visible = raidActive && !subSquadHealth[i].downed && (!rs || (rs.pose !== 'reviving' && rs.pose !== 'downed'));
+        if (raidActive && rs?.wantsShot) { _vA.set(rs.x, 1.22, rs.z); _vB.set(rs.shotX, 1.2, rs.shotZ); fxPool.spawnTracer(_vA, _vB); onSound?.('enemySmg', 9); }
       }
-      const bRes = boarders.update(dt, elapsed, targetsBuf, doors); raidersAlive = bRes.aliveCount; raidersTotal = bRes.total;
-      const stats = boarders.getHitStats();
+    } else reviveAi?.update(dt, px, pz, enemyBuf, isLosBlocked, undefined, false);
+    if (raidActive) {
+      const bRes = boarders.update(dt, elapsed, targetsBuf, doors); raidersAlive = bRes.aliveCount; raidersTotal = bRes.total; const stats = boarders.getHitStats();
       for (let i = 0; i < boarders.pool.length; i++) {
         const b = boarders.pool[i]; if (!b.active || !b.alive || !b.spawned) continue;
         if (b.wantsDoorHit >= 0) { const d = doors[b.wantsDoorHit]; d.hits++; onSound?.('steelHit'); onShake?.(0.22); _vA.set(0, 1.1, d.z); fxPool.spawnSpark(_vA, 6); if (d.hits >= 3) { d.sealed = false; d.hits = 0; onSound?.('hatch'); } }
         if (b.wantsFire) {
-          const ti = b.targetId === 'player' ? 0 : b.targetId === 'helmsman' ? 1 : b.targetId === 'sonar' ? 2 : 3;
-          const m = subSquadHealth[ti], tgt = targetsBuf[ti];
+          const ti = b.targetId === 'player' ? 0 : b.targetId === 'helmsman' ? 1 : b.targetId === 'sonar' ? 2 : 3, m = subSquadHealth[ti], tgt = targetsBuf[ti];
           _vA.set(b.x, 1.28, b.z); _vB.set(tgt.x, ti === 0 && crouched ? 0.92 : 1.25, tgt.z); fxPool.spawnTracer(_vA, _vB); onSound?.('enemySmg', Math.hypot(tgt.x - b.x, tgt.z - b.z));
           if (!m.downed && Math.random() < stats.acc) { if (medical) { medical.applyDamage(ti, stats.dmg); medical.syncToSubSquad(subSquadHealth); } else { m.hp = Math.max(0, m.hp - stats.dmg); if (m.hp <= 0) m.downed = true; } if (ti === 0) hurtFlash = 1.0; }
         }
@@ -207,36 +215,30 @@ export function createSubInteriorCombat(
           const rs = reviveAi?.states[ai - 1]; if (subSquadHealth[ai].downed || rs?.pose === 'reviving') continue; const at = targetsBuf[ai];
           for (let bi = 0; bi < boarders.pool.length; bi++) {
             const b = boarders.pool[bi]; if (!b.spawned || !b.alive || isLosBlocked(at.x, 1.25, at.z, b.x, 1.2, b.z)) continue;
-            _vA.set(at.x, 1.22, at.z); _vB.set(b.x, 1.2, b.z); fxPool.spawnTracer(_vA, _vB);
-            if (Math.random() < 0.55) { boarders.applyDamage(bi, 10); fxPool.spawnGreenPuff(_vB, false); } onSound?.('enemySmg', 9); break;
+            if (rs) rs.yaw = Math.atan2(b.x - at.x, b.z - at.z); _vA.set(at.x, 1.22, at.z); _vB.set(b.x, 1.2, b.z); fxPool.spawnTracer(_vA, _vB);
+            if (Math.random() < 0.55) { boarders.applyDamage(bi, 10, at.x, at.z); fxPool.spawnGreenPuff(_vB, false); } onSound?.('enemySmg', 9); break;
           }
         }
       }
-      const wiped = medical ? medical.isTrueWipe() : subSquadHealth.every((m) => m.downed || m.hp <= 0);
-      if (wiped) { crewLost = true; raidActive = false; } else if (raidersAlive === 0) { cleared = true; raidActive = false; reviveAi?.reset(); for (const g of allyGuns) g.root.visible = false; }
-    } else reviveAi?.update(dt, px, pz, enemyBuf, isLosBlocked, undefined, false);
-    fxPool.update(dt);
-    const nd = getNearbyDoor(px, pz);
+      if (medical ? medical.isTrueWipe() : subSquadHealth.every((m) => m.downed || m.hp <= 0)) { crewLost = true; raidActive = false; }
+      else if (raidersAlive === 0) { cleared = true; raidActive = false; for (const g of allyGuns) g.root.visible = false; }
+    }
+    fxPool.update(dt); const nd = getNearbyDoor(px, pz);
     return { cleared, crewLost, hud: { ammo, magSize: perks.magSize, reloading: reloadTimer > 0, crouched, adsActive: ads.isActive(), adsWeight: adsW, hitFlash, hitHeadshot, hurtFlash, raidersAlive, raidersTotal, nearDoorIdx: nd, nearDoorSealed: nd >= 0 ? doors[nd].sealed : false, playerHp: subSquadHealth[0].hp } };
   }
   function pushHealthBars(hbs: HealthBarSystem, cam: THREE.Camera) {
-    if (!raidActive) return; cam.getWorldPosition(_wOrig);
-    for (let i = 0; i < boarders.pool.length; i++) {
-      const b = boarders.pool[i]; if (!b.spawned || !b.alive) continue;
-      _headPos.set(b.x, b.y + 1.66 - b.crouchBlend * 0.5 + 0.35, b.z);
-      hbs.pushWorldBar(_headPos, cam, b.hp / b.maxHp, 'enemy', isLosBlocked(_wOrig.x, _wOrig.y, _wOrig.z, _headPos.x, _headPos.y - 0.25, _headPos.z));
-    }
+    if (!raidActive && !hasDownedCrew()) return; cam.getWorldPosition(_wOrig);
+    if (raidActive) for (let i = 0; i < boarders.pool.length; i++) { const b = boarders.pool[i]; if (!b.spawned || !b.alive) continue; _headPos.set(b.x, b.y + 1.66 - b.crouchBlend * 0.5 + 0.35, b.z); hbs.pushWorldBar(_headPos, cam, b.hp / b.maxHp, 'enemy', isLosBlocked(_wOrig.x, _wOrig.y, _wOrig.z, _headPos.x, _headPos.y - 0.25, _headPos.z)); }
     for (let i = 1; i < 4; i++) {
       const mm = medical?.squad[i], m = subSquadHealth[i], t = targetsBuf[i]; if (mm?.bledOut) continue;
       _headPos.set(t.x, (mm?.downed ? 0.92 : i === 3 ? 1.62 : 1.48) + 0.35, t.z);
       const occ = isLosBlocked(_wOrig.x, _wOrig.y, _wOrig.z, _headPos.x, _headPos.y - 0.2, _headPos.z);
-      if (mm?.downed) hbs.pushDownedBadge(_headPos, cam, mm.bleedoutSec, occ);
-      else if (m.hp < 99.9 && m.hp > 0) hbs.pushWorldBar(_headPos, cam, m.hp / m.maxHp, 'ally', occ);
+      if (mm?.downed) hbs.pushDownedBadge(_headPos, cam, mm.bleedoutSec, occ); else if (m.hp < 99.9 && m.hp > 0) hbs.pushWorldBar(_headPos, cam, m.hp / m.maxHp, 'ally', occ);
     }
   }
   const getClosedDoorZs = () => { closedZsBuf.length = 0; for (let i = 0; i < doors.length; i++) if (doors[i].sealed) closedZsBuf.push(doors[i].z); return closedZsBuf; };
-  function startRaid(diff: string, isCoop: boolean) { raidActive = true; reviveAi?.setMode('sub'); setHatchBrokenVisual(true); boarders.startRaid(diff, isCoop); }
-  function reset() { raidActive = false; stowCarbine(); boarders.reset(); fxPool.reset(); resetSubSquadHealth(); reviveAi?.reset(); setHatchBrokenVisual(false); for (const d of doors) { d.sealed = false; d.hits = 0; d.openT = 1; } for (const dm of doorMeshes) dm.visible = false; for (const g of allyGuns) g.root.visible = false; }
+  function startRaid(diff: string, isCoop: boolean) { raidActive = true; reviveAi?.setMode('sub'); setHatchBrokenVisual(true, false); boarders.startRaid(diff, isCoop); }
+  function reset() { raidActive = false; stowCarbine(); boarders.reset(); fxPool.reset(); resetSubSquadHealth(); reviveAi?.reset(); setHatchBrokenVisual(false, false); for (const d of doors) { d.sealed = false; d.hits = 0; d.openT = 1; } for (const dm of doorMeshes) { dm.visible = false; if (dm.userData.lockBar) dm.userData.lockBar.visible = false; } for (const g of allyGuns) g.root.visible = false; }
   function dispose() { unsubSkin(); reset(); boarders.dispose(); fxPool.dispose(); if (carbine) { camera.remove(carbine.root); carbine.dispose(); carbine = null; } props.dispose(); interiorScene.remove(fxGroup); }
-  return { equipCarbine, stowCarbine, setHatchBrokenVisual, startRaid, toggleDoor, getNearbyDoor, getClosedDoorZs, applyLookDelta, triggerReload, toggleCrouch, toggleAds, setAds, update, pushHealthBars, reset, dispose, setTouchFire: (on: boolean) => { fireTouch = on; }, isEquipped: () => equipped, isRaidActive: () => raidActive, getEyeOffset: () => eyeHeight - EYE_STAND, getRecoilOffsets: () => ({ pitch: recoilPitch + recoil * 0.014, yaw: recoilYaw }), spawnPatchSparks: () => { _vA.set(0, 3.85, -1.4); fxPool.spawnSpark(_vA, 4); } };
+  return { equipCarbine, stowCarbine, setHatchBrokenVisual, startRaid, toggleDoor, getNearbyDoor, getClosedDoorZs, applyLookDelta, triggerReload, toggleCrouch, toggleAds, setAds, update, pushHealthBars, reset, dispose, setTouchFire: (on: boolean) => { fireTouch = on; }, isEquipped: () => equipped, isRaidActive: () => raidActive, needsCrewPoses: () => raidActive || hasDownedCrew(), getEyeOffset: () => eyeHeight - EYE_STAND, getRecoilOffsets: () => ({ pitch: recoilPitch + recoil * 0.014, yaw: recoilYaw }), spawnPatchSparks: () => { _vA.set(0, 3.85, -1.4); fxPool.spawnSpark(_vA, 4); } };
 }

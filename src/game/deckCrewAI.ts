@@ -4,9 +4,9 @@ import type { GuardActor } from './deckProps.ts';
 const DECK_Y = 3.48;
 // Flanking left/right aft cover positions — never walk into player center/crosshair lane
 const COVER_SLOTS: readonly { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number }[] = [
-  { role: 'Helm', x: -2.25, z: 15.8 },
-  { role: 'Sonar', x: 2.25, z: 15.2 },
-  { role: 'Torpedo', x: -2.45, z: 9.4 },
+  { role: 'Helm', x: -2.75, z: 14.8 },
+  { role: 'Sonar', x: 2.75, z: 14.2 },
+  { role: 'Torpedo', x: -2.72, z: 8.9 },
 ];
 const STACK_SLOTS: readonly { x: number; z: number; yaw: number }[] = [
   { x: -1.18, z: -0.78, yaw: 2.18 },
@@ -184,7 +184,7 @@ export function createDeckCrewAI(
       if (a.duckTimer > 0) a.duckTimer -= dt;
       if (a.flashTimer > 0) { a.flashTimer -= dt; a.muzzleMat.opacity = Math.max(0, a.flashTimer / 0.08); } else a.muzzleMat.opacity = 0;
       if (rs && rs.pose !== 'idle') {
-        a.member.root.position.set(rs.x, DECK_Y, rs.z); a.member.root.rotation.y = rs.yaw;
+        a.member.root.position.set(rs.x, DECK_Y, rs.z); a.member.root.rotation.set(0, rs.yaw, 0);
         a.gunGroup.visible = rs.pose !== 'downed' && rs.pose !== 'reviving';
         if (rs.pose === 'downed' || rs.pose === 'reviving') applyMed?.(a.member, rs.pose, elapsed, a.phase);
         else poseForBreach(a, rs.pose === 'suppress' ? 0.3 : 0.14, rs.wantsShot ? 0.8 : 0, rs.moveSpeed, elapsed, ai);
@@ -202,7 +202,7 @@ export function createDeckCrewAI(
       a.member.root.position.set(ax, DECK_Y, az);
       if (aliveGuards.length > 0) {
         const tgt = aliveGuards[(Math.abs(Math.round(a.phase)) + (a.role === 'Sonar' ? 1 : 0)) % aliveGuards.length];
-        a.member.root.rotation.y = Math.atan2(tgt.localPos.x - a.member.root.position.x, tgt.localPos.z - a.member.root.position.z);
+        a.member.root.rotation.set(0, Math.atan2(tgt.localPos.x - a.member.root.position.x, tgt.localPos.z - a.member.root.position.z), 0);
         a.fireTimer -= dt;
         if (peeking && a.fireTimer <= 0) {
           a.fireTimer = 1.6 + Math.random() * 1.0; a.flashTimer = 0.085;
@@ -212,7 +212,7 @@ export function createDeckCrewAI(
           if (tgt.crewChipUsed < maxChip && tgt.hp > 18) { const chip = Math.min(6, maxChip - tgt.crewChipUsed, tgt.hp - 14); if (chip > 0) { tgt.hp -= chip; tgt.crewChipUsed += chip; tgt.hitFlash = 0.45; } }
           if (Math.random() < 0.24) a.duckTimer = 1.3;
         }
-      } else a.member.root.rotation.y = Math.PI;
+      } else a.member.root.rotation.set(0, Math.PI, 0);
     }
   }
 

@@ -144,6 +144,7 @@ export function createMainMenu(parentEl, options) {
     root.classList.toggle('hidden', !open);
     root.classList.toggle('flex', open);
   }
+  const setHiddenForModal = (hidden) => { const show = isOpen && !hidden; root.classList.toggle('hidden', !show); root.classList.toggle('flex', show); };
 
   const handleModePick = (e) => {
     const mode = e.currentTarget.getAttribute('data-mode') || 'normal';
@@ -169,6 +170,7 @@ export function createMainMenu(parentEl, options) {
 
   return {
     setOpen,
+    setHiddenForModal,
     isOpen: () => isOpen,
     syncCoins: (v) => { currentCoins = Math.max(0, Math.floor(Number(v) || 0)); syncUI(); },
     syncMuted: (v) => { currentMuted = Boolean(v); syncUI(); },

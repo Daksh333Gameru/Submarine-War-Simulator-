@@ -13,7 +13,7 @@ export function createVictoryModal(parentEl, options = {}) {
   let closeTimer = 0;
 
   const root = document.createElement('div');
-  root.className = 'fixed inset-0 z-40 hidden items-center justify-center p-3 bg-[#020c15]/90 backdrop-blur-[6px] touch-control';
+  root.className = 'fixed inset-0 z-40 hidden items-center justify-center p-3 bg-[#020c15]/94 touch-control';
   root.innerHTML = `
     <div data-victory-card class="w-full max-w-[420px] hud-panel rounded-2xl p-4 sm:p-5 text-slate-100 shadow-2xl border border-slate-300/20">
       <div class="flex items-center justify-between gap-3 border-b border-slate-700/60 pb-3 mb-3">
@@ -37,8 +37,8 @@ export function createVictoryModal(parentEl, options = {}) {
           <div data-vic-time class="font-telemetry text-sm font-semibold text-cyan-200">00:00</div>
         </div>
         <div class="rounded-xl bg-[#051624]/85 border border-slate-700/55 py-2 px-1.5">
-          <div class="text-[10px] uppercase tracking-wider text-slate-400">Damage</div>
-          <div data-vic-dmg class="font-telemetry text-sm font-semibold text-slate-100">0%</div>
+          <div class="text-[10px] uppercase tracking-wider text-slate-400">Ship Health Left</div>
+          <div data-vic-dmg class="font-telemetry text-sm font-semibold text-emerald-300">100%</div>
         </div>
       </div>
 
@@ -95,7 +95,7 @@ export function createVictoryModal(parentEl, options = {}) {
     diffEl.className = `px-2.5 py-0.5 rounded-lg border text-xs font-display font-bold tracking-wide shrink-0 ${stats.badgeClass || 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'}`;
     sunkEl.textContent = `${stats.sunk} / ${stats.total}`;
     timeEl.textContent = stats.timeText || '00:00';
-    dmgEl.textContent = `${Math.max(0, Math.min(100, Math.round(stats.damageTaken || 0)))}%`;
+    dmgEl.textContent = `${Math.max(0, Math.min(100, 100 - Math.round(stats.damageTaken || 0)))}%`;
     const p = stats.payout || { sunk: stats.sunk || 0, sinkRate: 0, sinkCoins: 0, bonusCoins: 0, total: 0 };
     if (blEl) blEl.textContent = p.bonusLabel || 'Victory Bonus';
     sinkLabelEl.textContent = `Ships Sunk (${p.sunk} × +${p.sinkRate})`;

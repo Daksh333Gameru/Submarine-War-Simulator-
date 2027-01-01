@@ -76,9 +76,12 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
     addBox(halfW * 2 - 0.35, 0.02, 0.07, 0, deckY + 0.01, rz, darkMat);
     addBox(halfW * 2 + 0.1, 0.14, 0.14, 0, ceilY - 0.06, rz, darkMat);
   }
-  // Solid overhanging weathered steel roof + inner soffit blocking sky completely
+  // Solid overhanging weathered steel roof + inner soffit + header fascia sealing corners completely
   addBox(halfW * 2 + 0.9, 0.28, roomD + 0.9, 0, ceilY + 0.14, midZ, steelMat);
-  addBox(halfW * 2 + 0.3, 0.08, roomD + 0.3, 0, ceilY - 0.01, midZ, soffitMat);
+  addBox(halfW * 2 + 0.36, 0.08, roomD + 0.36, 0, ceilY - 0.01, midZ, soffitMat);
+  addBox(halfW * 2 + 0.28, 0.26, 0.24, 0, ceilY - 0.10, zFwd, darkMat);
+  addBox(0.24, 0.26, roomD + 0.2, -halfW, ceilY - 0.10, midZ, darkMat);
+  addBox(0.24, 0.26, roomD + 0.2, halfW, ceilY - 0.10, midZ, darkMat);
   addBox(4.8, 1.05, 3.6, 0, ceilY + 0.72, -6.0, steelMat);
   addBox(0.10, 0.035, 4.8, -1.65, ceilY - 0.06, -5.2, cyanMat);
   addBox(0.10, 0.035, 4.8, 1.65, ceilY - 0.06, -5.2, cyanMat);
@@ -111,16 +114,20 @@ export function buildWarshipBridgeModel(spec: BridgeLayoutSpec, radarTex: THREE.
     addBox(0.10, 1.96, 0.085, halfW, deckY + 1.85, mz, darkMat);
   }
 
-  // 4. Center steel helm stand + rotating spoked ship's wheel + twin throttle levers + binnacle
+  // 4. Center steel helm stand + grounded steering shaft + spoked ship's wheel + throttles + binnacle
   const helmPed = addBox(0.76, 0.80, 0.48, 0, deckY + 0.40, -7.25, darkMat);
   addBox(0.82, 0.07, 0.54, 0, deckY + 0.82, -7.25, trimMat);
   addBox(0.60, 0.04, 0.16, 0, deckY + 0.86, -7.36, helmAccentMat);
   const helmRing = new THREE.Mesh(trk(new THREE.TorusGeometry(0.42, 0.012, 6, 20)), helmAccentMat);
   helmRing.rotation.x = Math.PI / 2; helmRing.position.set(0, deckY + 0.025, -6.78); helmRing.visible = false; root.add(helmRing);
+  const helmCol = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.045, 0.068, 0.34, 10)), darkMat);
+  helmCol.position.set(0, deckY + 0.89, -7.10); helmCol.rotation.x = Math.PI / 2 - 0.32; root.add(helmCol);
+  const helmHub = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.06, 0.06, 0.08, 12)), brassMat);
+  helmHub.rotation.x = Math.PI / 2; helmHub.position.set(0, 0, 0);
   const wheelGroup = new THREE.Group();
   wheelGroup.position.set(0, deckY + 0.96, -6.96); wheelGroup.rotation.x = -0.32;
   const rim = new THREE.Mesh(trk(new THREE.TorusGeometry(0.24, 0.022, 8, 20)), brassMat);
-  wheelGroup.add(rim);
+  wheelGroup.add(rim, helmHub);
   const spokeGeo = trk(new THREE.CylinderGeometry(0.012, 0.012, 0.58, 6));
   for (let i = 0; i < 4; i++) {
     const sp = new THREE.Mesh(spokeGeo, trimMat); sp.rotation.z = (i * Math.PI) / 4; wheelGroup.add(sp);

@@ -90,12 +90,14 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
           ? 'bg-cyan-500/20 hover:bg-cyan-500/35 border-cyan-300/65 text-cyan-100 cursor-pointer'
           : canAfford
             ? 'bg-amber-400 hover:bg-amber-300 border-amber-200 text-slate-950 cursor-pointer'
-            : 'bg-slate-800/80 border-slate-600/50 text-slate-400 cursor-pointer';
+            : 'bg-slate-800/80 border-slate-600/50 text-slate-400 opacity-60 cursor-not-allowed';
       const btnTxt = equipped
         ? 'Equipped'
         : owned
           ? 'Equip'
-          : `Buy · ${skin.costCoins.toLocaleString()} Coins`;
+          : canAfford
+            ? `Buy · ${skin.costCoins.toLocaleString()} Coins`
+            : `Locked · ${skin.costCoins.toLocaleString()} Coins`;
 
       const milestoneHtml = skin.milestoneRaids
         ? `<div class="mt-1.5">
@@ -122,7 +124,7 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
             ${renderReticleSvg(skin)}
           </div>
           ${milestoneHtml}
-          <button type="button" data-skin-btn="${skin.id}" class="mt-auto pt-2 min-h-[36px] w-full px-2 rounded-lg border font-display text-xs font-bold transition-colors whitespace-nowrap ${btnCls}" style="padding-top:0;">${btnTxt}</button>
+          <button type="button" data-skin-btn="${skin.id}" ${!owned && !canAfford ? 'disabled aria-disabled="true"' : ''} class="mt-auto min-h-[36px] w-full px-2 rounded-lg border font-display text-xs font-bold transition-colors whitespace-nowrap ${btnCls}">${btnTxt}</button>
         </div>
       `;
     }).join('');
@@ -130,21 +132,29 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
 
   function handleGridClick(e: Event) {
     const btn = (e.target as HTMLElement)?.closest('[data-skin-btn]') as HTMLButtonElement | null;
-    if (!btn) return;
+    if (!btn || btn.disabled) return;
     const id = btn.getAttribute('data-skin-btn') || '';
+    const def = GUN_SKINS.find((s) => s.id === id);
+    if (!def) return;
     if (isSkinOwned(id)) {
       if (getEquippedSkinId() === id) return;
-      equipGunSkin(id);
-      onClickSound?.('confirm');
-      showFeedback(`Equipped ${GUN_SKINS.find((s) => s.id === id)?.name || id}`);
-      onChange?.(getCoins(), id);
-      render();
+      if (equipGunSkin(id)) {
+        onClickSound?.('confirm');
+        showFeedback(`Equipped ${def.name}`);
+        onChange?.(getCoins(), id);
+        render();
+      }
+      return;
+    }
+    if (getCoins() < def.costCoins) {
+      onClickSound?.('error');
+      showFeedback('Locked — earn more Coins or complete the raid milestone!', true);
       return;
     }
     const res = buyGunSkin(id);
     if (res.ok) {
       onClickSound?.('confirm');
-      showFeedback(`Unlocked & Equipped ${GUN_SKINS.find((s) => s.id === id)?.name || id}!`);
+      showFeedback(`Unlocked & Equipped ${def.name}!`);
       onChange?.(res.coins, id);
       render();
     } else {

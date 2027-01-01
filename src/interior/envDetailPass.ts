@@ -180,7 +180,7 @@ export function attachBridgeDetailPolish(bridgeRoot: THREE.Group, spec: { deckY:
     const arm = new THREE.Mesh(trk(new THREE.BoxGeometry(0.018, 0.52, 0.018)), darkMat); arm.position.set(wx + 0.09, spec.deckY + 1.18, spec.zFwd - 0.055); arm.rotation.z = -0.34;
     grp.add(base, arm);
   }
-  const headerBar = new THREE.Mesh(trk(new THREE.PlaneGeometry(1.75, 0.18)), compassMat); headerBar.position.set(0, 6.08, spec.zFwd + 0.14); grp.add(headerBar);
+  const headerBar = new THREE.Mesh(trk(new THREE.PlaneGeometry(1.75, 0.18)), compassMat); headerBar.position.set(0, 6.18, spec.zFwd + 0.125); grp.add(headerBar);
   const bezel = new THREE.Mesh(trk(new THREE.TorusGeometry(0.082, 0.012, 8, 18)), brassMat); bezel.rotation.x = Math.PI / 2; bezel.position.set(-0.24, spec.deckY + 1.018, -7.28);
   const lubber = new THREE.Mesh(trk(new THREE.BoxGeometry(0.012, 0.008, 0.06)), lubberMat); lubber.position.set(-0.24, spec.deckY + 1.022, -7.31);
   grp.add(bezel, lubber);

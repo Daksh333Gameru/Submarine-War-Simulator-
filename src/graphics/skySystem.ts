@@ -68,9 +68,9 @@ void main() {
   vec3 sky = mix(uHorizonColor, COL_MID, smoothstep(0.0, 0.30, h));
   sky = mix(sky, COL_ZENITH, pow(h, 0.78));
 
-  // Soft radial atmospheric sun glow hidden strictly underwater (uSunVis = 0 below surface)
+  // Soft radial atmospheric sun halo hidden strictly underwater (uSunVis = 0 below surface)
   if (uSunVis > 0.01) {
-    float g = (pow(sunAmt, 12.0) * 0.14 + pow(sunAmt, 64.0) * 0.24 + pow(sunAmt, 160.0) * 0.18) * uSunVis;
+    float g = (pow(sunAmt, 14.0) * 0.14 + pow(sunAmt, 42.0) * 0.18 + pow(sunAmt, 96.0) * 0.08) * uSunVis;
     sky += vec3(1.0, 0.94, 0.82) * g;
   }
 
@@ -164,7 +164,7 @@ export function createSkySystem(scene: THREE.Scene, initialQuality: OceanQuality
     uwBlend += (targetSub - uwBlend) * (wantUw ? 0.28 : 0.18);
     if (Math.abs(targetSub - uwBlend) < 0.005) uwBlend = targetSub;
     skyMat.uniforms.uSubmerge.value = uwBlend;
-    skyMat.uniforms.uSunVis.value = (wantUw || camPos.y < 0.0) ? 0.0 : Math.max(0.0, 1.0 - uwBlend * 1.4);
+    skyMat.uniforms.uSunVis.value = (wantUw || camPos.y < 0.25) ? 0.0 : Math.max(0.0, 1.0 - uwBlend * 1.4);
 
     // Enforce exact horizon/underwater fog on scene.fog and scene.background when underwater switch applies
     if (forceUnderwater || camPos.y < UNDERWATER_SWITCH_Y) {

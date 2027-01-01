@@ -34,7 +34,7 @@ export function createCrewShop(parentEl: HTMLElement, options: CrewShopOptions =
 
   const root = document.createElement('div');
   root.className =
-    'fixed inset-0 z-50 hidden items-center justify-center p-2 sm:p-3 bg-[#020c15]/92 backdrop-blur-[6px] touch-control';
+    'fixed inset-0 z-[55] hidden items-center justify-center p-2 sm:p-3 bg-[#020c15] touch-control';
   root.innerHTML = `
     <div data-shop-card class="w-full max-w-[700px] max-h-[92dvh] overflow-hidden flex flex-col tac-panel p-2.5 sm:p-4 text-slate-100 shadow-2xl">
       <div class="flex items-center justify-between gap-2 border-b border-slate-700/60 pb-1.5 sm:pb-2 mb-2 shrink-0">

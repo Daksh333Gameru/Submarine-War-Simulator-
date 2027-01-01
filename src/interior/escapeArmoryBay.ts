@@ -129,9 +129,10 @@ export function createEscapeArmoryBay(_textures: any): EscapeArmoryBay {
   const rackCarbines: ThirdPersonCarbine[] = [];
   for (let i = 0; i < 4; i++) {
     const [rx, ry, rz] = RACK_RIFLE_POSITIONS[i];
-    const c = createThirdPersonCarbine(1.05);
-    c.root.rotation.set(Math.PI / 2, 0, Math.PI / 2);
-    c.root.position.set(rx, ry, rz);
+    const c = createThirdPersonCarbine(1.02);
+    // -PI/2 points carbine +Z barrel straight UP, clear of the 3 helmets seated at y=0.77
+    c.root.rotation.set(-Math.PI / 2, 0, Math.PI / 2);
+    c.root.position.set(rx, ry + 0.04, rz);
     root.add(c.root);
     rackRifles.push(c.root);
     rackCarbines.push(c);

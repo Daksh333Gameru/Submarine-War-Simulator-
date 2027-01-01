@@ -135,8 +135,9 @@ export const subscribeGunSkinChange = (fn: (id: GunSkinId) => void): (() => void
 
 export function equipGunSkin(id: string): boolean {
   ensureLoaded();
-  if (!owned.has(id as GunSkinId)) return false;
-  equipped = id as GunSkinId; persist(); subs.forEach((fn) => fn(equipped)); return true;
+  const def = SKIN_MAP.get(id);
+  if (!def || !owned.has(def.id)) return false;
+  equipped = def.id; persist(); subs.forEach((fn) => fn(equipped)); return true;
 }
 
 export function buyGunSkin(id: string): { ok: boolean; reason?: 'owned' | 'insufficient' | 'invalid'; coins: number } {
@@ -145,7 +146,7 @@ export function buyGunSkin(id: string): { ok: boolean; reason?: 'owned' | 'insuf
   if (!def) return { ok: false, reason: 'invalid', coins: getCoins() };
   if (owned.has(def.id)) return { ok: true, reason: 'owned', coins: getCoins() };
   const bal = getCoins();
-  if (bal < def.costCoins) return { ok: false, reason: 'insufficient', coins: bal };
+  if (!Number.isFinite(bal) || def.costCoins <= 0 || bal < def.costCoins) return { ok: false, reason: 'insufficient', coins: bal };
   const next = addCoins(-def.costCoins);
   owned.add(def.id); equipped = def.id; persist(); subs.forEach((fn) => fn(equipped));
   return { ok: true, coins: next };

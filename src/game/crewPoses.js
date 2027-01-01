@@ -55,7 +55,7 @@ export function animateCrewActors(actors, dt, elapsed, station, subState, poseOv
       j.rightArm.shoulder.rotation.set(-1.05 + Math.sin(elapsed * 6.5) * 0.08, -0.22, 0.1); j.rightArm.elbow.rotation.x = -0.62;
       return true;
     }
-    if (ov.pose === 'move' || ov.pose === 'suppress') {
+    if (ov.pose === 'move' || ov.pose === 'suppress' || ov.pose === 'combat') {
       const mv = ov.pose === 'move' ? Math.min(1, ov.moveSpeed / 2.8) : 0;
       const cy = Math.sin(elapsed * 10.5 + idx * 1.4);
       j.hips.position.y = 0.86 + Math.abs(cy) * 0.032 * mv;
