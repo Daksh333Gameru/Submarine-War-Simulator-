@@ -173,7 +173,7 @@ export function initSubmarineGame(container) {
   periscopeHud = createPeriscopeHud(container, { onExit: () => setStation('walk'), onToggleZoom: () => periscope.toggleZoom(), onFireTorpedo: () => launchScope(false), onFireMissile: () => launchScope(true), onRequestRise: requestPeriscopeDepth, onToggleDive: togglePeriscopeDive });
   const syncModalInput = () => { inputController.setEnabled(!playerDead && !isAnyModal() && !cutscene.isActive()); pcControls.syncPointerLockForState(getPcStage(), isAnyModal()); syncCamLock(); syncPortal(); };
   exitModal = createExitConfirmModal(container, { onStay: syncModalInput, onExitToMenu: () => resetToMenuShowcase(false), onOpenChange: syncModalInput }); crewShop = createCrewShop(container, { onChange: syncAllCoins, onOpenChange: (o) => { if (menu) menu.setHiddenForModal(o); syncModalInput(); } });
-  gunSkinPicker = createGunSkinPicker(container, { onChange: (c, id) => { syncAllCoins(c); interior.escapeBay?.applyRackSkin(id); mp?.syncLocalSkin?.(id); }, onOpenChange: syncModalInput, onClickSound: (k) => audio.playClick(k) });
+  gunSkinPicker = createGunSkinPicker(container, { onChange: (c, id) => { syncAllCoins(c); interior.escapeBay?.applyRackSkin(id); mp?.syncLocalSkin?.(id); }, onOpenChange: (o) => { if (menu) menu.setHiddenForModal(o); syncModalInput(); }, onClickSound: (k) => audio.playClick(k) });
   mp = createMpCoordinator({
     container, scene, onFireTorpedo: fireTorpedo, onSonarPing: () => audio.threat?.playSonarPing?.(), onSquelch: () => audio.ui?.playClick?.(),
     onPhaseSync: (p) => { if (p === 'SDV_ESCAPE' || p === 'SURRENDER') { subAbandoned = true; clearAllActiveProjectiles(); } else if (p === 'BREACH_CUTSCENE') abandonShip.startBreach(); },

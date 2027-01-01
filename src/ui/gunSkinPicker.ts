@@ -81,7 +81,7 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
 
     <div class="relative z-10 px-2.5 pb-2.5 sm:px-5 sm:pb-4 pointer-events-none flex flex-col items-center gap-1">
       <div class="font-telemetry text-[10px] text-cyan-100/70 tracking-wide">Drag to rotate · Toggle Inspect Aim to view reticle</div>
-      <div data-gs-strip data-scrollable="true" class="flex items-stretch gap-2 max-w-full overflow-x-auto pb-0.5 pointer-events-auto" style="touch-action:pan-x;-webkit-overflow-scrolling:touch;"></div>
+      <div data-gs-strip data-scrollable="true" class="flex items-stretch gap-2 max-w-full overflow-x-auto p-1 pointer-events-auto" style="touch-action:pan-x;-webkit-overflow-scrolling:touch;"></div>
     </div>
   `;
   parentEl.appendChild(root);
