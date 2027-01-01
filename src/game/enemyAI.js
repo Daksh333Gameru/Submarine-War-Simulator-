@@ -47,11 +47,12 @@ export function createEnemyAI(callbacks = {}) {
   }
   function computeClueStrength(ship, subState, cfg) {
     const dist = Math.hypot(subState.position.x - ship.x, subState.position.z - ship.z), depth = subState.depth;
-    const visFactor = depth <= 12 ? 1.0 : depth <= 26 ? 1.0 - (depth - 12) / 14 * 0.78 : 0.08;
+    const visFactor = depth >= 18 ? 0 : depth <= 12 ? 1.0 : 1.0 - (depth - 12) / 6;
     const visRange = cfg.visualRange * visFactor;
-    const visClue = dist < visRange ? clamp(1.15 - dist / Math.max(1, visRange), 0, 1) * 1.15 : 0;
+    const visClue = visFactor > 0 && dist < visRange ? clamp(1.15 - dist / Math.max(1, visRange), 0, 1) * 1.15 : 0;
     const speedMag = Math.abs(subState.speed);
-    const noiseRange = speedMag < 0.7 ? cfg.noiseBase * 0.42 : cfg.noiseBase + speedMag * cfg.noisePerSpd;
+    let noiseRange = speedMag < 0.7 ? cfg.noiseBase * 0.42 : cfg.noiseBase + speedMag * cfg.noisePerSpd;
+    if (depth >= 18 && speedMag <= 4.5) noiseRange *= 0.35;
     const noiseClue = dist < noiseRange ? clamp(1.1 - dist / Math.max(1, noiseRange), 0, 1) : 0;
     return Math.max(visClue, noiseClue);
   }
@@ -91,7 +92,7 @@ export function createEnemyAI(callbacks = {}) {
     }
     return false;
   }
-  function steerShip(s, ai, cfg, dt, ships, obstacles, isSurface, holdFire) {
+  function steerShip(s, ai, cfg, dt, ships, obstacles, isSurface, holdFire, subDepth = 0) {
     const steer = { x: 0, z: 0 };
     let targetSpeed = cfg.patrolSpeed, turnMult = 1.0;
     if (ai.state === 'EVADE') {
@@ -117,7 +118,7 @@ export function createEnemyAI(callbacks = {}) {
         }
       }
       const mCfg = getEnemyCombatDiff(difficulty);
-      if (!holdFire && onFireMissile && ai.mslTimer <= 0 && d >= (isSurface ? 180 : 78) && d <= (isSurface ? 720 : mCfg.detectRange)) {
+      if (!holdFire && (isSurface || subDepth < 18) && onFireMissile && ai.mslTimer <= 0 && d >= (isSurface ? 180 : 78) && d <= (isSurface ? 720 : mCfg.detectRange)) {
         ai.mslTimer = mCfg.fireCooldownSec;
         for (let b = 0; b < mCfg.burstCount; b++) onFireMissile(s, b * 0.75);
         for (let j = 0; j < ships.length; j++) {
@@ -157,6 +158,7 @@ export function createEnemyAI(callbacks = {}) {
     if (holdHeavyFire) heavyHoldSec = 3.0; else if (heavyHoldSec > 0) heavyHoldSec = Math.max(0, heavyHoldSec - dt);
     const suppressFire = !targetOverride && heavyHoldSec > 0;
     let anyHunt = 0, anySearch = 0;
+    const isDeep = !targetOverride && tgt.depth >= 18;
     for (let i = 0; i < ships.length; i++) {
       const s = ships[i]; if (!s.active || !s.alive || s.team === 'player') continue;
       const ai = s.ai, mCfg = getEnemyCombatDiff(difficulty);
@@ -168,7 +170,7 @@ export function createEnemyAI(callbacks = {}) {
           ai.meter = Math.min(1, ai.meter + clue * cfg.detectRate * detectRateMult * (tgt.depth <= 12 ? mCfg.shallowReactMult : 1.0) * dt);
           ai.datumX = tgt.position.x; ai.datumZ = tgt.position.z; ai.datumDepth = tgt.depth;
           if (ai.state === 'PATROL' && ai.meter >= 0.35) { ai.state = 'INVESTIGATE'; ai.investigateTimer = cfg.investigateSec; }
-        } else ai.meter = Math.max(0, ai.meter - cfg.coolRate * dt);
+        } else ai.meter = Math.max(0, ai.meter - cfg.coolRate * (isDeep ? 2.4 : 1.0) * dt);
         const evading = checkTorpedoEvade(s, torpedoes, cfg, dt);
         if (!evading && ai.state === 'EVADE') ai.state = ai.meter >= 0.9 ? 'HUNT' : ai.meter >= 0.3 ? 'INVESTIGATE' : 'PATROL';
         if (!evading) {
@@ -177,15 +179,15 @@ export function createEnemyAI(callbacks = {}) {
             if (!ai.radioSent) { ai.radioSent = true; radioNearby(s, ships, ai.datumX, ai.datumZ, ai.datumDepth); }
             if (onHuntStart) onHuntStart(s);
           } else if (ai.state === 'HUNT') {
-            if (clue > 0.08) ai.investigateTimer = cfg.investigateSec; else ai.investigateTimer -= dt;
+            if (clue > 0.08) ai.investigateTimer = cfg.investigateSec; else ai.investigateTimer -= dt * (isDeep ? 2.0 : 1.0);
             if (ai.investigateTimer <= 0 && ai.meter < 0.72) { ai.state = 'INVESTIGATE'; ai.investigateTimer = cfg.investigateSec * 0.75; ai.radioSent = false; }
           } else if (ai.state === 'INVESTIGATE') {
-            if (clue > 0.08) ai.investigateTimer = cfg.investigateSec; else ai.investigateTimer -= dt;
+            if (clue > 0.08) ai.investigateTimer = cfg.investigateSec; else ai.investigateTimer -= dt * (isDeep ? 2.0 : 1.0);
             if (ai.investigateTimer <= 0 && ai.meter < 0.25) { ai.state = 'PATROL'; ai.radioSent = false; }
           }
         }
       }
-      steerShip(s, ai, cfg, dt, ships, obstacles, Boolean(targetOverride), suppressFire);
+      steerShip(s, ai, cfg, dt, ships, obstacles, Boolean(targetOverride), suppressFire, tgt.depth || 0);
       if (ai.state === 'HUNT') anyHunt++; else if (ai.state === 'INVESTIGATE' || ai.state === 'EVADE' || ai.meter > 0.28) anySearch++;
     }
     huntCount = anyHunt; alertLevel = anyHunt > 0 ? 'hunted' : anySearch > 0 ? 'search' : 'clear';

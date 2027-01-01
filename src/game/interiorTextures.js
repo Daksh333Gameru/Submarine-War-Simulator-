@@ -17,7 +17,8 @@ function addMetalGrain(ctx, size, alpha = 0.05, streaks = 260) {
  * louvered naval machinery panels, pressure gauges, and live sonar/helm screens.
  */
 export function createInteriorTextures(maxAniso = 4) {
-  const S = 512;
+  const isMob = typeof navigator !== 'undefined' && (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') || Math.min(window.innerWidth || 800, window.innerHeight || 600) < 600);
+  const S = isMob ? 256 : 512, sc = S / 512;
 
   // 1. Weathered Steel Diamond-Plate Deck (Albedo + Sobel Normal + Boot-Worn Roughness)
   const deckC = document.createElement('canvas'); deckC.width = S; deckC.height = S;
@@ -26,18 +27,19 @@ export function createInteriorTextures(maxAniso = 4) {
   const dhCtx = deckH.getContext('2d');
   const deckR = document.createElement('canvas'); deckR.width = S; deckR.height = S;
   const drCtx = deckR.getContext('2d');
+  dCtx.scale(sc, sc); dhCtx.scale(sc, sc); drCtx.scale(sc, sc);
 
-  dCtx.fillStyle = '#1b232b'; dCtx.fillRect(0, 0, S, S);
-  dhCtx.fillStyle = '#484848'; dhCtx.fillRect(0, 0, S, S);
-  drCtx.fillStyle = '#c8c8c8'; drCtx.fillRect(0, 0, S, S);
-  addMetalGrain(dCtx, S, 0.045, 320);
+  dCtx.fillStyle = '#1b232b'; dCtx.fillRect(0, 0, 512, 512);
+  dhCtx.fillStyle = '#484848'; dhCtx.fillRect(0, 0, 512, 512);
+  drCtx.fillStyle = '#c8c8c8'; drCtx.fillRect(0, 0, 512, 512);
+  addMetalGrain(dCtx, 512, 0.045, isMob ? 160 : 320);
 
   // Oily dark crevices + polished steel center walkway wear
-  const wear = drCtx.createLinearGradient(0, 0, S, 0);
+  const wear = drCtx.createLinearGradient(0, 0, 512, 0);
   wear.addColorStop(0.0, 'rgba(215,215,215,0.5)');
   wear.addColorStop(0.5, 'rgba(54,54,54,0.68)');
   wear.addColorStop(1.0, 'rgba(215,215,215,0.5)');
-  drCtx.fillStyle = wear; drCtx.fillRect(0, 0, S, S);
+  drCtx.fillStyle = wear; drCtx.fillRect(0, 0, 512, 512);
 
   dCtx.strokeStyle = '#0c1117'; dCtx.lineWidth = 5;
   dhCtx.strokeStyle = '#101010'; dhCtx.lineWidth = 6;
@@ -45,8 +47,8 @@ export function createInteriorTextures(maxAniso = 4) {
     dCtx.strokeRect(p + 3, 3, 250, 250); dCtx.strokeRect(p + 3, 259, 250, 250);
     dhCtx.strokeRect(p + 3, 3, 250, 250); dhCtx.strokeRect(p + 3, 259, 250, 250);
   }
-  for (let y = 16; y < S; y += 32) {
-    for (let x = 16; x < S; x += 32) {
+  for (let y = 16; y < 512; y += 32) {
+    for (let x = 16; x < 512; x += 32) {
       const rot = (((x + y) / 32) % 2 === 0 ? 1 : -1) * Math.PI / 4;
       dCtx.save(); dCtx.translate(x, y); dCtx.rotate(rot);
       dCtx.fillStyle = '#313f4c'; dCtx.fillRect(-9, -2.5, 18, 5);
@@ -75,25 +77,26 @@ export function createInteriorTextures(maxAniso = 4) {
   const whCtx = wallH.getContext('2d');
   const wallR = document.createElement('canvas'); wallR.width = S; wallR.height = S;
   const wrCtx = wallR.getContext('2d');
+  wCtx.scale(sc, sc); whCtx.scale(sc, sc); wrCtx.scale(sc, sc);
 
-  wCtx.fillStyle = '#323f4b'; wCtx.fillRect(0, 0, S, S);
-  whCtx.fillStyle = '#808080'; whCtx.fillRect(0, 0, S, S);
-  wrCtx.fillStyle = '#9e9e9e'; wrCtx.fillRect(0, 0, S, S);
-  addMetalGrain(wCtx, S, 0.04, 380);
-  addMetalGrain(wrCtx, S, 0.09, 260);
+  wCtx.fillStyle = '#323f4b'; wCtx.fillRect(0, 0, 512, 512);
+  whCtx.fillStyle = '#808080'; whCtx.fillRect(0, 0, 512, 512);
+  wrCtx.fillStyle = '#9e9e9e'; wrCtx.fillRect(0, 0, 512, 512);
+  addMetalGrain(wCtx, 512, 0.04, isMob ? 190 : 380);
+  addMetalGrain(wrCtx, 512, 0.09, isMob ? 130 : 260);
 
-  for (let y = 0; y < S; y += 128) {
-    for (let x = 0; x < S; x += 256) {
+  for (let y = 0; y < 512; y += 128) {
+    for (let x = 0; x < 512; x += 256) {
       wCtx.fillStyle = ((x + y) % 256 === 0) ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.055)';
       wCtx.fillRect(x, y, 256, 128);
       wCtx.fillStyle = 'rgba(8,14,20,0.62)'; wCtx.fillRect(x, y, 4, 128);
       whCtx.fillStyle = '#1d1d1d'; whCtx.fillRect(x, y, 4, 128);
       wrCtx.fillStyle = '#d4d4d4'; wrCtx.fillRect(x, y, 5, 128);
     }
-    wCtx.fillStyle = 'rgba(8,14,20,0.65)'; wCtx.fillRect(0, y, S, 5);
-    wCtx.fillStyle = 'rgba(200,224,242,0.14)'; wCtx.fillRect(0, y + 5, S, 2);
-    whCtx.fillStyle = '#181818'; whCtx.fillRect(0, y, S, 5);
-    for (let x = 18; x < S; x += 34) {
+    wCtx.fillStyle = 'rgba(8,14,20,0.65)'; wCtx.fillRect(0, y, 512, 5);
+    wCtx.fillStyle = 'rgba(200,224,242,0.14)'; wCtx.fillRect(0, y + 5, 512, 2);
+    whCtx.fillStyle = '#181818'; whCtx.fillRect(0, y, 512, 5);
+    for (let x = 18; x < 512; x += 34) {
       for (const ry of [y + 15, y + 113]) {
         wCtx.fillStyle = '#1e2832'; wCtx.beginPath(); wCtx.arc(x, ry, 3.8, 0, Math.PI * 2); wCtx.fill();
         wCtx.fillStyle = 'rgba(210,230,245,0.24)'; wCtx.beginPath(); wCtx.arc(x - 1, ry - 1, 1.5, 0, Math.PI * 2); wCtx.fill();
@@ -104,7 +107,7 @@ export function createInteriorTextures(maxAniso = 4) {
   }
   // Subtle condensation & industrial rust drip weathering
   for (let i = 0; i < 22; i++) {
-    const rx = (i * 59 + 17) % S, ry = (i * 128) % S;
+    const rx = (i * 59 + 17) % 512, ry = (i * 128) % 512;
     const g = wCtx.createLinearGradient(rx, ry, rx, ry + 78);
     g.addColorStop(0, i % 3 === 0 ? 'rgba(92,48,26,0.28)' : 'rgba(12,20,28,0.26)');
     g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -199,9 +202,9 @@ export function createInteriorTextures(maxAniso = 4) {
     hCtx.fillStyle = '#040e16'; hCtx.fillRect(0, 0, 512, 192);
     hCtx.strokeStyle = '#1e5b78'; hCtx.lineWidth = 3; hCtx.strokeRect(8, 8, 496, 176);
     hCtx.fillStyle = '#38bdf8'; hCtx.font = 'bold 18px monospace'; hCtx.fillText('TACTICAL HELM & DEPTH CONTROL', 22, 34);
-    hCtx.fillStyle = '#e2e8f0'; hCtx.font = 'bold 34px monospace'; hCtx.fillText(`HDG ${String(Math.round(headingDeg) % 360).padStart(3, '0')}°`, 22, 86);
+    hCtx.fillStyle = '#e2e8f0'; hCtx.font = 'bold 34px monospace'; hCtx.fillText(`DIR ${String(Math.round(headingDeg) % 360).padStart(3, '0')}°`, 22, 86);
     hCtx.fillStyle = '#fbbf24'; hCtx.fillText(`Speed ${Math.round(Math.abs(speedKt))}`, 264, 86);
-    hCtx.fillStyle = '#22d3ee'; hCtx.fillText(`DEP ${depthM.toFixed(1)} m`, 22, 142);
+    hCtx.fillStyle = '#22d3ee'; hCtx.fillText(`DEPTH ${depthM.toFixed(1)}m`, 22, 142);
     hCtx.fillStyle = '#0f2536'; hCtx.fillRect(22, 156, 210, 14);
     hCtx.fillStyle = '#06b6d4'; hCtx.fillRect(22, 156, Math.min(210, (depthM / 40) * 210), 14);
     const ready = weaponStatus ? weaponStatus.ready : 4, total = weaponStatus ? weaponStatus.total : 4;

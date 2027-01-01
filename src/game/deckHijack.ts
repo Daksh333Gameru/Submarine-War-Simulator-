@@ -1,18 +1,14 @@
 import * as THREE from 'three';
 import { createSmgViewmodel, buildArmoredGuard, type GuardActor, type SmgViewmodel } from './deckProps.ts'; import { createBulletFx } from './bulletFx.ts';
-import { DECK_CRATE_SLOTS, raycastDeckObstacle, pushOutDeckProps } from './deckCollision.ts'; import { createGuardAiActor, getGuardHitHeight, notifyGuardSound, onGuardDamaged, stepGuardAi, type CoverSpot, type GuardAiActor } from './deckGuardAi.ts';
-import type { createDeckCrewAI } from './deckCrewAI.ts'; import { BRIDGE_DECK_Y, type createWarshipBridge } from './warshipBridge.ts'; import type { LightPool } from './lightPool.ts';
-import { updateSoldierAnim } from '../models/soldierAnim.ts'; import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts'; import { createAdsController, ADS_HIP_FOV } from '../weapons/adsController.ts';
-import { buildWarshipDeckProps, type WarshipDeckProps } from '../models/warshipDeckProps.ts'; import { getBoardedShipState, getScaledHijackGuardsByDamage } from './boardedShipState.ts'; import { createDeckDamageFx, type DeckDamageFx } from './boardedDeckDamageFx.ts'; import type { HealthBarSystem } from '../ui/healthBarSystem.ts';
-import type { MedicalSystem } from './medicalSystem.ts'; import { applyCrewMedicalPose, type EnemyLite, type SquadReviveAi } from './squadReviveAi.ts'; import type { SquadMedicalHud } from '../ui/squadMedicalHud.ts';
-import { getEquippedSkinId, subscribeGunSkinChange } from '../weapons/gunSkins.ts'; import { applySkinToFpsCarbine, getActiveSkinPerks } from '../weapons/skinApplier.ts'; import { getFleetPerks, recordPartialEvent } from '../shop/shopState.ts'; import { trackContractEvent } from '../shop/contracts.ts';
+import { DECK_CRATE_SLOTS, raycastDeckObstacle, pushOutDeckProps } from './deckCollision.ts'; import { createGuardAiActor, getGuardHitHeight, notifyGuardSound, onGuardDamaged, stepGuardAi, type CoverSpot, type GuardAiActor } from './deckGuardAi.ts'; import type { createDeckCrewAI } from './deckCrewAI.ts'; import { BRIDGE_DECK_Y, type createWarshipBridge } from './warshipBridge.ts'; import type { LightPool } from './lightPool.ts';
+import { updateSoldierAnim } from '../models/soldierAnim.ts'; import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts'; import { createAdsController, ADS_HIP_FOV } from '../weapons/adsController.ts'; import { buildWarshipDeckProps, type WarshipDeckProps } from '../models/warshipDeckProps.ts'; import { getBoardedShipState, getScaledHijackGuardsByDamage } from './boardedShipState.ts'; import { createDeckDamageFx, type DeckDamageFx } from './boardedDeckDamageFx.ts'; import type { HealthBarSystem } from '../ui/healthBarSystem.ts';
+import type { MedicalSystem } from './medicalSystem.ts'; import { applyCrewMedicalPose, type EnemyLite, type SquadReviveAi } from './squadReviveAi.ts'; import type { SquadMedicalHud } from '../ui/squadMedicalHud.ts'; import { getEquippedSkinId, subscribeGunSkinChange } from '../weapons/gunSkins.ts'; import { applySkinToFpsCarbine, getActiveSkinPerks } from '../weapons/skinApplier.ts'; import { getFleetPerks, recordPartialEvent } from '../shop/shopState.ts'; import { trackContractEvent } from '../shop/contracts.ts';
 const DECK_Y = BRIDGE_DECK_Y, EYE_STAND = 1.65, EYE_CROUCH = 1.05, EYE_CRAWL = 0.55, RELOAD_SEC = 1.2;
 const getPerks = () => { const s = getActiveSkinPerks(), f = getFleetPerks(); return { ...s, magSize: s.magSize + f.magBonus, adsReloadMult: s.adsReloadMult * f.adsReloadMult, headshotMult: s.headshotMult * f.headshotMult }; };
 const COVER_SPOTS: readonly CoverSpot[] = [{ x: -1.9, z: 13.7, peekOffsetX: 0.62 }, { x: 2.0, z: 13.0, peekOffsetX: -0.62 }, { x: -1.7, z: 7.3, peekOffsetX: 0.62 }, { x: 2.1, z: 6.7, peekOffsetX: -0.62 }, { x: -1.9, z: 1.3, peekOffsetX: 0.65 }];
 const DIFF_CFG = { easy: { guards: 3, hp: 62, acc: 0.34, dmg: 5 }, normal: { guards: 4, hp: 78, acc: 0.45, dmg: 6 }, hard: { guards: 5, hp: 92, acc: 0.56, dmg: 8 } } as const;
 const _dirArrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'] as const;
-const _invShip = new THREE.Matrix4(), _v3 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _obsHit = new THREE.Vector3(), _obsNorm = new THREE.Vector3();
-const _lOrig = new THREE.Vector3(), _lDir = new THREE.Vector3(), _wOrig = new THREE.Vector3(), _wDir = new THREE.Vector3();
+const _invShip = new THREE.Matrix4(), _v3 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _obsHit = new THREE.Vector3(), _obsNorm = new THREE.Vector3(), _lOrig = new THREE.Vector3(), _lDir = new THREE.Vector3(), _wOrig = new THREE.Vector3(), _wDir = new THREE.Vector3();
 const _right = new THREE.Vector3(), _up = new THREE.Vector3(), _muz = new THREE.Vector3(), _ej = new THREE.Vector3(), _proj = new THREE.Vector3(), _eOrig = new THREE.Vector3(), _eDir = new THREE.Vector3(), _barPos = new THREE.Vector3();
 
 export interface HijackHudState { hpPct: number; guardsAlive: number; guardsTotal: number; ammo: number; magSize: number; reloading: boolean; crouched?: boolean; adsActive?: boolean; adsWeight?: number; hitFlash: number; hitHeadshot: boolean; hurtFlash: number; bridgeReady: boolean; canCapture: boolean; canBreach?: boolean; capturePct: number; wpX: number; wpY: number; wpOnScreen: boolean; wpLabel: string; }
@@ -156,11 +152,22 @@ export function createDeckHijack(
     const nearDownIdx = reviveAi && medical && !knocked ? reviveAi.findNearbyDownedAlly(px, pz) : -1;
     if (medical) { medical.setPlayerReviveHold(nearDownIdx >= 1 && (keyEHeld || ctxHold) ? nearDownIdx : -1); medical.update(dt); hp = medical.squad[0].hp; }
     const cfg = DIFF_CFG[difficulty]; let guardsAlive = 0;
+    const isDeckLosBlocked = (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => {
+      _lOrig.set(ax, ay, az); _eDir.set(bx - ax, by - ay, bz - az); const d = _eDir.length();
+      return d >= 0.15 && (_eDir.divideScalar(d), raycastDeckObstacle(_lOrig, _eDir, d - 0.18, bridge.isDoorOpen(), _obsHit, _obsNorm) !== null);
+    };
     for (let i = 0; i < guards.length; i++) {
       const g = guards[i], ai = guardAis[i];
       if (enemyBuf[i]) { enemyBuf[i].x = ai.x; enemyBuf[i].z = ai.z; enemyBuf[i].alive = g.alive; }
       if (g.alive) {
         guardsAlive++; ai.hp = g.hp; g.prevX = ai.x; g.prevZ = ai.z; stepGuardAi(ai, dt, px, pz, COVER_SPOTS);
+        for (let j = i + 1; j < guards.length; j++) if (guards[j].alive) {
+          const oj = guardAis[j], dx = ai.x - oj.x, dz = ai.z - oj.z, d = Math.hypot(dx, dz);
+          if (d < 0.92) { const p = (0.92 - d) * 0.5, nx = d > 0.01 ? dx / d : 1, nz = d > 0.01 ? dz / d : 0; ai.x += nx * p; ai.z += nz * p; oj.x -= nx * p; oj.z -= nz * p; }
+        }
+        const pdx = ai.x - px, pdz = ai.z - pz, pd = Math.hypot(pdx, pdz);
+        if (pd < 1.25) { const k = 1.25 / Math.max(0.01, pd); ai.x = px + (pd > 0.01 ? pdx * k : 0); ai.z = pz + (pd > 0.01 ? pdz * k : -1.25); }
+        [ai.x, ai.z] = pushOutDeckProps(ai.x, ai.z, 0.36); [ai.x, ai.z] = bridge.clampPlayer(ai.x, ai.z);
         const moveSpd = Math.hypot(ai.x - g.prevX, ai.z - g.prevZ) / dt;
         g.localPos.set(ai.x, DECK_Y, ai.z); g.recoil = Math.max(0, g.recoil - dt * 5.2); g.hitFlash = Math.max(0, g.hitFlash - dt * 5.5);
         g.root.position.set(ai.x, DECK_Y, ai.z); g.root.rotation.set(0, ai.yaw, 0);
@@ -168,12 +175,7 @@ export function createDeckHijack(
         g.animState.recoil = g.recoil; g.animState.flinch = g.hitFlash; g.animState.defeatT = 0; updateSoldierAnim(g.rig, g.animState, dt, elapsed);
         g.visorMat.color.setHex(g.hitFlash > 0.25 ? 0xdbeafe : ai.state === 'PEEK_AIM' ? 0x6b7c88 : 0x243038);
         g.muzzleMat.opacity = ai.wantsFire ? 0.95 : Math.max(0, g.muzzleMat.opacity - dt * 8);
-        if (healthBars) {
-          const headY = DECK_Y + getGuardHitHeight(ai) + 0.35; _lOrig.set(px, DECK_Y + eyeHeight, pz); _eDir.set(ai.x - px, headY - 0.2 - _lOrig.y, ai.z - pz);
-          const dG = _eDir.length(); if (dG > 0.1) _eDir.divideScalar(dG);
-          const occ = raycastDeckObstacle(_lOrig, _eDir, Math.max(0.1, dG - 0.35), bridge.isDoorOpen(), _obsHit, _obsNorm) !== null;
-          _barPos.set(ai.x, headY, ai.z).applyMatrix4(ship.parts.root.matrixWorld); healthBars.pushWorldBar(_barPos, camera, g.hp / g.maxHp, 'enemy', occ);
-        }
+        if (healthBars) { const headY = DECK_Y + getGuardHitHeight(ai) + 0.35; _barPos.set(ai.x, headY, ai.z).applyMatrix4(ship.parts.root.matrixWorld); healthBars.pushWorldBar(_barPos, camera, g.hp / g.maxHp, 'enemy', isDeckLosBlocked(px, DECK_Y + eyeHeight, pz, ai.x, headY - 0.2, ai.z)); }
         if (ai.wantsFire) {
           const targetAlly = medical && Math.random() < 0.32 ? 1 + (i % 3) : 0;
           const ti = medical && !medical.squad[targetAlly].downed && !medical.squad[targetAlly].bledOut ? targetAlly : 0;
@@ -190,27 +192,22 @@ export function createDeckHijack(
         for (const m of g.bodyMats) m.opacity = alpha; g.visorMat.opacity = alpha; g.muzzleMat.opacity = 0; if (g.knockAge >= 0.75) g.root.visible = false;
       }
     }
-    reviveAi?.update(dt, px, pz, enemyBuf, undefined, undefined, guardsAlive > 0 || Boolean(medical?.squad.some((m) => m.downed)));
+    reviveAi?.update(dt, px, pz, enemyBuf, isDeckLosBlocked, undefined, guardsAlive > 0 || Boolean(medical?.squad.some((m) => m.downed)));
     if (healthBars) {
       const allies = crewAI.getActors();
       for (let i = 0; i < allies.length; i++) {
-        const a = allies[i]; if (!a.member?.root?.visible) continue;
-        const mm = medical?.squad[i + 1]; if (mm?.bledOut) continue;
+        const a = allies[i]; if (!a.member?.root?.visible) continue; const mm = medical?.squad[i + 1]; if (mm?.bledOut) continue;
         const ax = a.member.root.position.x, az = a.member.root.position.z, ay = DECK_Y + (mm?.downed ? 1.15 : 1.98);
-        _lOrig.set(px, DECK_Y + eyeHeight, pz); _eDir.set(ax - px, ay - 0.28 - _lOrig.y, az - pz); const dA = _eDir.length(); if (dA > 0.1) _eDir.divideScalar(dA);
-        const aOcc = dA > 0.5 && raycastDeckObstacle(_lOrig, _eDir, Math.max(0.1, dA - 0.35), bridge.isDoorOpen(), _obsHit, _obsNorm) !== null;
-        _barPos.set(ax, ay, az).applyMatrix4(ship.parts.root.matrixWorld);
-        if (mm?.downed) healthBars.pushDownedBadge(_barPos, camera, mm.bleedoutSec, aOcc);
-        else if (mm && mm.hp < 99.9) healthBars.pushWorldBar(_barPos, camera, mm.hp / mm.maxHp, 'ally', aOcc);
+        _barPos.set(ax, ay, az).applyMatrix4(ship.parts.root.matrixWorld); const aOcc = isDeckLosBlocked(px, DECK_Y + eyeHeight, pz, ax, ay - 0.28, az);
+        if (mm?.downed) healthBars.pushDownedBadge(_barPos, camera, mm.bleedoutSec, aOcc); else if (mm && mm.hp < 99.9) healthBars.pushWorldBar(_barPos, camera, mm.hp / mm.maxHp, 'ally', aOcc);
       }
     }
     const bridgeReady = guardsAlive === 0;
     if (bridgeReady && !doorAnnounced) { doorAnnounced = true; crewAI.setStackUp(true); trackContractEvent('deck_win', 1); onCallout?.('Deck clear — stack up on the Bridge door!'); }
     const frRec = (hurtFlash > 0.05 || !crouched || knocked) ? 0 : (Number((globalThis as any).__swsDeckUnhit || 0) + dt); (globalThis as any).__swsDeckUnhit = frRec;
     if (frRec >= 3 && medical && getFleetPerks().fieldRecovery && medical.squad[0].hp < medical.squad[0].maxHp) medical.squad[0].hp = Math.min(medical.squad[0].maxHp, medical.squad[0].hp + 4 * dt);
-    const nearDoor = bridgeReady && !knocked && Math.hypot(px, pz + 1.6) <= 3.15 && Math.abs(px) <= 2.4;
-    const showPrompt = bridgeReady && !nearDoor && Math.hypot(px, pz + 1.6) <= 9.5;
-    bridge.update(dt, elapsed, false, false); crewAI.update(dt, elapsed, guards, fxPool, px, pz, reviveAi?.states, applyCrewMedicalPose); fxPool?.update(dt); dmgFx?.update(dt, elapsed, camera.quaternion);
+    const nearDoor = bridgeReady && !knocked && Math.hypot(px, pz + 1.6) <= 3.15 && Math.abs(px) <= 2.4, showPrompt = bridgeReady && !nearDoor && Math.hypot(px, pz + 1.6) <= 9.5;
+    bridge.update(dt, elapsed, false, false); crewAI.update(dt, elapsed, guards, fxPool, px, pz, reviveAi?.states, applyCrewMedicalPose, isDeckLosBlocked); fxPool?.update(dt); dmgFx?.update(dt, elapsed, camera.quaternion);
     if (squadHud && medical) {
       let ctxMain = '', rescuerText = '', rev01 = 0, revLbl = '';
       if (nearDownIdx >= 1) { const tm = medical.squad[nearDownIdx]; ctxMain = medical.getTotalMedkits() > 0 ? `[E] Revive ${tm.label} (Hold)` : `Need Medkit to Revive ${tm.label}`; if (tm.reviveProgress > 0) { rev01 = tm.reviveProgress; revLbl = `Reviving ${tm.label}...`; } }

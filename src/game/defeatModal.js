@@ -12,39 +12,39 @@ export function createDefeatModal(parentEl, options = {}) {
   let isOpen = false, closeTimer = 0, lastEarned = 0, doubled = false;
 
   const root = document.createElement('div');
-  root.className = 'fixed inset-0 z-40 hidden items-center justify-center p-3 bg-[#020c15]/94 touch-control';
+  root.className = 'fixed inset-0 z-40 hidden items-center justify-center p-2 bg-[#020c15]/94 touch-control';
   root.innerHTML = `
-    <div data-defeat-card class="w-full max-w-[420px] hud-panel rounded-2xl p-4 sm:p-5 text-slate-100 shadow-2xl border border-red-500/30" style="max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y;">
-      <div class="flex items-center justify-between gap-3 border-b border-slate-700/60 pb-3 mb-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-red-500/15 border border-red-400/40 flex items-center justify-center shrink-0">${ICON_WARN}</div>
+    <div data-defeat-card data-scrollable="true" class="w-full max-w-[430px] hud-panel rounded-2xl p-2.5 sm:p-3.5 text-slate-100 shadow-2xl border border-red-500/30" style="max-height:calc(100dvh - 16px);overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-700/60 pb-2 mb-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-red-500/15 border border-red-400/40 flex items-center justify-center shrink-0">${ICON_WARN}</div>
           <div class="min-w-0">
-            <h2 data-def-title class="font-display text-lg sm:text-xl font-bold tracking-wide text-red-100 leading-tight">Hull Breached</h2>
-            <p data-def-sub class="text-[11px] sm:text-xs text-slate-300/85">Sub lost — try again</p>
+            <h2 data-def-title class="font-display text-base sm:text-lg font-bold tracking-wide text-red-100 leading-tight">Hull Breached</h2>
+            <p data-def-sub class="text-[10px] sm:text-xs text-slate-300/85 truncate">Sub lost — try again</p>
           </div>
         </div>
-        <span data-def-diff class="px-2.5 py-0.5 rounded-lg border text-xs font-display font-bold tracking-wide shrink-0">Normal</span>
+        <span data-def-diff class="px-2 py-0.5 rounded-lg border text-[11px] font-display font-bold tracking-wide shrink-0">Normal</span>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 mb-3 text-center">
-        <div class="rounded-xl bg-[#051624]/85 border border-slate-700/55 py-2 px-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-400">Sunk</div><div data-def-sunk class="font-telemetry text-sm font-semibold text-white">0 / 0</div></div>
-        <div class="rounded-xl bg-[#051624]/85 border border-slate-700/55 py-2 px-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-400">Survived</div><div data-def-time class="font-telemetry text-sm font-semibold text-amber-200">00:00</div></div>
-        <div class="rounded-xl bg-[#051624]/85 border border-slate-700/55 py-2 px-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-400">Damage</div><div data-def-dmg class="font-telemetry text-sm font-semibold text-red-200">100%</div></div>
+      <div class="grid grid-cols-3 gap-1.5 mb-2 text-center">
+        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div class="text-[9px] uppercase tracking-wider text-slate-400">Sunk</div><div data-def-sunk class="font-telemetry text-xs sm:text-sm font-semibold text-white">0 / 0</div></div>
+        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div class="text-[9px] uppercase tracking-wider text-slate-400">Survived</div><div data-def-time class="font-telemetry text-xs sm:text-sm font-semibold text-amber-200">00:00</div></div>
+        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div data-def-hp-lbl class="text-[9px] uppercase tracking-wider text-slate-400 leading-tight">Sub Health Left</div><div data-def-dmg class="font-telemetry text-xs sm:text-sm font-semibold text-red-200">0%</div></div>
       </div>
 
-      <div class="rounded-xl bg-[#051624]/85 border border-slate-700/60 p-3 mb-3 space-y-1.5 text-xs sm:text-sm">
+      <div class="rounded-xl bg-[#051624]/85 border border-slate-700/60 p-2 sm:p-2.5 mb-2 space-y-1 text-[11px] sm:text-xs">
         <div class="flex items-center justify-between text-slate-300"><span data-def-sink-label>Ships Sunk</span><span data-def-sink-coins class="font-telemetry font-semibold text-amber-200">+0</span></div>
         <div data-def-bonus-row class="flex items-center justify-between text-slate-300"><span data-def-bonus-label>Battle Rewards</span><span data-def-bonus-coins class="font-telemetry font-semibold text-amber-200">+0</span></div>
-        <div class="flex items-center justify-between border-t border-slate-700/60 pt-1.5 font-semibold text-white"><span>Total Earned</span><span data-def-total class="font-telemetry text-amber-300">+0</span></div>
-        <div class="flex items-center justify-between text-[11px] sm:text-xs text-slate-400"><span>New Balance</span><span data-def-balance class="font-telemetry font-semibold text-slate-100">0</span></div>
+        <div class="flex items-center justify-between border-t border-slate-700/60 pt-1 font-semibold text-white"><span>Total Earned</span><span data-def-total class="font-telemetry text-amber-300">+0</span></div>
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400"><span>New Balance</span><span data-def-balance class="font-telemetry font-semibold text-slate-100">0</span></div>
       </div>
 
       ${buildResultUnlockHtml('def')}
 
-      <div class="grid grid-cols-3 gap-2">
-        <button type="button" data-def-menu class="min-h-[42px] px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/55 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap">Main Menu</button>
-        <button type="button" data-def-shop class="min-h-[42px] px-2 rounded-xl bg-[#0a263b] hover:bg-[#10344f] border border-cyan-400/35 text-xs font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap">Shop</button>
-        <button type="button" data-def-again class="min-h-[42px] px-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap">Play Again</button>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button type="button" data-def-menu class="min-h-[38px] px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/55 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap">Main Menu</button>
+        <button type="button" data-def-shop class="min-h-[38px] px-2 rounded-xl bg-[#0a263b] hover:bg-[#10344f] border border-cyan-400/35 text-xs font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap">Shop</button>
+        <button type="button" data-def-again class="min-h-[38px] px-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap">Play Again</button>
       </div>
     </div>
   `;
@@ -52,7 +52,7 @@ export function createDefeatModal(parentEl, options = {}) {
 
   const q = (sel) => root.querySelector(sel);
   const card = q('[data-defeat-card]'), diffEl = q('[data-def-diff]'), sunkEl = q('[data-def-sunk]');
-  const timeEl = q('[data-def-time]'), dmgEl = q('[data-def-dmg]'), sinkLabelEl = q('[data-def-sink-label]');
+  const timeEl = q('[data-def-time]'), dmgEl = q('[data-def-dmg]'), hpLblEl = q('[data-def-hp-lbl]'), sinkLabelEl = q('[data-def-sink-label]');
   const sinkCoinsEl = q('[data-def-sink-coins]'), bonusRowEl = q('[data-def-bonus-row]'), bonusLabelEl = q('[data-def-bonus-label]');
   const bonusCoinsEl = q('[data-def-bonus-coins]'), totalEl = q('[data-def-total]'), balanceEl = q('[data-def-balance]');
   const dblBtn = q('[data-def-double]'), menuBtn = q('[data-def-menu]'), shopBtn = q('[data-def-shop]'), againBtn = q('[data-def-again]');
@@ -63,10 +63,11 @@ export function createDefeatModal(parentEl, options = {}) {
     if (titleEl) titleEl.textContent = stats.title || 'Hull Breached';
     if (subEl) subEl.textContent = stats.subtitle || 'Sub lost — try again';
     diffEl.textContent = stats.label || 'Normal';
-    diffEl.className = `px-2.5 py-0.5 rounded-lg border text-xs font-display font-bold tracking-wide shrink-0 ${stats.badgeClass || 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'}`;
+    diffEl.className = `px-2 py-0.5 rounded-lg border text-[11px] font-display font-bold tracking-wide shrink-0 ${stats.badgeClass || 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'}`;
     sunkEl.textContent = `${stats.sunk} / ${stats.total}`;
     timeEl.textContent = stats.timeText || '00:00';
-    dmgEl.textContent = `${Math.max(0, Math.min(100, Math.round(stats.damageTaken ?? 100)))}%`;
+    if (hpLblEl) hpLblEl.textContent = stats.healthLabel || 'Sub Health Left';
+    dmgEl.textContent = `${Math.max(0, Math.min(100, 100 - Math.round(stats.damageTaken ?? 100)))}%`;
     const p = stats.payout || { sunk: stats.sunk || 0, sinkRate: 0, sinkCoins: 0, bonusLabel: 'Battle Rewards', bonusCoins: 0, total: 0 };
     lastEarned = Math.max(0, Math.floor(p.total || 0));
     sinkLabelEl.textContent = `Ships Sunk (${p.sunk} × +${p.sinkRate})`;

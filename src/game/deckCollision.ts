@@ -143,23 +143,48 @@ export function raycastDeckObstacle(
   return null;
 }
 
-/** Smooth XZ collision pushing the player around smokestack, aft deckhouse & all 6 cover crates. */
-export function pushOutDeckProps(px: number, pz: number): [number, number] {
-  let x = px, z = pz;
-  if (z <= -1.0) return [x, z];
-  const fx = x, fz = z - 4.4, fd = Math.hypot(fx, fz);
-  if (fd < 1.82) { const k = 1.82 / Math.max(0.01, fd); x = fx * k; z = 4.4 + fz * k; }
-  if (Math.abs(x) < 1.65 && Math.abs(z - 11.2) < 1.85) {
-    if (Math.abs(x) / 1.65 > Math.abs(z - 11.2) / 1.85) x = Math.sign(x || 1) * 1.65;
-    else z = 11.2 + Math.sign(z - 11.2 || 1) * 1.85;
+function pushCircleOutAabb(pos: [number, number], minX: number, maxX: number, minZ: number, maxZ: number, rad: number): void {
+  const cx = pos[0] < minX ? minX : pos[0] > maxX ? maxX : pos[0];
+  const cz = pos[1] < minZ ? minZ : pos[1] > maxZ ? maxZ : pos[1];
+  const dx = pos[0] - cx, dz = pos[1] - cz, d2 = dx * dx + dz * dz;
+  if (d2 >= rad * rad) return;
+  if (d2 > 1e-8) {
+    const d = Math.sqrt(d2), push = rad - d;
+    pos[0] += (dx / d) * push; pos[1] += (dz / d) * push;
+    return;
   }
-  for (let i = 0; i < DECK_CRATE_SLOTS.length; i++) {
-    const cx = DECK_CRATE_SLOTS[i][0], cz = DECK_CRATE_SLOTS[i][1];
-    const hx = 0.88, hz = 0.72, dx = x - cx, dz = z - cz;
-    if (Math.abs(dx) < hx && Math.abs(dz) < hz) {
-      if (hx - Math.abs(dx) < hz - Math.abs(dz)) x = cx + Math.sign(dx || 1) * hx;
-      else z = cz + Math.sign(dz || 1) * hz;
+  const dL = pos[0] - minX, dR = maxX - pos[0], dF = pos[1] - minZ, dB = maxZ - pos[1];
+  const m = Math.min(dL, dR, dF, dB);
+  if (m === dL) pos[0] = minX - rad;
+  else if (m === dR) pos[0] = maxX + rad;
+  else if (m === dF) pos[1] = minZ - rad;
+  else pos[1] = maxZ + rad;
+}
+
+const _posBuf: [number, number] = [0, 0];
+
+/** Solid circle-vs-AABB sliding around smokestack, aft deckhouse, all 6 crates, bridge bulkhead & railings. */
+export function pushOutDeckProps(px: number, pz: number, radius = 0.34): [number, number] {
+  _posBuf[0] = px; _posBuf[1] = pz;
+  if (pz <= -1.0) return [_posBuf[0], _posBuf[1]];
+  for (let iter = 0; iter < 2; iter++) {
+    // Smokestack funnel (r=1.38 at (0, 4.4))
+    const fx = _posBuf[0], fz = _posBuf[1] - 4.4, fd = Math.hypot(fx, fz), minF = 1.44 + radius;
+    if (fd < minF) { const k = minF / Math.max(0.01, fd); _posBuf[0] = fx * k; _posBuf[1] = 4.4 + fz * k; }
+    // Aft deckhouse ([-1.30, 1.30] x [9.70, 12.70])
+    pushCircleOutAabb(_posBuf, -1.30, 1.30, 9.70, 12.70, radius);
+    // 6 cover crates (cx ± 0.59, cz ± 0.44)
+    for (let i = 0; i < DECK_CRATE_SLOTS.length; i++) {
+      const cx = DECK_CRATE_SLOTS[i][0], cz = DECK_CRATE_SLOTS[i][1];
+      pushCircleOutAabb(_posBuf, cx - 0.59, cx + 0.59, cz - 0.44, cz + 0.44, radius);
     }
+    // Bridge aft solid bulkhead flanks (doorway x:[-0.95, 0.95] clear)
+    pushCircleOutAabb(_posBuf, -2.95, -0.95, -1.72, -1.48, radius);
+    pushCircleOutAabb(_posBuf, 0.95, 2.95, -1.72, -1.48, radius);
+    // Deck railings clamp
+    const maxX = Math.max(0.5, 2.85 - Math.max(0, radius - 0.34));
+    if (_posBuf[0] < -maxX) _posBuf[0] = -maxX; else if (_posBuf[0] > maxX) _posBuf[0] = maxX;
+    if (_posBuf[1] > 19.3) _posBuf[1] = 19.3;
   }
-  return [x, z];
+  return [_posBuf[0], _posBuf[1]];
 }

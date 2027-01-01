@@ -191,7 +191,7 @@ export function getOceanTextures(maxAniso = 4): OceanTexturePack {
   const isMobile = typeof navigator !== 'undefined' && (/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent || '') || Math.min(window.innerWidth || 800, window.innerHeight || 600) < 600);
   const S = isMobile ? 256 : 512;
   const normalMap = buildChoppyNormalMap(maxAniso, S);
-  const bubbleMap = buildBubbleFoamMap(maxAniso, S);
+  const bubbleMap = buildBubbleFoamMap(maxAniso, isMobile ? 128 : 512);
   const mistSprite = buildSoftMistSprite();
   cachedPack = {
     normalMap,

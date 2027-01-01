@@ -160,10 +160,10 @@ export function createEnemyProjectileSystem(scene, particleTex, callbacks = {}) 
         const blastPos = new THREE.Vector3(m.x, Math.min(waveY - 0.6, m.y), m.z);
         const dist = tgtValid ? blastPos.distanceTo(_liveSub) : 999;
         let dmg = 0;
-        if (tgtValid) {
+        if (tgtValid && _liveSub.y > -18) {
           if (dist <= 14) dmg = m.maxDamage;
           else if (dist <= m.splashRadius) dmg = Math.round(m.maxDamage * (1 - (dist - 14) / (m.splashRadius - 14)) * 0.72);
-          if (_liveSub.y < -16) dmg = Math.round(dmg * 0.35);
+          if (_liveSub.y < -14) dmg = Math.round(dmg * 0.45);
         }
         scene.remove(m.mesh);
         shots.splice(i, 1);

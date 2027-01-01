@@ -80,6 +80,7 @@ uniform vec2 uRippleCenter;
 uniform float uRippleSpan;
 uniform float uUseRipple;
 uniform float uHdrLinear;
+uniform float uSunVis;
 varying vec3 vWorldPos;
 varying vec3 vNormalW;
 varying float vWaveH;
@@ -204,7 +205,7 @@ void main() {
     float ripLit = 0.5 + 0.5 * (n1.x + n2.y);
     float snell = smoothstep(0.32, 0.82, upDot + (N.x + rip.x) * 0.24);
     vec3 uw = mix(COL_UW_DEEP, vec3(0.38, 0.86, 0.94), snell * (0.72 + 0.28 * ripLit));
-    uw += COL_SUN_GLINT * pow(max(dot(V, -L), 0.0), 14.0) * 0.45 * snell;
+    uw += COL_SUN_GLINT * pow(max(dot(V, -L), 0.0), 14.0) * 0.45 * snell * uSunVis;
     uw = mix(uw, COL_UW_DEEP, clamp((dist - 12.0) / 98.0, 0.0, 1.0));
     if (uHdrLinear > 0.5) uw = pow(max(uw, 0.0), vec3(2.2));
     gl_FragColor = vec4(uw, 0.95);

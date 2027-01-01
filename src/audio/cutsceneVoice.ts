@@ -5,8 +5,10 @@
  * (src/audio/radioFilter.ts) with 4 mood presets: calm, hushed, urgent, breach.
  */
 import { createRadioFilter, RADIO_PRESETS, type RadioMood } from './radioFilter.ts';
+import { VO_MANIFEST, resolveVoClip, toVoiceSpeaker, type VoiceSpeaker } from './voPhraseMap.ts';
 
-export type VoiceSpeaker = 'Captain' | 'Driver' | 'Sonar' | 'Weapons' | 'Enemy';
+export type { VoiceSpeaker };
+export { VO_MANIFEST, toVoiceSpeaker };
 
 const SPEAKERS: Record<VoiceSpeaker, { badge: string; label: string }> = {
   Captain: { badge: '#67e8f9', label: 'Captain' },
@@ -16,60 +18,17 @@ const SPEAKERS: Record<VoiceSpeaker, { badge: string; label: string }> = {
   Enemy: { badge: '#fca5a5', label: 'Enemy Ship' },
 };
 
-export const VO_MANIFEST: Record<string, { file: string; mood: RadioMood }> = {
-  cap_board_sub: { file: 'cap_board_sub.mp3', mood: 'calm' },
-  drv_inside_clear: { file: 'drv_inside_clear.mp3', mood: 'calm' },
-  snr_dive_ready: { file: 'snr_dive_ready.mp3', mood: 'calm' },
-  cap_hatch_sealed: { file: 'cap_hatch_sealed.mp3', mood: 'calm' },
-  snr_missile_coming: { file: 'snr_missile_coming.mp3', mood: 'urgent' },
-  snr_boat_inbound: { file: 'snr_boat_inbound.mp3', mood: 'urgent' },
-  snr_boat_search: { file: 'snr_boat_search.mp3', mood: 'hushed' },
-  cap_top_door_siege: { file: 'cap_top_door_siege.mp3', mood: 'urgent' },
-  cap_door_breached: { file: 'cap_door_breached.mp3', mood: 'breach' },
-  cap_enemies_beaten: { file: 'cap_enemies_beaten.mp3', mood: 'calm' },
-  med_crew_down: { file: 'med_crew_down.mp3', mood: 'urgent' },
-  med_revived: { file: 'med_revived.mp3', mood: 'calm' },
-  snr_hull_failing: { file: 'snr_hull_failing.mp3', mood: 'breach' },
-  cap_drop_raft: { file: 'cap_drop_raft.mp3', mood: 'urgent' },
-  enm_white_flag: { file: 'enm_white_flag.mp3', mood: 'calm' },
-  wpn_grab_rifles: { file: 'wpn_grab_rifles.mp3', mood: 'urgent' },
-  drv_pods_sealed: { file: 'drv_pods_sealed.mp3', mood: 'urgent' },
-  cap_hatch_open: { file: 'cap_hatch_open.mp3', mood: 'urgent' },
-  drv_going_up: { file: 'drv_going_up.mp3', mood: 'hushed' },
-  cap_breaching: { file: 'cap_breaching.mp3', mood: 'breach' },
-  wpn_enemy_wheel: { file: 'wpn_enemy_wheel.mp3', mood: 'breach' },
-  drv_bridge_ours: { file: 'drv_bridge_ours.mp3', mood: 'calm' },
-};
+const QUEUE_GAP_MS = 2000;
+const DEDUPE_MS = 5000;
+const MAX_QUEUE = 3;
 
-// Maps existing cutscene subtitle strings to VO clip keys without modifying cutscene modules.
-const PHRASE_KEYS: ReadonlyArray<readonly [string, string]> = [
-  ['all hands on deck', 'cap_board_sub'], ['board the sub', 'cap_board_sub'],
-  ['inside and clear', 'drv_inside_clear'], ['dive stations ready', 'snr_dive_ready'],
-  ['hatch sealed', 'cap_hatch_sealed'], ['missile incoming', 'snr_missile_coming'],
-  ['boat inbound', 'snr_boat_inbound'], ['searching the surface', 'snr_boat_search'],
-  ['raiders on the hull', 'cap_top_door_siege'], ["door's blown", 'cap_door_breached'],
-  ['sub secure', 'cap_enemies_beaten'], ['man down', 'med_crew_down'],
-  ['back in the fight', 'med_revived'], ['hull failing', 'snr_hull_failing'],
-  ['hull critical', 'snr_hull_failing'], ['drop the rescue raft', 'cap_drop_raft'],
-  ['drop the raft', 'cap_drop_raft'], ['white flag spotted', 'enm_white_flag'],
-  ['grab your rifles', 'wpn_grab_rifles'], ['rifles up', 'wpn_grab_rifles'],
-  ['all pods sealed', 'drv_pods_sealed'], ['pods sealed', 'drv_pods_sealed'],
-  ['hatch open', 'cap_hatch_open'], ['going up', 'drv_going_up'],
-  ['breaching', 'cap_breaching'], ['enemy at the wheel', 'wpn_enemy_wheel'],
-  ['target at the wheel', 'wpn_enemy_wheel'], ['bridge is ours', 'drv_bridge_ours'],
-];
-
-function resolveClipKey(text: string, explicitKey?: string): string | undefined {
-  if (explicitKey) return explicitKey;
-  const low = text.toLowerCase();
-  for (let i = 0; i < PHRASE_KEYS.length; i++) {
-    if (low.includes(PHRASE_KEYS[i][0])) return PHRASE_KEYS[i][1];
-  }
-  return undefined;
+interface QueuedLine {
+  speaker: VoiceSpeaker; text: string; durSec: number; clipKey?: string; mood?: RadioMood; showSub: boolean;
 }
 
 export interface CutsceneVoiceApi {
-  speak: (speaker: VoiceSpeaker, text: string, durSec?: number, clipKey?: string, mood?: RadioMood) => void;
+  speak: (speaker: VoiceSpeaker, text: string, durSec?: number, clipKey?: string, mood?: RadioMood, showSubtitle?: boolean) => void;
+  speakQueued: (speaker: VoiceSpeaker | string, text: string, durSec?: number, clipKey?: string, mood?: RadioMood, showSubtitle?: boolean) => void;
   schedule: (delaySec: number, speaker: VoiceSpeaker, text: string, durSec?: number, clipKey?: string, mood?: RadioMood) => void;
   registerVoClips: (map: Record<string, string>) => void;
   preloadAll: () => void;
@@ -89,7 +48,10 @@ export function createCutsceneVoice(
   const bufferCache = new Map<string, AudioBuffer>();
   const pendingLoads = new Map<string, Promise<AudioBuffer | null>>();
   const missingUrls = new Set<string>();
-  let hideTimer = 0, preloadTimer = 0, seqId = 0, disposed = false, preloadStarted = false;
+  const queue: QueuedLine[] = [];
+  const lastPlayedAt = new Map<string, number>();
+  let hideTimer = 0, preloadTimer = 0, queueTimer = 0, seqId = 0, busyUntil = 0;
+  let disposed = false, preloadStarted = false;
 
   for (const [k, v] of Object.entries(VO_MANIFEST)) voUrls.set(k, `./audio/vo/${v.file}`);
 
@@ -138,31 +100,46 @@ export function createCutsceneVoice(
   const onGesture = () => {
     window.removeEventListener('pointerdown', onGesture);
     window.removeEventListener('keydown', onGesture);
-    preloadTimer = window.setTimeout(preloadAll, 600);
+    preloadTimer = window.setTimeout(preloadAll, 450);
   };
   window.addEventListener('pointerdown', onGesture, { passive: true });
   window.addEventListener('keydown', onGesture, { passive: true });
 
-  function hideSubtitle(mySeq: number, mood: RadioMood) {
+  function pumpQueue() {
+    window.clearTimeout(queueTimer); queueTimer = 0;
+    if (disposed || queue.length === 0) return;
+    const wait = busyUntil - Date.now();
+    if (wait > 40) { queueTimer = window.setTimeout(pumpQueue, wait); return; }
+    const next = queue.shift()!;
+    playNow(next.speaker, next.text, next.durSec, next.clipKey, next.mood, next.showSub);
+  }
+
+  function hideSubtitle(mySeq: number, mood: RadioMood, showSub: boolean) {
     if (seqId !== mySeq) return;
     radio.stopHiss();
-    subEl.classList.add('hidden');
+    if (showSub) subEl.classList.add('hidden');
     if (!isMuted()) {
       const ctx = getCtx(), out = getMaster();
       if (ctx && out) radio.playSquelch(ctx, out, false, mood);
     }
+    if (queue.length > 0 && !queueTimer) queueTimer = window.setTimeout(pumpQueue, Math.max(250, busyUntil - Date.now()));
   }
 
-  function speak(speaker: VoiceSpeaker, text: string, durSec = 2.4, clipKey?: string, explicitMood?: RadioMood) {
+  function playNow(speaker: VoiceSpeaker, text: string, durSec = 2.4, clipKey?: string, explicitMood?: RadioMood, showSub = true) {
     const cfg = SPEAKERS[speaker] || SPEAKERS.Captain;
-    const key = resolveClipKey(text, clipKey);
-    const mood: RadioMood = explicitMood || (key && VO_MANIFEST[key]?.mood) || 'calm';
+    const resolved = resolveVoClip(text, clipKey, explicitMood);
+    const key = resolved.key, mood = resolved.mood;
     const mySeq = ++seqId;
-    spkEl.textContent = `${cfg.label}:`; spkEl.style.color = cfg.badge;
-    txtEl.textContent = text; subEl.classList.remove('hidden');
-    window.clearTimeout(hideTimer);
     const fallbackMs = Math.max(1000, Math.round(durSec * 1000));
-    hideTimer = window.setTimeout(() => hideSubtitle(mySeq, mood), fallbackMs);
+    busyUntil = Date.now() + Math.max(QUEUE_GAP_MS, Math.min(fallbackMs, 2600));
+    if (showSub) {
+      spkEl.textContent = `${cfg.label}:`; spkEl.style.color = cfg.badge;
+      txtEl.textContent = text; subEl.classList.remove('hidden');
+    } else {
+      subEl.classList.add('hidden');
+    }
+    window.clearTimeout(hideTimer);
+    hideTimer = window.setTimeout(() => hideSubtitle(mySeq, mood, showSub), fallbackMs);
 
     if (isMuted()) return;
     const ctx = getCtx(), out = getMaster();
@@ -178,19 +155,47 @@ export function createCutsceneVoice(
       const played = radio.playVoiceBuffer(c, o, buf, mood, () => {
         if (seqId !== mySeq) return;
         radio.stopHiss(); window.clearTimeout(hideTimer);
-        hideTimer = window.setTimeout(() => hideSubtitle(mySeq, mood), 180);
+        hideTimer = window.setTimeout(() => hideSubtitle(mySeq, mood, showSub), 160);
       });
       if (played) {
         window.clearTimeout(hideTimer);
         const rate = RADIO_PRESETS[mood].playbackRate;
-        hideTimer = window.setTimeout(() => hideSubtitle(mySeq, mood), Math.max(fallbackMs, Math.round((buf.duration / rate) * 1000) + 450));
+        const clipMs = Math.round((buf.duration / rate) * 1000);
+        busyUntil = Date.now() + Math.max(QUEUE_GAP_MS, clipMs + 350);
+        hideTimer = window.setTimeout(() => hideSubtitle(mySeq, mood, showSub), Math.max(showSub ? fallbackMs : 600, clipMs + 350));
       }
     };
     if (cached) playBuf(cached); else void loadBuffer(key).then(playBuf);
   }
 
+  function speak(speaker: VoiceSpeaker, text: string, durSec = 2.4, clipKey?: string, explicitMood?: RadioMood, showSubtitle = true) {
+    queue.length = 0; window.clearTimeout(queueTimer); queueTimer = 0;
+    playNow(speaker, text, durSec, clipKey, explicitMood, showSubtitle);
+  }
+
+  function speakQueued(rawSpeaker: VoiceSpeaker | string, text: string, durSec = 2.2, clipKey?: string, explicitMood?: RadioMood, showSubtitle = false) {
+    if (disposed || !text) return;
+    const speaker = toVoiceSpeaker(rawSpeaker);
+    const resolved = resolveVoClip(text, clipKey, explicitMood);
+    const sig = resolved.key || text.toLowerCase().slice(0, 42);
+    const now = Date.now();
+    const prev = lastPlayedAt.get(sig) || 0;
+    if (now - prev < DEDUPE_MS) return;
+    lastPlayedAt.set(sig, now);
+    if (lastPlayedAt.size > 40) {
+      for (const [k, t] of lastPlayedAt) if (now - t > 15000) lastPlayedAt.delete(k);
+    }
+    if (now >= busyUntil && queue.length === 0) {
+      playNow(speaker, text, durSec, resolved.key, resolved.mood, showSubtitle);
+      return;
+    }
+    if (queue.length >= MAX_QUEUE) queue.shift();
+    queue.push({ speaker, text, durSec, clipKey: resolved.key, mood: resolved.mood, showSub: showSubtitle });
+    if (!queueTimer) queueTimer = window.setTimeout(pumpQueue, Math.max(120, busyUntil - now));
+  }
+
   function schedule(delaySec: number, speaker: VoiceSpeaker, text: string, durSec = 2.3, clipKey?: string, mood?: RadioMood) {
-    const id = window.setTimeout(() => { timers.delete(id); speak(speaker, text, durSec, clipKey, mood); }, Math.max(0, Math.round(delaySec * 1000)));
+    const id = window.setTimeout(() => { timers.delete(id); speak(speaker, text, durSec, clipKey, mood, true); }, Math.max(0, Math.round(delaySec * 1000)));
     timers.add(id);
   }
 
@@ -201,7 +206,8 @@ export function createCutsceneVoice(
   }
 
   function stopAllCutsceneAudio() {
-    seqId++;
+    seqId++; busyUntil = 0; queue.length = 0;
+    window.clearTimeout(queueTimer); queueTimer = 0;
     timers.forEach((id) => window.clearTimeout(id)); timers.clear();
     window.clearTimeout(hideTimer); hideTimer = 0;
     subEl.classList.add('hidden');
@@ -214,9 +220,9 @@ export function createCutsceneVoice(
     window.removeEventListener('pointerdown', onGesture);
     window.removeEventListener('keydown', onGesture);
     stopAllCutsceneAudio(); radio.dispose();
-    voUrls.clear(); bufferCache.clear(); pendingLoads.clear(); missingUrls.clear();
+    voUrls.clear(); bufferCache.clear(); pendingLoads.clear(); missingUrls.clear(); lastPlayedAt.clear();
     subEl.remove();
   }
 
-  return { speak, schedule, registerVoClips, preloadAll, stopAllCutsceneAudio, dispose };
+  return { speak, speakQueued, schedule, registerVoClips, preloadAll, stopAllCutsceneAudio, dispose };
 }

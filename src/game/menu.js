@@ -48,9 +48,6 @@ export function createMainMenu(parentEl, options) {
           <button type="button" data-btn-skins class="min-h-[44px] px-5 rounded-xl hud-panel hover:bg-slate-800/90 border border-amber-300/35 text-amber-100 font-display text-sm font-bold tracking-wide transition-colors cursor-pointer text-center">
             Gun Skins
           </button>
-          <button type="button" data-btn-settings class="min-h-[46px] px-5 rounded-xl hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer text-center">
-            Settings
-          </button>
         </div>
       </div>
 
@@ -81,11 +78,17 @@ export function createMainMenu(parentEl, options) {
       ${ICON_COIN}<span data-menu-coins-top>0</span>
     </button>
 
-    <!-- Bottom-Right Corner: Mute All Game Sounds Button -->
-    <button type="button" data-btn-mute-corner aria-label="Toggle mute all sounds" class="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 min-h-[44px] px-3.5 rounded-xl hud-panel hover:bg-slate-800/90 text-xs font-medium text-slate-100 flex items-center gap-2 transition-colors cursor-pointer">
-      <span data-mute-icon class="flex items-center"></span>
-      <span data-mute-text class="whitespace-nowrap">Mute</span>
-    </button>
+    <!-- Bottom-Right Corner: Compact Settings Gear Pill + Sound Toggle -->
+    <div class="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 flex items-center gap-2">
+      <button type="button" data-btn-settings aria-label="Settings" class="min-h-[44px] px-3 rounded-xl hud-panel hover:bg-slate-800/90 border border-cyan-400/30 text-xs font-medium text-slate-100 flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap">
+        <svg class="w-4 h-4 shrink-0 text-cyan-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg>
+        <span class="hidden sm:inline">Settings</span>
+      </button>
+      <button type="button" data-btn-mute-corner aria-label="Toggle mute all sounds" class="min-h-[44px] px-3.5 rounded-xl hud-panel hover:bg-slate-800/90 text-xs font-medium text-slate-100 flex items-center gap-2 transition-colors cursor-pointer">
+        <span data-mute-icon class="flex items-center"></span>
+        <span data-mute-text class="whitespace-nowrap">Mute</span>
+      </button>
+    </div>
   `;
   parentEl.appendChild(root);
 

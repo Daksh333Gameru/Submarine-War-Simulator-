@@ -54,7 +54,7 @@ export function buildSubmarineModel(hullTextures) {
   const sonarCollar = new THREE.Mesh(new THREE.TorusGeometry(1.19, 0.055, 10, 28), steelMat);
   sonarCollar.position.set(0, 0, -21.25);
   const sonarCap = new THREE.Mesh(new THREE.SphereGeometry(1.16, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5), sonarMat);
-  sonarCap.rotation.x = -Math.PI / 2; sonarCap.scale.set(1, 1, 1.32); sonarCap.position.set(0, 0, -22.72);
+  sonarCap.rotation.x = -Math.PI / 2; sonarCap.scale.set(1, 1.32, 1); sonarCap.position.set(0, 0, -21.25);
   root.add(sonarCollar, sonarCap);
 
   // 2. Anti-fouling lower keel skeg & raised stealth dorsal casing deck

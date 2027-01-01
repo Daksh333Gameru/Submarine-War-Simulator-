@@ -14,29 +14,29 @@ export function createHud(parentEl, options) {
   const root = document.createElement('div');
   root.className = 'pointer-events-none fixed inset-0 z-20 hidden flex-col justify-between hud-safe-inset';
   root.innerHTML = `
-    <header data-hud-bar class="touch-control pointer-events-auto flex items-center justify-between gap-1.5 px-2 py-1 rounded-xl hud-panel transition-transform duration-200 max-w-full">
-      <div class="flex items-center gap-1.5 min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-[11px] font-telemetry">
+    <header data-hud-bar class="touch-control pointer-events-auto flex items-center justify-between gap-1 px-1.5 sm:px-2 py-1 rounded-xl hud-panel transition-transform duration-200 max-w-full">
+      <div class="flex items-center gap-1 sm:gap-1.5 min-w-0 flex-1 overflow-x-auto whitespace-nowrap text-[10px] sm:text-[11px] font-telemetry">
         <span data-bar-room class="hidden lg:inline px-2 py-0.5 rounded bg-cyan-500/12 border border-cyan-400/25 font-display text-[11px] font-bold text-cyan-200 shrink-0">Control Room</span>
         <span class="hidden lg:inline text-slate-600 shrink-0" aria-hidden="true">|</span>
-        <div class="flex items-center gap-1.5 shrink-0">
-          <span class="text-slate-100 font-semibold">Sub Health: <span data-hull-val class="font-bold text-emerald-300 tabular-nums">100%</span></span>
-          <div class="w-11 sm:w-14 h-2 rounded-full bg-slate-950 border border-slate-500/60 overflow-hidden"><div data-hull-fill class="h-full w-full bg-emerald-400 transition-[width] duration-150"></div></div>
+        <div class="flex items-center gap-1 shrink-0">
+          <span class="text-slate-100 font-semibold shrink-0">Sub Health: <span data-hull-val class="font-bold text-emerald-300 tabular-nums">100%</span></span>
+          <div class="w-9 sm:w-14 h-2 rounded-full bg-slate-950 border border-slate-500/60 overflow-hidden shrink-0"><div data-hull-fill class="h-full w-full bg-emerald-400 transition-[width] duration-150"></div></div>
         </div>
-        <span class="text-slate-600 shrink-0" aria-hidden="true">|</span>
+        <span class="hidden sm:inline text-slate-600 shrink-0" aria-hidden="true">|</span>
         <span class="text-slate-100 shrink-0">Depth: <strong data-dep class="text-cyan-200">0m</strong></span>
-        <span class="text-slate-600 shrink-0" aria-hidden="true">|</span>
+        <span class="hidden sm:inline text-slate-600 shrink-0" aria-hidden="true">|</span>
         <span class="text-slate-100 shrink-0">Speed: <strong data-spd class="text-amber-200">0</strong></span>
-        <span class="text-slate-600 shrink-0" aria-hidden="true">|</span>
-        <span class="text-slate-100 shrink-0">Enemy Ships: <strong data-ships-left class="text-amber-300">4/4</strong></span>
+        <span class="hidden sm:inline text-slate-600 shrink-0" aria-hidden="true">|</span>
+        <span class="text-slate-100 shrink-0">Ships: <strong data-ships-left class="text-amber-300">4/4</strong></span>
         <span data-hdg class="hidden">000°</span>
         <span data-diff-badge class="hidden">Normal</span>
         <span data-mission-time class="hidden">00:00</span>
       </div>
-      <div class="flex items-center gap-1.5 shrink-0">
-        <span data-alert-pill class="hidden sm:inline px-1.5 py-0.5 rounded-md border text-[11px] font-display font-bold leading-none bg-cyan-500/20 text-cyan-200 border-cyan-400/45 shrink-0 whitespace-nowrap">Hidden</span>
-        <button type="button" data-btn-lights title="Toggle Cabin Lights" aria-label="Toggle Cabin Lights" class="min-h-[30px] w-8 flex items-center justify-center rounded-lg text-amber-200 bg-slate-800/85 hover:bg-slate-700/85 border border-amber-400/35 shrink-0 cursor-pointer">${ICON_BULB}</button>
-        <button type="button" data-btn-settings-hud aria-label="Settings" class="min-h-[30px] px-2 rounded-lg text-[11px] font-medium text-cyan-100 bg-slate-800/85 hover:bg-slate-700/85 border border-cyan-400/35 flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer">${ICON_GEAR}<span class="hidden sm:inline">Settings</span></button>
-        <button type="button" data-btn-exit-hud aria-label="Exit" class="min-h-[30px] px-2 rounded-lg text-[11px] font-medium text-red-200 bg-slate-800/85 hover:bg-red-950/85 border border-red-400/40 whitespace-nowrap shrink-0 cursor-pointer">Exit</button>
+      <div class="flex items-center gap-1 shrink-0">
+        <span data-alert-pill class="hidden sm:inline-block min-w-[68px] text-center px-1.5 py-0.5 rounded-md border text-[10px] sm:text-[11px] font-display font-bold leading-none bg-cyan-500/20 text-cyan-200 border-cyan-400/45 shrink-0 whitespace-nowrap">Hidden</span>
+        <button type="button" data-btn-lights title="Toggle Cabin Lights" aria-label="Toggle Cabin Lights" class="min-h-[30px] w-7 sm:w-8 flex items-center justify-center rounded-lg text-amber-200 bg-slate-800/85 hover:bg-slate-700/85 border border-amber-400/35 shrink-0 cursor-pointer">${ICON_BULB}</button>
+        <button type="button" data-btn-settings-hud aria-label="Settings" class="min-h-[30px] px-1.5 sm:px-2 rounded-lg text-[11px] font-medium text-cyan-100 bg-slate-800/85 hover:bg-slate-700/85 border border-cyan-400/35 flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer">${ICON_GEAR}<span class="hidden sm:inline">Settings</span></button>
+        <button type="button" data-btn-exit-hud aria-label="Exit" class="min-h-[30px] px-1.5 sm:px-2 rounded-lg text-[11px] font-medium text-red-200 bg-slate-800/85 hover:bg-red-950/85 border border-red-400/40 whitespace-nowrap shrink-0 cursor-pointer">Exit</button>
       </div>
     </header>
     <div data-dmg-flash class="pointer-events-none fixed inset-0 z-30 opacity-0 transition-opacity duration-75" style="box-shadow: inset 0 0 90px 28px rgba(220,38,38,0.78);"></div>
@@ -200,7 +200,7 @@ export function createHud(parentEl, options) {
     };
     const [lbl, cls] = pillMap[alertLevel] || pillMap.clear;
     els.alertPill.textContent = lbl;
-    els.alertPill.className = `hidden sm:inline px-1.5 py-0.5 rounded-md border text-[11px] font-display font-bold leading-none shrink-0 ${cls}`;
+    els.alertPill.className = `hidden sm:inline-block min-w-[68px] text-center px-1.5 py-0.5 rounded-md border text-[10px] sm:text-[11px] font-display font-bold leading-none shrink-0 whitespace-nowrap ${cls}`;
     els.dcWarn.classList.toggle('hidden', !dcWarnActive);
     els.dmgFlash.style.opacity = String(Math.max(0, Math.min(1, hitFlash || 0)));
   }

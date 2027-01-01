@@ -159,16 +159,24 @@ function buildSmokeSpriteTex(): THREE.CanvasTexture {
 let cachedPack: ProceduralPbrPack | null = null;
 export function createProceduralPbr(maxAniso = 4): ProceduralPbrPack {
   if (cachedPack) return cachedPack;
-  const navalSteel = buildNavalSteel(maxAniso), interiorWall = buildInteriorSteel(maxAniso);
-  const interiorFloor = buildInteriorFloor(maxAniso), waterNormalMap = buildWaterNormalMap(maxAniso);
-  const smokeSpriteTex = buildSmokeSpriteTex();
+  let _naval: PbrMapSet | null = null;
+  let _wall: { bumpMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } | null = null;
+  let _floor: { bumpMap: THREE.CanvasTexture; roughnessMap: THREE.CanvasTexture } | null = null;
+  let _water: THREE.DataTexture | null = null;
+  let _smoke: THREE.CanvasTexture | null = null;
   cachedPack = {
-    navalSteel, interiorWall, interiorFloor, waterNormalMap, smokeSpriteTex,
+    get navalSteel() { return _naval || (_naval = buildNavalSteel(maxAniso)); },
+    get interiorWall() { return _wall || (_wall = buildInteriorSteel(maxAniso)); },
+    get interiorFloor() { return _floor || (_floor = buildInteriorFloor(maxAniso)); },
+    get waterNormalMap() { return _water || (_water = buildWaterNormalMap(maxAniso)); },
+    get smokeSpriteTex() { return _smoke || (_smoke = buildSmokeSpriteTex()); },
     dispose() {
-      navalSteel.albedoMap.dispose(); navalSteel.bumpMap.dispose(); navalSteel.roughnessMap.dispose();
-      interiorWall.bumpMap.dispose(); interiorWall.roughnessMap.dispose();
-      interiorFloor.bumpMap.dispose(); interiorFloor.roughnessMap.dispose();
-      waterNormalMap.dispose(); smokeSpriteTex.dispose(); cachedPack = null;
+      if (_naval) { _naval.albedoMap.dispose(); _naval.bumpMap.dispose(); _naval.roughnessMap.dispose(); _naval = null; }
+      if (_wall) { _wall.bumpMap.dispose(); _wall.roughnessMap.dispose(); _wall = null; }
+      if (_floor) { _floor.bumpMap.dispose(); _floor.roughnessMap.dispose(); _floor = null; }
+      if (_water) { _water.dispose(); _water = null; }
+      if (_smoke) { _smoke.dispose(); _smoke = null; }
+      cachedPack = null;
     },
   };
   return cachedPack;

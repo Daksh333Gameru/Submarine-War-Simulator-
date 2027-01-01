@@ -191,8 +191,10 @@ export function getPartialLossCoins(): { coins: number; hits: number; kills: num
 export function noteMatchStarted(): void { ensureLoaded(); matchesPlayed += 1; supplyUsedThisMatch = false; resetPartialMatch(); persist(); }
 export function getSupplyDropCooldownMs(): number {
   ensureLoaded();
-  if (supplyUsedThisMatch) return SUPPLY_DROP_CD_MS;
-  return Math.max(0, supplyDropAt + SUPPLY_DROP_CD_MS - Date.now());
+  const now = Date.now();
+  if (supplyDropAt > now) { supplyDropAt = now; persist(); }
+  const left = supplyDropAt > 0 ? Math.max(0, supplyDropAt + SUPPLY_DROP_CD_MS - now) : 0;
+  return left > 0 ? left : (supplyUsedThisMatch ? SUPPLY_DROP_CD_MS : 0);
 }
 export const canClaimSupplyDrop = (): boolean => getSupplyDropCooldownMs() <= 0;
 export function markSupplyDropClaimed(): void { ensureLoaded(); supplyDropAt = Date.now(); supplyUsedThisMatch = true; persist(); }

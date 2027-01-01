@@ -10,7 +10,7 @@ const _raftStart = new THREE.Vector3(), _raftEnd = new THREE.Vector3(), _boardSt
 function setCrewPose(member: any, mode: 'climb' | 'seated' | 'waveFlag', t: number, idx: number) {
   if (!member?.joints) return;
   const j = member.joints, sway = Math.sin(t * 2.4 + idx * 1.35);
-  j.hips.position.y = mode === 'seated' ? 0.50 : mode === 'climb' ? 0.80 + Math.abs(Math.sin(t * 10 + idx)) * 0.04 : 0.78;
+  j.hips.position.y = mode === 'seated' ? 0.36 : mode === 'waveFlag' ? 0.40 : mode === 'climb' ? 0.80 + Math.abs(Math.sin(t * 10 + idx)) * 0.04 : 0.78;
   j.hips.rotation.set(0, 0, sway * 0.04);
   j.spine.rotation.set(mode === 'seated' ? 0.2 : 0.08 + sway * 0.04, sway * 0.07, sway * 0.04);
   j.head.rotation.set(mode === 'seated' ? -0.14 : -0.06, Math.sin(t * 1.5 + idx * 0.9) * 0.14, 0);

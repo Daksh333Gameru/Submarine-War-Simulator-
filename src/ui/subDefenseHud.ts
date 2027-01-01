@@ -60,21 +60,21 @@ export function createSubDefenseHud(parentEl: HTMLElement, cb: SubDefenseHudCall
   root.innerHTML = `
     <div data-sd-hurt class="pointer-events-none fixed inset-0 opacity-0 transition-opacity duration-75" style="box-shadow:inset 0 0 85px 24px rgba(239,68,68,0.68);"></div>
 
-    <div data-sd-bar class="hidden fixed top-[max(0.45rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 max-w-[96vw] flex items-center gap-2.5 px-3 py-1 rounded-[5px] bg-[#04111d]/94 border border-cyan-400/40 shadow-lg text-[11px] font-telemetry whitespace-nowrap overflow-x-auto">
-      <span class="flex items-center gap-1.5 text-slate-100 font-semibold">${PLAIN_LABELS.yourHealth}: <strong data-sd-php>100%</strong>
-        <span class="w-11 h-2 rounded-full bg-slate-950 border border-slate-500/50 overflow-hidden inline-block"><span data-sd-php-bar class="block h-full bg-emerald-400" style="width:100%"></span></span>
+    <div data-sd-bar class="hidden fixed top-[max(0.4rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 max-w-[96vw] flex items-center gap-1.5 px-2 py-1 rounded-[5px] bg-[#04111d]/94 border border-cyan-400/40 shadow-lg text-[10px] sm:text-[11px] font-telemetry whitespace-nowrap overflow-x-auto">
+      <span class="flex items-center gap-1 text-slate-100 font-semibold shrink-0">${PLAIN_LABELS.yourHealth}: <strong data-sd-php>100%</strong>
+        <span class="w-9 sm:w-11 h-2 rounded-full bg-slate-950 border border-slate-500/50 overflow-hidden inline-block"><span data-sd-php-bar class="block h-full bg-emerald-400" style="width:100%"></span></span>
       </span>
-      <span class="text-slate-600">|</span>
-      <span class="flex items-center gap-1.5 text-slate-100 font-semibold">${PLAIN_LABELS.subHealth}: <strong data-sd-shp>100%</strong>
-        <span class="w-11 h-2 rounded-full bg-slate-950 border border-slate-500/50 overflow-hidden inline-block"><span data-sd-shp-bar class="block h-full bg-emerald-400" style="width:100%"></span></span>
+      <span class="text-slate-600 shrink-0">|</span>
+      <span class="flex items-center gap-1 text-slate-100 font-semibold shrink-0">${PLAIN_LABELS.subHealth}: <strong data-sd-shp>100%</strong>
+        <span class="w-9 sm:w-11 h-2 rounded-full bg-slate-950 border border-slate-500/50 overflow-hidden inline-block"><span data-sd-shp-bar class="block h-full bg-emerald-400" style="width:100%"></span></span>
       </span>
-      <span class="text-slate-600">|</span>
-      <span class="flex items-center gap-1.5 text-amber-200 font-semibold">${PLAIN_LABELS.topDoorHealth}: <strong data-sd-hatch-top>100%</strong>
-        <span class="w-11 h-2 rounded-full bg-slate-950 border border-amber-500/45 overflow-hidden inline-block"><span data-sd-hatch-bar class="block h-full bg-amber-400 transition-[width] duration-75" style="width:100%"></span></span>
+      <span class="text-slate-600 shrink-0">|</span>
+      <span class="flex items-center gap-1 text-amber-200 font-semibold shrink-0">${PLAIN_LABELS.topDoorHealth}: <strong data-sd-hatch-top>100%</strong>
+        <span class="w-9 sm:w-11 h-2 rounded-full bg-slate-950 border border-amber-500/45 overflow-hidden inline-block"><span data-sd-hatch-bar class="block h-full bg-amber-400 transition-[width] duration-75" style="width:100%"></span></span>
         <span data-sd-c4 class="hidden px-1 py-0 rounded-[2px] bg-red-600/90 font-display text-[10px] font-bold text-white animate-pulse">BOOM</span>
       </span>
-      <span data-sd-enemies-wrap class="hidden flex items-center gap-2"><span class="text-slate-600">|</span><span class="text-red-200 font-semibold">Enemies: <strong data-sd-raiders>0/0</strong></span></span>
-      <span data-sd-ammo-wrap class="hidden flex items-center gap-2"><span class="text-slate-600">|</span><span class="text-cyan-100 font-semibold">Ammo: <strong data-sd-ammo>24/24</strong></span></span>
+      <span data-sd-enemies-wrap class="hidden flex items-center gap-1.5 shrink-0"><span class="text-slate-600">|</span><span class="text-red-200 font-semibold">Enemies: <strong data-sd-raiders>0/0</strong></span></span>
+      <span data-sd-ammo-wrap class="hidden flex items-center gap-1.5 shrink-0"><span class="text-slate-600">|</span><span class="text-cyan-100 font-semibold">Ammo: <strong data-sd-ammo>24/24</strong></span></span>
     </div>
 
     <div data-sd-stack class="fixed top-[max(2.9rem,calc(env(safe-area-inset-top)+2.5rem))] left-1/2 -translate-x-1/2 flex flex-col items-center gap-[6px] max-w-[min(92vw,460px)] pointer-events-none z-[25]">
@@ -85,7 +85,7 @@ export function createSubDefenseHud(parentEl: HTMLElement, cb: SubDefenseHudCall
       <div data-sd-alert class="hidden px-3 py-1 rounded-[4px] bg-[#041320]/92 border border-cyan-300/50 font-telemetry text-[11px] text-cyan-50 text-center shadow-lg"></div>
     </div>
 
-    <div data-sd-wp class="hidden fixed left-[max(0.9rem,env(safe-area-inset-left))] bottom-[max(8.0rem,calc(env(safe-area-inset-bottom)+7.5rem))] px-2.5 py-1 rounded-[4px] bg-[#041320]/92 border border-amber-300/80 font-display text-[11px] font-bold text-amber-100 whitespace-nowrap shadow"></div>
+    <div data-sd-wp class="hidden fixed right-[max(0.9rem,env(safe-area-inset-right))] top-[max(3.15rem,calc(env(safe-area-inset-top)+2.75rem))] px-2.5 py-1 rounded-[4px] bg-[#041320]/92 border border-amber-300/80 font-display text-[11px] font-bold text-amber-100 whitespace-nowrap shadow"></div>
 
     <div data-sd-cross-wrap class="hidden fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-6 h-6 flex items-center justify-center">
       <div data-sd-cross class="w-3.5 h-3.5 rounded-full border border-cyan-200/85"></div>
@@ -148,7 +148,7 @@ export function createSubDefenseHud(parentEl: HTMLElement, cb: SubDefenseHudCall
     root.classList.toggle('hidden', !d.visible);
     if (!d.visible) { equippedRef = false; deckTouch.setEnabled(false); return; }
     hurtEl.style.opacity = String(d.hurtFlash * 0.72);
-    const showRaidBar = d.siegePhase !== 'IDLE' || d.equipped;
+    const showRaidBar = !d.inPeriscope && (d.siegePhase !== 'IDLE' || d.equipped);
     barEl.classList.toggle('hidden', !showRaidBar);
     if (showRaidBar) {
       const pPct = Math.max(0, Math.min(100, Math.round(d.playerHp)));
@@ -157,25 +157,26 @@ export function createSubDefenseHud(parentEl: HTMLElement, cb: SubDefenseHudCall
       phpEl.textContent = `${pPct}%`; phpBar.style.width = `${pPct}%`; phpBar.style.backgroundColor = getHealthBarColor(pPct);
       shpEl.textContent = `${sPct}%`; shpBar.style.width = `${sPct}%`; shpBar.style.backgroundColor = getHealthBarColor(sPct);
       hatchTop.textContent = `${hPct}%`; hatchBar.style.width = `${hPct}%`; hatchBar.style.backgroundColor = getHealthBarColor(hPct);
-      c4El.classList.toggle('hidden', !d.c4Armed);
+      c4El.classList.toggle('hidden', !(d.c4Armed && hPct <= 0));
       const showEnemies = d.siegePhase === 'INTERIOR_RAID' && d.raidersTotal > 0;
       enemiesWrap.classList.toggle('hidden', !showEnemies);
       if (showEnemies) raidersEl.textContent = `${d.raidersAlive}/${d.raidersTotal}`;
       ammoWrap.classList.toggle('hidden', !d.equipped);
       if (d.equipped) ammoEl.textContent = d.reloading ? PLAIN_LABELS.reloading : `${d.ammo}/${d.magSize}`;
     }
-    const showBoat = d.rhibPhase === 'APPROACHING' || d.rhibPhase === 'SEARCHING';
+    const showBoat = !d.inPeriscope && (d.rhibPhase === 'APPROACHING' || d.rhibPhase === 'SEARCHING');
     rhibEl.classList.toggle('hidden', !showBoat);
     if (showBoat) {
       rhibEl.textContent = d.rhibPhase === 'SEARCHING'
         ? `Enemy boat searching surface — stay deep! (${Math.ceil(d.rhibSearchLeft)}s)`
         : `${PLAIN_LABELS.enemyBoatComing} · ${d.rhibDistM}m · ${d.rhibSide}`;
     }
-    const showRep = d.repelledBannerTimer > 0;
+    const showRep = !d.inPeriscope && d.repelledBannerTimer > 0;
     repEl.classList.toggle('hidden', !showRep);
-    const showAlert = !showRep && d.alertTimer > 0 && Boolean(d.alertText);
+    const dedupedAlert = showBoat && /^enemy boat searching/i.test(d.alertText) ? '' : d.alertText;
+    const showAlert = !d.inPeriscope && !showRep && d.alertTimer > 0 && Boolean(dedupedAlert);
     alertEl.classList.toggle('hidden', !showAlert);
-    if (showAlert) alertEl.textContent = d.alertText;
+    if (showAlert) alertEl.textContent = dedupedAlert;
     wpEl.classList.toggle('hidden', !d.wpVisible || d.inPeriscope);
     if (d.wpVisible && !d.inPeriscope) wpEl.textContent = d.wpLabel;
     const showFps = d.equipped && !d.inPeriscope;

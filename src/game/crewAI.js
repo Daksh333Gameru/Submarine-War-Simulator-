@@ -10,7 +10,7 @@ import {
   createHelmEvadeController,
 } from './helmEvade.js';
 
-const SPEED_LABEL = (t) => (t <= 0.05 && t >= -0.05 ? 'Stop' : t < -0.05 ? 'Astern' : t >= 0.95 ? 'Flank' : t >= 0.65 ? 'Full' : 'Half');
+const SPEED_LABEL = (t) => (t <= 0.05 && t >= -0.05 ? 'Stop' : t < -0.05 ? 'Reverse' : t >= 0.95 ? 'Max Speed' : t >= 0.65 ? 'Fast' : 'Half');
 
 /**
  * Manages the 3 permanent battle-station AI crewmates inside the submarine:
@@ -121,7 +121,7 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
     return null;
   }
 
-  const SPEED_ORD = { speed_stop: [0, 'All stop.'], stop: [0, 'All stop.'], speed_half: [0.5, 'Half speed ahead.'], speed_full: [0.8, 'Full speed ahead.'], speed_flank: [1.0, 'Flank speed!'] };
+  const SPEED_ORD = { speed_stop: [0, 'All stop.'], stop: [0, 'All stop.'], speed_half: [0.5, 'Half speed ahead.'], speed_full: [0.8, 'Fast speed ahead.'], speed_flank: [1.0, 'Max speed!'] };
   const DEPTH_ORD = { depth_4: [4, 'Rising to 4m.'], depth_12: [12, 'Diving to 12m.'], dive12: [12, 'Diving to 12m.'], depth_24: [24, 'Going deep — 24m.'] };
 
   function setTargetDepth(meters, inputState) {
@@ -145,10 +145,10 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
         crewOrder = 'EVADE'; targetCoords = null;
         if (targetThrottle < 0.8) { targetThrottle = 0.8; input.setThrottle(0.8); }
         evadeCtrl.reset(subState ? headingRadToDeg(subState.heading) : targetHeadingDeg);
-        emit('Helm', `Evade on (${Math.round(profile.evadeChance * 100)}%).`, 'helm');
+        emit('Helm', `Dodge on (${Math.round(profile.evadeChance * 100)}%).`, 'helm');
       } else {
         crewOrder = 'HOLD'; if (subState) targetHeadingDeg = normalizeAngle360(headingRadToDeg(subState.heading));
-        emit('Helm', 'Evade off. Holding course.', 'helm');
+        emit('Helm', 'Dodge off. Holding course.', 'helm');
       }
       return true;
     }
@@ -167,8 +167,8 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
     const hdgText = `${String(Math.round(targetHeadingDeg) % 360).padStart(3, '0')}°`;
     const speedLabel = SPEED_LABEL(targetThrottle);
     const depText = `${Math.round(targetDepth)}m`;
-    const orderText = helmOwner === 'PLAYER' ? 'Player at Helm'
-      : crewOrder === 'EVADE' ? (evadeCtrl.isDodging() ? 'EVADING!' : `Evading · ${speedLabel} · ${depText}`)
+    const orderText = helmOwner === 'PLAYER' ? 'You at Wheel'
+      : crewOrder === 'EVADE' ? (evadeCtrl.isDodging() ? 'Dodging!' : `Dodging · ${speedLabel} · ${depText}`)
       : crewOrder === 'TARGET' ? `To Target ${hdgText} · ${speedLabel} · ${depText}`
       : `Holding ${hdgText} · ${speedLabel} · ${depText}`;
     return {

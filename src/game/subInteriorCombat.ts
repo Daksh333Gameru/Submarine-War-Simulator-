@@ -125,8 +125,7 @@ export function createSubInteriorCombat(
   }
   const getNearbyDoor = (px: number, pz: number) => { for (let i = 0; i < DOOR_ZS.length; i++) if (Math.abs(px) < 1.25 && Math.abs(pz - DOOR_ZS[i]) < 1.65) return i; return -1; };
   function tryShoot() {
-    if (!equipped || isPlayerKnocked() || reloadTimer > 0 || fireCd > 0) return;
-    if (medical?.isBandaging()) medical.cancelBandage();
+    if (!equipped || isPlayerKnocked() || reloadTimer > 0 || fireCd > 0 || medical?.isBandaging()) return;
     if (ammo <= 0) { triggerReload(); return; }
     const crMul = ads.getSpreadRecoilMul(crouched), rMul = crMul * perks.recoilMult, sMul = crMul * perks.swayMult;
     ammo--; fireCd = 0.115; recoil = 1.0 * rMul; recoilPitch = Math.min(0.11, recoilPitch + 0.011 * rMul);
@@ -213,13 +212,14 @@ export function createSubInteriorCombat(
       }
       allyFireCd -= dt;
       if (allyFireCd <= 0) {
-        allyFireCd = 0.85;
+        allyFireCd = 0.56;
         for (let ai = 1; ai < 4; ai++) {
           const rs = reviveAi?.states[ai - 1]; if (subSquadHealth[ai].downed || rs?.pose === 'reviving') continue; const at = targetsBuf[ai];
           for (let bi = 0; bi < boarders.pool.length; bi++) {
             const b = boarders.pool[bi]; if (!b.spawned || !b.alive || isLosBlocked(at.x, 1.25, at.z, b.x, 1.2, b.z)) continue;
-            if (rs) rs.yaw = Math.atan2(b.x - at.x, b.z - at.z); _vA.set(at.x, 1.22, at.z); _vB.set(b.x, 1.2, b.z); fxPool.spawnTracer(_vA, _vB);
-            if (Math.random() < 0.55) { boarders.applyDamage(bi, 10, at.x, at.z); fxPool.spawnGreenPuff(_vB, false); } onSound?.('enemySmg', 9); break;
+            if (rs) rs.yaw = Math.atan2(b.x - at.x, b.z - at.z); _vA.set(at.x, 1.22, at.z); _vB.set(b.x, 1.2, b.z);
+            fxPool.spawnTracer(_vA, _vB); fxPool.spawnSpark(_vA, 2);
+            if (Math.random() < 0.72) { boarders.applyDamage(bi, 14, at.x, at.z); fxPool.spawnGreenPuff(_vB, false); } onSound?.('enemySmg', 9); break;
           }
         }
       }

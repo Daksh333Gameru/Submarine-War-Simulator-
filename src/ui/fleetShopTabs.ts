@@ -54,7 +54,7 @@ export function renderSubmarinesTab(balance: number): string {
 }
 
 export function renderUpgradesTab(balance: number): string {
-  return `<div class="grid grid-cols-1 min-[560px]:grid-cols-2 gap-2.5">${UPGRADES.map((u) => {
+  return `<div class="grid grid-cols-1 min-[560px]:grid-cols-2 gap-2.5 items-stretch pb-2">${UPGRADES.map((u) => {
     const lv = getUpgradeLevel(u.id);
     const maxed = lv >= MAX_LEVEL;
     const cost = maxed ? 0 : UPGRADE_COSTS[lv];
@@ -67,9 +67,9 @@ export function renderUpgradesTab(balance: number): string {
       : afford
         ? 'bg-amber-400 hover:bg-amber-300 border-amber-200 text-slate-950 cursor-pointer'
         : 'bg-slate-800/80 border-slate-600/50 text-slate-400 opacity-65 cursor-not-allowed';
-    return `<div class="flex flex-col gap-1.5 p-2.5 rounded-xl bg-[#041422]/95 border ${maxed ? 'border-amber-300/65' : 'border-slate-600/45'}">
+    return `<div class="flex flex-col min-h-[126px] shrink-0 gap-1.5 p-2.5 rounded-xl bg-[#041422]/95 border ${maxed ? 'border-amber-300/65' : 'border-slate-600/45'}">
       <div class="flex items-center justify-between gap-2">
-        <div class="font-display text-xs sm:text-sm font-bold text-white truncate">${u.name}</div>
+        <div class="font-display text-xs sm:text-sm font-bold text-white leading-tight">${u.name}</div>
         <span class="font-telemetry text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700/60 text-cyan-200 shrink-0">Lv ${lv}/${MAX_LEVEL}</span>
       </div>
       <div class="flex gap-1">${pips}</div>
@@ -100,7 +100,7 @@ export function renderCrewTab(balance: number, role: CrewRole): string {
       : '+5% reload & revive speed / Lv';
   const eqId = getEquippedId(role);
   const cards = getRosterForRole(role).map((p) => renderCrewCardHtml(p, isUnlocked(p.id), p.id === eqId, balance)).join('');
-  return `<div class="space-y-2.5">
+  return `<div class="space-y-2 pb-2">
     <div class="flex gap-1.5">${roleBtns}</div>
     <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#061828] border border-cyan-400/30">
       <div class="min-w-0">
@@ -142,11 +142,11 @@ export function renderContractsTab(): string {
     </div>`;
   }).join('');
 
-  return `<div class="space-y-2.5">
+  return `<div class="space-y-2.5 pb-2">
     <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#071a2b] border border-amber-300/45">
       <div>
         <div class="font-display text-xs sm:text-sm font-bold text-amber-200">Daily Supply Drop</div>
-        <div class="text-[11px] text-slate-300">${dropReady ? `Watch a short clip for +${SUPPLY_DROP_COINS} Coins.` : `Available again in ${fmtCooldown(cdMs)} (or next match).`}</div>
+        <div class="text-[11px] text-slate-300">${dropReady ? `Watch a short clip for +${SUPPLY_DROP_COINS} Coins.` : `Next drop available in ${fmtCooldown(cdMs)}.`}</div>
       </div>
       <button type="button" data-supply-drop ${dropReady ? '' : 'disabled aria-disabled="true"'} class="min-h-[36px] px-3 rounded-lg border font-display text-xs font-bold whitespace-nowrap ${dropReady ? 'bg-amber-400 hover:bg-amber-300 border-amber-200 text-slate-950 cursor-pointer' : 'bg-slate-800/80 border-slate-600/50 text-slate-400 opacity-65 cursor-not-allowed'}">${ICON_AD} Supply Drop (+${SUPPLY_DROP_COINS})</button>
     </div>

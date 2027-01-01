@@ -60,7 +60,7 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
   const bronzeMat = track(new THREE.MeshStandardMaterial({ color: 0xdda95a, roughness: 0.22, metalness: 0.88 }));
   const glowMat = track(new THREE.MeshBasicMaterial({ color: 0xffc870 }));
   const poleMat = track(new THREE.MeshStandardMaterial({ color: 0xc2cdd8, roughness: 0.38, metalness: 0.65 }));
-  const clothMat = track(new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.88, metalness: 0.0, side: THREE.DoubleSide }));
+  const clothMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, emissive: 0x64748b, emissiveIntensity: 0.45, roughness: 0.85, metalness: 0.0, side: THREE.DoubleSide }));
 
   // 1. Aft Dorsal Escape Bay flush behind sail (sub-local z: -0.6 to +6.2, y base: 3.35)
   const bayRoot = new THREE.Group(); bayRoot.name = 'surrender_escape_bay'; bayRoot.position.set(0, 3.35, 2.8);
@@ -102,18 +102,18 @@ export function createSurrenderPack(scene: THREE.Scene, subRoot: THREE.Object3D)
   boatRoot.visible = false;
   scene.add(boatRoot);
 
-  // Exact standing/seated deck anchors for all 4 crewmates (local y=0.62 sits flush on boat deck)
+  // Exact seated deck anchors for all 4 crewmates (local y=0.26 sits flush on raft floor)
   const anchors: readonly THREE.Vector3[] = [
-    new THREE.Vector3(-0.46, 0.62, -1.18), // Port Bow — Helm
-    new THREE.Vector3(0.46, 0.62, -1.18),  // Starboard Bow — Sonar
-    new THREE.Vector3(-0.46, 0.62, 0.58),  // Port Aft — Torpedo
-    new THREE.Vector3(0.46, 0.62, 0.58),   // Starboard Aft — Player Captain (Commander)
+    new THREE.Vector3(-0.46, 0.26, -1.18), // Port Bow — Helm
+    new THREE.Vector3(0.46, 0.26, -1.18),  // Starboard Bow — Sonar
+    new THREE.Vector3(-0.46, 0.26, 0.58),  // Port Aft — Torpedo
+    new THREE.Vector3(0.46, 0.26, 0.58),   // Starboard Aft — Player Captain (Commander)
   ];
 
   // 3. 4 waving matte-white surrender flags mounted alongside the 4 crew anchors
   const flagItems = anchors.map((a) => {
     const f = makeWhiteFlag(track, poleMat, clothMat);
-    f.root.position.set(a.x + (a.x < 0 ? -0.18 : 0.18), a.y + 0.85, a.z - 0.14);
+    f.root.position.set(a.x + (a.x < 0 ? -0.34 : 0.34), 0.36, a.z - 0.12);
     f.root.visible = false;
     boatRoot.add(f.root);
     return f;

@@ -36,24 +36,6 @@ function makeBevelBox(w: number, h: number, d: number, bevel = 0.002): THREE.Ext
   return geo;
 }
 
-function createLensGlintTexture(): THREE.CanvasTexture {
-  const c = document.createElement('canvas'); c.width = 64; c.height = 64;
-  const ctx = c.getContext('2d');
-  if (ctx) {
-    const grad = ctx.createLinearGradient(0, 0, 64, 64);
-    grad.addColorStop(0.0, 'rgba(180,232,255,0.0)');
-    grad.addColorStop(0.12, 'rgba(210,244,255,0.34)');
-    grad.addColorStop(0.24, 'rgba(180,232,255,0.0)');
-    grad.addColorStop(0.76, 'rgba(143,216,255,0.0)');
-    grad.addColorStop(0.84, 'rgba(143,216,255,0.14)');
-    grad.addColorStop(1.0, 'rgba(143,216,255,0.0)');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, 64, 64);
-  }
-  const tex = new THREE.CanvasTexture(c);
-  tex.needsUpdate = true;
-  return tex;
-}
-
 function tag(obj: THREE.Object3D, slot: string): void {
   obj.userData.skinSlot = slot;
 }
@@ -68,7 +50,6 @@ export function createRifleOpticModel(): RifleOpticModel {
   const frameMat = getGunmetalMat({ color: 0x202934, roughness: 0.38, metalness: 0.84, normalScale: 0.45 });
   const clampMat = getGunmetalMat({ color: 0x161d26, roughness: 0.48, metalness: 0.72, normalScale: 0.4 });
   const dialMat = getGunmetalMat({ color: 0x5c6d80, roughness: 0.28, metalness: 0.90, normalScale: 0.35 });
-  const hoodMat = getGunmetalMat({ color: 0x1e2732, roughness: 0.38, metalness: 0.84, side: THREE.DoubleSide });
 
   // 1. Beveled Picatinny mount base, riser deck & cross-clamp bolt
   const basePlate = new THREE.Mesh(trk(makeBevelBox(0.044, 0.011, 0.068, 0.0018)), clampMat);
@@ -80,17 +61,12 @@ export function createRifleOpticModel(): RifleOpticModel {
   const clampNut = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.0062, 0.0062, 0.005, 6)), dialMat);
   clampNut.rotation.z = Math.PI / 2; clampNut.position.set(-0.025, 0.0055, -0.012); tag(clampNut, 'accent');
 
-  // 2. Slim curved open-frame reflex hood
-  const postGeo = trk(makeBevelBox(0.0028, 0.032, 0.034, 0.0006));
-  const postL = new THREE.Mesh(postGeo, frameMat); postL.position.set(-0.0235, OPTIC_WINDOW_Y, 0); tag(postL, 'accent');
-  const postR = new THREE.Mesh(postGeo, frameMat); postR.position.set(0.0235, OPTIC_WINDOW_Y, 0); tag(postR, 'accent');
+  // 2. Clean open-frame rectangular reflex hood (stray rotated cylinder arch removed)
+  const postGeo = trk(makeBevelBox(0.0028, 0.034, 0.034, 0.0006));
+  const postL = new THREE.Mesh(postGeo, frameMat); postL.position.set(-0.0235, OPTIC_WINDOW_Y + 0.001, 0); tag(postL, 'accent');
+  const postR = new THREE.Mesh(postGeo, frameMat); postR.position.set(0.0235, OPTIC_WINDOW_Y + 0.001, 0); tag(postR, 'accent');
 
-  const archGeo = trk(new THREE.CylinderGeometry(0.025, 0.025, 0.034, 20, 1, true, Math.PI * 0.08, Math.PI * 0.84));
-  archGeo.rotateX(Math.PI / 2); archGeo.rotateZ(Math.PI);
-  const archTop = new THREE.Mesh(archGeo, hoodMat);
-  archTop.scale.set(1.0, 0.50, 1.0); archTop.position.set(0, OPTIC_WINDOW_Y + 0.0108, 0); tag(archTop, 'accent');
-
-  const topBar = new THREE.Mesh(trk(makeBevelBox(0.049, 0.0024, 0.034, 0.0005)), frameMat);
+  const topBar = new THREE.Mesh(trk(makeBevelBox(0.0498, 0.0026, 0.034, 0.0005)), frameMat);
   topBar.position.set(0, OPTIC_WINDOW_Y + 0.0175, 0); tag(topBar, 'accent');
   const botRim = new THREE.Mesh(trk(makeBevelBox(0.044, 0.0022, 0.0032, 0.0004)), clampMat);
   botRim.position.set(0, OPTIC_WINDOW_Y - 0.0155, OPTIC_LENS_Z + 0.006); tag(botRim, 'accent');
@@ -108,31 +84,22 @@ export function createRifleOpticModel(): RifleOpticModel {
   windTurret.rotation.z = -Math.PI / 2;
   windTurret.position.set(0.0245, OPTIC_WINDOW_Y - 0.002, -0.004); tag(windTurret, 'accent');
 
-  // 4. See-through blue-tinted anti-reflective glass lens (protected via skinSlot='opticGlass')
-  const lensGeo = trk(new THREE.PlaneGeometry(0.044, 0.032, 6, 1));
+  // 4. Crystal-clear blue-tinted anti-reflective glass lens (protected via skinSlot='opticGlass')
+  const lensGeo = trk(new THREE.PlaneGeometry(0.044, 0.032, 4, 1));
   const lp = lensGeo.attributes.position;
   for (let i = 0; i < lp.count; i++) {
     const nx = lp.getX(i) / 0.022;
-    lp.setZ(i, -(nx * nx) * 0.0018);
+    lp.setZ(i, -(nx * nx) * 0.0012);
   }
   lensGeo.computeVertexNormals();
 
   const lensMat = trk(new THREE.MeshStandardMaterial({
-    color: 0x8fd8ff, roughness: 0.08, metalness: 0.14,
-    transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide,
+    color: 0x8fd8ff, roughness: 0.08, metalness: 0.12,
+    transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide,
   }));
   const glassLens = new THREE.Mesh(lensGeo, lensMat);
   glassLens.position.set(0, OPTIC_WINDOW_Y, OPTIC_LENS_Z);
   glassLens.renderOrder = 5; tag(glassLens, 'opticGlass');
-
-  const glintTex = trk(createLensGlintTexture());
-  const glintMat = trk(new THREE.MeshBasicMaterial({
-    map: glintTex, color: 0xdff4ff, transparent: true, opacity: 0.22,
-    blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
-  }));
-  const glassGlint = new THREE.Mesh(lensGeo, glintMat);
-  glassGlint.position.set(0, OPTIC_WINDOW_Y, OPTIC_LENS_Z + 0.0004);
-  glassGlint.renderOrder = 6; tag(glassGlint, 'opticGlass');
 
   // 5. Unified unlit procedural reticle plane (Dot / Chevron / Ring-Dot) dead-center in lens
   const reticleMat = trk(new THREE.MeshBasicMaterial({
@@ -148,9 +115,9 @@ export function createRifleOpticModel(): RifleOpticModel {
 
   root.add(
     basePlate, riserDeck, clampBolt, clampNut,
-    postL, postR, archTop, topBar, botRim,
+    postL, postR, topBar, botRim,
     elevTurret, windTurret,
-    glassLens, glassGlint, reticlePlane
+    glassLens, reticlePlane
   );
   root.traverse((o) => {
     if ((o as THREE.Mesh).isMesh) o.frustumCulled = false;
@@ -160,9 +127,8 @@ export function createRifleOpticModel(): RifleOpticModel {
     root,
     setAdsWeight(w: number) {
       const t = THREE.MathUtils.clamp(w, 0, 1);
-      lensMat.opacity = 0.16 - t * 0.04;
-      glintMat.opacity = 0.20 - t * 0.10;
-      reticleMat.opacity = 0.88 + t * 0.12;
+      lensMat.opacity = 0.12 - t * 0.04;
+      reticleMat.opacity = 0.90 + t * 0.10;
       reticlePlane.scale.setScalar(1.0 - t * 0.12);
     },
     dispose() {

@@ -1,12 +1,13 @@
 import * as THREE from 'three';
 import type { GuardActor } from './deckProps.ts';
+import { pushOutDeckProps } from './deckCollision.ts';
 
 const DECK_Y = 3.48;
-// Flanking left/right aft cover positions — never walk into player center/crosshair lane
+// Clear flanking positions behind crates — never inside crate colliders or player center lane
 const COVER_SLOTS: readonly { role: 'Helm' | 'Sonar' | 'Torpedo'; x: number; z: number }[] = [
-  { role: 'Helm', x: -2.75, z: 14.8 },
-  { role: 'Sonar', x: 2.75, z: 14.2 },
-  { role: 'Torpedo', x: -2.72, z: 8.9 },
+  { role: 'Helm', x: -1.95, z: 16.0 },
+  { role: 'Sonar', x: 1.95, z: 15.3 },
+  { role: 'Torpedo', x: -1.75, z: 9.8 },
 ];
 const STACK_SLOTS: readonly { x: number; z: number; yaw: number }[] = [
   { x: -1.18, z: -0.78, yaw: 2.18 },
@@ -162,15 +163,17 @@ export function createDeckCrewAI(
     for (let i = 0; i < actors.length; i++) poseConsole(actors[i].member, elapsed, i);
   }
 
-  function update(dt: number, elapsed: number, guards: GuardActor[], fxPool: { spawnTracer: (a: THREE.Vector3, b: THREE.Vector3) => void } | null, playerX = 0, playerZ = 18.2, rescueStates?: ReadonlyArray<{ x: number; z: number; yaw: number; moveSpeed: number; pose: string; wantsShot: boolean; shotX: number; shotZ: number }>, applyMed?: (m: any, pose: any, el: number, ph: number) => void) {
+  function update(dt: number, elapsed: number, guards: GuardActor[], fxPool: { spawnTracer: (a: THREE.Vector3, b: THREE.Vector3) => void } | null, playerX = 0, playerZ = 18.2, rescueStates?: ReadonlyArray<{ x: number; z: number; yaw: number; moveSpeed: number; pose: string; wantsShot: boolean; shotX: number; shotZ: number }>, applyMed?: (m: any, pose: any, el: number, ph: number) => void, isLosBlocked?: (ax: number, ay: number, az: number, bx: number, by: number, bz: number) => boolean) {
     if (!actors.length) return;
     if (bridgeMode) { updateBridge(elapsed); return; }
     if (stackUpMode) {
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i], sl = STACK_SLOTS[i] || STACK_SLOTS[0]; a.member.setTacticalHelmet?.(true);
         const dx = sl.x - a.member.root.position.x, dz = sl.z - a.member.root.position.z, d = Math.hypot(dx, dz); a.muzzleMat.opacity = 0;
-        if (d > 0.08) { const step = Math.min(d, 6.2 * dt); a.member.root.position.x += (dx / d) * step; a.member.root.position.z += (dz / d) * step; a.member.root.rotation.y = Math.atan2(dx, dz); poseForBreach(a, 0.14, 0, 5.2, elapsed, i); }
-        else { a.member.root.position.set(sl.x, DECK_Y, sl.z); a.member.root.rotation.y = sl.yaw; poseCrew(a.member, 0.22, 0, elapsed, a.phase); }
+        if (d > 0.08) {
+          const step = Math.min(d, 6.2 * dt), [nx, nz] = pushOutDeckProps(a.member.root.position.x + (dx / d) * step, a.member.root.position.z + (dz / d) * step, 0.34);
+          a.member.root.position.x = nx; a.member.root.position.z = nz; a.member.root.rotation.y = Math.atan2(dx, dz); poseForBreach(a, 0.14, 0, 5.2, elapsed, i);
+        } else { a.member.root.position.set(sl.x, DECK_Y, sl.z); a.member.root.rotation.y = sl.yaw; poseCrew(a.member, 0.22, 0, elapsed, a.phase); }
       }
       return;
     }
@@ -184,33 +187,41 @@ export function createDeckCrewAI(
       if (a.duckTimer > 0) a.duckTimer -= dt;
       if (a.flashTimer > 0) { a.flashTimer -= dt; a.muzzleMat.opacity = Math.max(0, a.flashTimer / 0.08); } else a.muzzleMat.opacity = 0;
       if (rs && rs.pose !== 'idle') {
-        a.member.root.position.set(rs.x, DECK_Y, rs.z); a.member.root.rotation.set(0, rs.yaw, 0);
+        const [rx, rz] = pushOutDeckProps(rs.x, rs.z, 0.36);
+        a.member.root.position.set(rx, DECK_Y, rz); a.member.root.rotation.set(0, rs.yaw, 0);
         a.gunGroup.visible = rs.pose !== 'downed' && rs.pose !== 'reviving';
-        if (rs.pose === 'downed' || rs.pose === 'reviving') applyMed?.(a.member, rs.pose, elapsed, a.phase);
-        else poseForBreach(a, rs.pose === 'suppress' ? 0.3 : 0.14, rs.wantsShot ? 0.8 : 0, rs.moveSpeed, elapsed, ai);
-        if (rs.wantsShot && fxPool) { a.flashTimer = 0.085; _orig.set(rs.x, DECK_Y + 1.18, rs.z); _dest.set(rs.shotX, DECK_Y + 1.15, rs.shotZ); fxPool.spawnTracer(_orig, _dest); onSound?.('enemySmg', 9); }
+        if (rs.pose === 'downed' || rs.pose === 'reviving') { applyMed?.(a.member, rs.pose, elapsed, a.phase); continue; }
+        poseForBreach(a, rs.pose === 'suppress' ? 0.3 : 0.14, rs.wantsShot ? 0.8 : 0, rs.moveSpeed, elapsed, ai);
+        if (rs.wantsShot && fxPool) { a.flashTimer = 0.085; _orig.set(rx, DECK_Y + 1.18, rz); _dest.set(rs.shotX, DECK_Y + 1.15, rs.shotZ); fxPool.spawnTracer(_orig, _dest); onSound?.('enemySmg', 9); }
         continue;
       }
       a.gunGroup.visible = true;
-      const peeking = aliveGuards.length > 0 && a.duckTimer <= 0 && Math.sin(a.phase) > -0.25;
+      const peeking = aliveGuards.length > 0 && a.duckTimer <= 0 && Math.sin(a.phase) > -0.45;
       const crouchAmt = !peeking && aliveGuards.length > 0 ? 1 : 0.18;
       poseCrew(a.member, crouchAmt, a.flashTimer > 0 ? a.flashTimer / 0.085 : 0, elapsed, a.phase);
       const sideClamp = a.baseX < 0 ? -Math.abs(Math.sin(a.phase * 0.7) * 0.25) : Math.abs(Math.sin(a.phase * 0.7) * 0.25);
       let ax = a.baseX + sideClamp, az = a.baseZ;
       const sepDx = ax - playerX, sepDz = az - playerZ, sepD = Math.hypot(sepDx, sepDz);
-      if (sepD < 2.2) { const push = 2.2 / Math.max(0.05, sepD); ax = THREE.MathUtils.clamp(playerX + (sepD > 0.05 ? sepDx * push : (a.baseX < 0 ? -2.2 : 2.2)), -2.85, 2.85); az = THREE.MathUtils.clamp(playerZ + (sepD > 0.05 ? sepDz * push : -1.0), 0.5, 19.2); }
+      if (sepD < 1.8) { const push = 1.8 / Math.max(0.05, sepD); ax = playerX + (sepD > 0.05 ? sepDx * push : (a.baseX < 0 ? -1.8 : 1.8)); az = playerZ + (sepD > 0.05 ? sepDz * push : -0.8); }
+      [ax, az] = pushOutDeckProps(ax, az, 0.36);
       a.member.root.position.set(ax, DECK_Y, az);
       if (aliveGuards.length > 0) {
-        const tgt = aliveGuards[(Math.abs(Math.round(a.phase)) + (a.role === 'Sonar' ? 1 : 0)) % aliveGuards.length];
-        a.member.root.rotation.set(0, Math.atan2(tgt.localPos.x - a.member.root.position.x, tgt.localPos.z - a.member.root.position.z), 0);
+        let tgt = aliveGuards[(Math.abs(Math.round(a.phase)) + (a.role === 'Sonar' ? 1 : 0)) % aliveGuards.length];
+        if (isLosBlocked) {
+          for (let gi = 0; gi < aliveGuards.length; gi++) {
+            const g = aliveGuards[gi];
+            if (!isLosBlocked(ax, DECK_Y + 1.25, az, g.localPos.x, DECK_Y + 1.15, g.localPos.z)) { tgt = g; break; }
+          }
+        }
+        const clearLos = !isLosBlocked || !isLosBlocked(ax, DECK_Y + 1.25, az, tgt.localPos.x, DECK_Y + 1.15, tgt.localPos.z);
+        a.member.root.rotation.set(0, Math.atan2(tgt.localPos.x - ax, tgt.localPos.z - az), 0);
         a.fireTimer -= dt;
-        if (peeking && a.fireTimer <= 0) {
-          a.fireTimer = 1.6 + Math.random() * 1.0; a.flashTimer = 0.085;
-          if (fxPool) { _orig.set(a.member.root.position.x + 0.14, DECK_Y + 1.18, a.member.root.position.z - 0.55); _dest.set(tgt.localPos.x + (Math.random() - 0.5) * 0.45, DECK_Y + 1.1 + (Math.random() - 0.5) * 0.25, tgt.localPos.z); fxPool.spawnTracer(_orig, _dest); }
-          onSound?.('enemySmg', Math.hypot(a.baseX, a.baseZ - 16) + 4);
-          const maxChip = tgt.maxHp * 0.24;
-          if (tgt.crewChipUsed < maxChip && tgt.hp > 18) { const chip = Math.min(6, maxChip - tgt.crewChipUsed, tgt.hp - 14); if (chip > 0) { tgt.hp -= chip; tgt.crewChipUsed += chip; tgt.hitFlash = 0.45; } }
-          if (Math.random() < 0.24) a.duckTimer = 1.3;
+        if (peeking && clearLos && a.fireTimer <= 0) {
+          a.fireTimer = 0.65 + Math.random() * 0.45; a.flashTimer = 0.095; a.muzzleMat.opacity = 1.0;
+          if (fxPool) { _orig.set(ax + 0.14, DECK_Y + 1.18, az - 0.35); _dest.set(tgt.localPos.x + (Math.random() - 0.5) * 0.32, DECK_Y + 1.1 + (Math.random() - 0.5) * 0.2, tgt.localPos.z); fxPool.spawnTracer(_orig, _dest); }
+          onSound?.('enemySmg', Math.hypot(ax, az - 16) + 4);
+          if (Math.random() < 0.72) { tgt.hp = Math.max(0, tgt.hp - 12); tgt.hitFlash = 0.55; if (tgt.hp <= 0) tgt.alive = false; }
+          if (Math.random() < 0.18) a.duckTimer = 0.9;
         }
       } else a.member.root.rotation.set(0, Math.PI, 0);
     }

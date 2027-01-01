@@ -6,16 +6,16 @@ import { getNextUnlockTarget } from '../shop/shopState.ts';
  */
 export function buildResultUnlockHtml(prefix: string): string {
   return `
-    <div data-${prefix}-unlock-wrap class="mb-3 p-2.5 rounded-xl bg-[#061828] border border-cyan-400/25 space-y-1.5">
-      <div class="flex items-center justify-between gap-2 text-[11px] font-medium">
+    <div data-${prefix}-unlock-wrap class="mb-2 p-2 rounded-xl bg-[#061828] border border-cyan-400/25 space-y-1">
+      <div class="flex items-center justify-between gap-2 text-[10px] sm:text-[11px] font-medium">
         <span data-${prefix}-unlock-text class="text-cyan-100 leading-tight truncate"></span>
         <span data-${prefix}-unlock-pct class="font-telemetry text-amber-200 font-bold shrink-0">0%</span>
       </div>
-      <div class="h-2 w-full rounded-full bg-slate-950 border border-slate-700/60 overflow-hidden">
+      <div class="h-1.5 w-full rounded-full bg-slate-950 border border-slate-700/60 overflow-hidden">
         <div data-${prefix}-unlock-bar class="h-full bg-gradient-to-r from-cyan-400 to-amber-300 transition-[width] duration-700 ease-out" style="width:0%"></div>
       </div>
     </div>
-    <button type="button" data-${prefix}-double class="hidden mx-auto min-h-[36px] mb-2 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display text-[11px] font-bold tracking-wide cursor-pointer whitespace-nowrap transition-colors">
+    <button type="button" data-${prefix}-double class="hidden mx-auto min-h-[34px] mb-1.5 px-4 rounded-xl bg-amber-400 hover:bg-amber-300 border border-amber-200 text-slate-950 font-display text-[11px] font-bold tracking-wide cursor-pointer whitespace-nowrap transition-colors">
       🎬 2× Coins (+0)
     </button>
   `;

@@ -53,6 +53,7 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
       uRippleSpan: { value: 128.0 },
       uUseRipple: { value: 0.0 },
       uHdrLinear: { value: 0.0 },
+      uSunVis: { value: 1.0 },
     },
     vertexShader: OCEAN_VERT,
     fragmentShader: OCEAN_FRAG,
@@ -170,13 +171,14 @@ export function createOceanSystem(scene, seabedTexture, initialQuality = 'low', 
     }
   }
 
-  function update(time, focusPos, fogColor, fogNear, submergeFactor, camPos = focusPos, fogFar = 1200, camFar = 2200, forceUw = false) {
+  function update(time, focusPos, fogColor, fogNear, submergeFactor, camPos = focusPos, fogFar = 1200, camFar = 2200, forceUw = false, subDepth = 0) {
     const step = OCEAN_SIZE / currentSegs;
     // Snap ocean plane to camera XZ grid every frame (world-space UVs make snapping invisible)
     oceanMesh.position.set(Math.floor(camPos.x / step) * step, 0, Math.floor(camPos.z / step) * step);
     seabed.position.set(Math.floor(camPos.x / 50) * 50, SEABED_Y, Math.floor(camPos.z / 50) * 50);
 
-    sky.update(time, camPos, camFar, forceUw, submergeFactor);
+    sky.update(time, camPos, camFar, forceUw, submergeFactor, subDepth);
+    oceanMat.uniforms.uSunVis.value = (forceUw || camPos.y < 0.0 || subDepth > 2.0) ? 0.0 : 1.0;
 
     oceanMat.uniforms.uTime.value = time;
     colorToSrgbVec3(fogColor, oceanMat.uniforms.uFogColorSrgb.value);

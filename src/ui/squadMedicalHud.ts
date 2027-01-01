@@ -81,7 +81,7 @@ export function createSquadMedicalHud(parentEl: HTMLElement, cb: SquadMedicalHud
       </div>
     </div>
 
-    <div data-sm-knock class="pointer-events-auto hidden fixed left-1/2 bottom-[max(1.25rem,env(safe-area-inset-bottom))] -translate-x-1/2 flex flex-col items-center gap-1.5">
+    <div data-sm-knock class="pointer-events-auto hidden fixed left-1/2 bottom-[max(5.8rem,calc(env(safe-area-inset-bottom)+5.4rem))] -translate-x-1/2 flex flex-col items-center gap-1.5">
       <div data-sm-rescuer class="hidden px-2.5 py-0.5 rounded-[4px] bg-[#041522]/92 border border-cyan-300/65 font-display text-[11px] font-bold text-cyan-100 whitespace-nowrap"></div>
       <div class="flex items-center gap-2 px-3.5 py-1.5 rounded-lg bg-[#2a0a0e]/94 border border-red-400/80 shadow-2xl">
         <span data-sm-knock-txt class="font-display text-xs font-bold text-red-100 tabular-nums whitespace-nowrap">KNOCKED · 30s</span>
@@ -116,9 +116,9 @@ export function createSquadMedicalHud(parentEl: HTMLElement, cb: SquadMedicalHud
     helpBtn.textContent = isPc ? '[E] Call for Help' : 'Call for Help';
   };
   rt.listen(window, 'pelagic:inputmode', ((e: CustomEvent) => { isPc = e.detail === 'pc'; syncPcHints(); }) as EventListener);
-  rt.listen(bdBtn, 'pointerdown', (e) => { e.stopPropagation(); cb.onBandage(); });
-  rt.listen(helpBtn, 'pointerdown', (e) => { e.stopPropagation(); cb.onCallHelp(); });
-  rt.listen(ctxBtn, 'pointerdown', (e) => { e.stopPropagation(); cb.onContextHold(true); cb.onContextTap(); });
+  rt.listen(bdBtn, 'pointerdown', (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); cb.onBandage(); });
+  rt.listen(helpBtn, 'pointerdown', (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); cb.onCallHelp(); });
+  rt.listen(ctxBtn, 'pointerdown', (e) => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); cb.onContextHold(true); cb.onContextTap(); });
   rt.listen(window, 'pointerup', () => cb.onContextHold(false));
   rt.listen(window, 'pointercancel', () => cb.onContextHold(false));
   syncPcHints();

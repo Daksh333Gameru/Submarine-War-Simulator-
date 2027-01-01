@@ -152,7 +152,7 @@ export function createSkySystem(scene: THREE.Scene, initialQuality: OceanQuality
     skyMat.uniforms.uHdrLinear.value = hdrLinear ? 1.0 : 0.0;
   }
 
-  function update(time: number, camPos: THREE.Vector3, camFar: number, forceUnderwater = false, externalSubmerge?: number) {
+  function update(time: number, camPos: THREE.Vector3, camFar: number, forceUnderwater = false, externalSubmerge?: number, subDepth = 0) {
     syncRadius(camFar);
     skyDome.position.copy(camPos);
     skyMat.uniforms.uTime.value = time;
@@ -164,7 +164,8 @@ export function createSkySystem(scene: THREE.Scene, initialQuality: OceanQuality
     uwBlend += (targetSub - uwBlend) * (wantUw ? 0.28 : 0.18);
     if (Math.abs(targetSub - uwBlend) < 0.005) uwBlend = targetSub;
     skyMat.uniforms.uSubmerge.value = uwBlend;
-    skyMat.uniforms.uSunVis.value = (wantUw || camPos.y < 0.25) ? 0.0 : Math.max(0.0, 1.0 - uwBlend * 1.4);
+    const sunVis = (wantUw || camPos.y < 0.0 || subDepth > 2.0) ? 0.0 : Math.max(0.0, 1.0 - uwBlend * 1.4);
+    skyMat.uniforms.uSunVis.value = sunVis;
 
     // Enforce exact horizon/underwater fog on scene.fog and scene.background when underwater switch applies
     if (forceUnderwater || camPos.y < UNDERWATER_SWITCH_Y) {

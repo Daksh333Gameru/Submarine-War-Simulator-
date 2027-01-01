@@ -72,7 +72,7 @@ export function createSubBoarderPool(parent: THREE.Group, isLosBlocked: (ax: num
     }
   }
 
-  function pushSeparation(b: BoarderEntity, px: number, pz: number) {
+  function pushSeparation(b: BoarderEntity, px: number, pz: number, prevX = b.x, prevZ = b.z) {
     for (let c = 0; c < CONSOLE_CLEAR.length; c++) {
       const [cx, cz, rad] = CONSOLE_CLEAR[c], dx = b.x - cx, dz = b.z - cz, d = Math.hypot(dx, dz);
       if (d < rad) { const k = rad / Math.max(0.01, d); b.x = cx + (d > 0.01 ? dx * k : rad); b.z = cz + (d > 0.01 ? dz * k : 0); }
@@ -90,7 +90,7 @@ export function createSubBoarderPool(parent: THREE.Group, isLosBlocked: (ax: num
       const k = MIN_SEP_PLAYER / Math.max(0.01, pd);
       b.x = px + (pd > 0.01 ? pdx * k : 0); b.z = pz + (pd > 0.01 ? pdz * k : MIN_SEP_PLAYER);
     }
-    const cl = resolveInteriorMove(b.x, b.z, b.x, b.z, closedBuf); b.x = cl.x; b.z = cl.z;
+    const cl = resolveInteriorMove(prevX, prevZ, b.x, b.z, closedBuf); b.x = cl.x; b.z = cl.z;
   }
 
   function pickBestTarget(b: BoarderEntity, targets: readonly SquadTarget[]): SquadTarget | null {
@@ -126,7 +126,7 @@ export function createSubBoarderPool(parent: THREE.Group, isLosBlocked: (ax: num
       if (Math.hypot(sx - b.x, sz - b.z) <= radius) {
         b.alertTimer = 4.0; b.threatX = sx; b.threatZ = sz;
         b.targetYaw = Math.atan2(sx - b.x, sz - b.z);
-        if (b.state === 'COVER' && b.timer > 0.45) b.timer = 0.35;
+        if (b.state === 'COVER' && b.timer > 0.35) b.timer = 0.25;
       }
     }
   }
@@ -134,12 +134,13 @@ export function createSubBoarderPool(parent: THREE.Group, isLosBlocked: (ax: num
   function applyDamage(idx: number, dmg: number, attackerX?: number, attackerZ?: number): { killed: boolean; hp: number } {
     const b = pool[idx]; if (!b || !b.alive || !b.spawned) return { killed: false, hp: 0 };
     b.hp = Math.max(0, b.hp - dmg); b.flinch = 1.0;
+    const dAtk = typeof attackerX === 'number' && typeof attackerZ === 'number' ? Math.hypot(attackerX - b.x, attackerZ - b.z) : 99;
     if (typeof attackerX === 'number' && typeof attackerZ === 'number') {
       b.alertTimer = 5.0; b.threatX = attackerX; b.threatZ = attackerZ;
       b.targetYaw = Math.atan2(attackerX - b.x, attackerZ - b.z);
     }
     if (b.hp <= 0) { b.alive = false; return { killed: true, hp: 0 }; }
-    if (b.hp < b.maxHp * 0.5 && b.state === 'FIRE') { b.state = 'COVER'; b.timer = 0.85; b.crouchBlend = 0.85; }
+    if (dAtk >= 6.0 && b.hp < b.maxHp * 0.5 && b.state === 'FIRE') { b.state = 'COVER'; b.timer = 0.72; b.crouchBlend = 0.85; }
     return { killed: false, hp: b.hp };
   }
 
@@ -153,7 +154,7 @@ export function createSubBoarderPool(parent: THREE.Group, isLosBlocked: (ax: num
       if (spawnTimer <= 0) {
         const b = pool[spawnedCount];
         b.spawned = true; b.x = LADDER_FLOOR_X + (spawnedCount % 2 === 0 ? -0.22 : 0.22); b.z = LADDER_FLOOR_Z; b.y = 3.2;
-        b.lastPx = px; b.lastPz = pz; pushSeparation(b, px, pz);
+        b.lastPx = px; b.lastPz = pz; pushSeparation(b, px, pz, LADDER_FLOOR_X, LADDER_FLOOR_Z);
         b.state = 'DROP'; b.timer = 0.75; b.root.visible = true; b.root.position.set(b.x, b.y, b.z);
         spawnedCount++; spawnTimer = 1.42;
       }
@@ -173,6 +174,7 @@ export function createSubBoarderPool(parent: THREE.Group, isLosBlocked: (ax: num
         continue;
       }
       aliveCount++;
+      const prevX = b.x, prevZ = b.z;
       b.flinch = Math.max(0, b.flinch - dt * 5.5); b.recoil = Math.max(0, b.recoil - dt * 6.0);
       b.fireCd = Math.max(0, b.fireCd - dt); b.alertTimer = Math.max(0, b.alertTimer - dt);
       b.rig.muzzleMat.opacity = Math.max(0, b.rig.muzzleMat.opacity - dt * 9);
@@ -181,29 +183,35 @@ export function createSubBoarderPool(parent: THREE.Group, isLosBlocked: (ax: num
       if (b.state === 'DROP') {
         b.y = Math.max(0, b.y - 6.8 * dt); b.anim.crouchBlend = 0.65; b.anim.moveSpeed = 0;
         if (b.y <= 0.01) { b.y = 0; b.state = 'MOVE'; b.timer = 0.35; }
-        pushSeparation(b, px, pz); b.root.position.set(b.x, b.y, b.z); updateSoldierAnim(b.rig, b.anim, dt, elapsed); continue;
+        pushSeparation(b, px, pz, prevX, prevZ); b.root.position.set(b.x, b.y, b.z); updateSoldierAnim(b.rig, b.anim, dt, elapsed); continue;
       }
       const tgt = pickBestTarget(b, targets), lowHp = b.hp < b.maxHp * 0.5;
-      let moveSpd = 0;
+      let moveSpd = 0, snapRate = 12;
       if (tgt) {
-        const tx = b.alertTimer > 0 && b.targetId === 'player' ? b.threatX : tgt.x;
-        const tz = b.alertTimer > 0 && b.targetId === 'player' ? b.threatZ : tgt.z;
         b.targetId = tgt.id; b.targetYaw = Math.atan2(tgt.x - b.x, tgt.z - b.z);
         const dist = Math.hypot(tgt.x - b.x, tgt.z - b.z), blockedDoor = getDoorBetween(b.z, tgt.z);
         const los = !(blockedDoor >= 0 && doors[blockedDoor]?.sealed) && !isLosBlocked(b.x, 1.32, b.z, tgt.x, 1.25, tgt.z);
+        const closeFight = los && dist < 6.0;
+        if (closeFight) snapRate = 16;
+        const tx = !los && b.alertTimer > 0 && b.targetId === 'player' ? b.threatX : tgt.x;
+        const tz = !los && b.alertTimer > 0 && b.targetId === 'player' ? b.threatZ : tgt.z;
         if (b.state === 'BREACH_DOOR') {
           const d = doors[b.doorIdx];
           if (!d || !d.sealed) b.state = 'MOVE';
           else { b.targetYaw = Math.atan2(-b.x, d.z - b.z); b.timer -= dt; if (b.timer <= 0) { b.timer = 1.48; b.wantsDoorHit = b.doorIdx; b.recoil = 0.7; } }
         } else if (los && dist < 14.5) {
           b.timer -= dt;
-          if (b.state === 'MOVE' || b.state === 'COVER') {
+          if (closeFight && b.state !== 'FIRE') { b.state = 'FIRE'; b.burstLeft = 3 + (Math.random() < 0.5 ? 1 : 0); b.timer = 0.2; }
+          else if (b.state === 'MOVE' || b.state === 'COVER') {
             b.crouchBlend = THREE.MathUtils.damp(b.crouchBlend, lowHp || b.state === 'COVER' ? 0.85 : 0.45, 8, dt);
             if (b.timer <= 0) { b.state = 'FIRE'; b.burstLeft = 3 + (Math.random() < 0.5 ? 1 : 0); b.timer = 0.2; }
           } else if (b.state === 'FIRE') {
-            b.crouchBlend = THREE.MathUtils.damp(b.crouchBlend, lowHp ? 0.65 : 0.14, 8, dt);
-            if (b.fireCd <= 0 && b.burstLeft > 0) { b.wantsFire = true; b.burstLeft--; b.fireCd = difficulty === 'hard' ? 0.16 : 0.21; b.recoil = 0.78; b.rig.muzzleMat.opacity = 0.95; }
-            if (b.burstLeft <= 0) { b.state = 'COVER'; b.timer = (lowHp ? 1.35 : 0.95) + Math.random() * 0.45; }
+            b.crouchBlend = THREE.MathUtils.damp(b.crouchBlend, closeFight ? 0.12 : (lowHp ? 0.65 : 0.14), 8, dt);
+            if (b.fireCd <= 0 && b.burstLeft > 0) { b.wantsFire = true; b.burstLeft--; b.fireCd = difficulty === 'hard' ? 0.15 : 0.2; b.recoil = 0.78; b.rig.muzzleMat.opacity = 0.95; }
+            if (b.burstLeft <= 0) {
+              if (closeFight) { b.burstLeft = 3; b.fireCd = 0.42; }
+              else { b.state = 'COVER'; b.timer = (lowHp ? 1.2 : 0.85) + Math.random() * 0.4; }
+            }
           }
         } else {
           b.state = 'MOVE'; b.crouchBlend = THREE.MathUtils.damp(b.crouchBlend, 0, 8, dt);
@@ -217,9 +225,8 @@ export function createSubBoarderPool(parent: THREE.Group, isLosBlocked: (ax: num
           }
         }
       }
-      // Smooth ~0.25s aim snap toward active threat or sound source
-      b.yaw = wrapPi(b.yaw + wrapPi(b.targetYaw - b.yaw) * Math.min(1, dt * 12));
-      pushSeparation(b, px, pz);
+      b.yaw = wrapPi(b.yaw + wrapPi(b.targetYaw - b.yaw) * Math.min(1, dt * snapRate));
+      pushSeparation(b, px, pz, prevX, prevZ);
       b.root.position.set(b.x, 0, b.z); b.root.rotation.set(0, b.yaw, 0);
       b.anim.crouchBlend = b.crouchBlend; b.anim.moveSpeed = moveSpd;
       b.anim.peekLean = b.state === 'FIRE' ? 0.5 : 0; b.anim.recoil = b.recoil; b.anim.flinch = b.flinch; b.anim.defeatT = 0;

@@ -37,7 +37,7 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
   const root = document.createElement('div');
   root.className = 'fixed inset-0 z-[55] hidden items-center justify-center p-2 sm:p-3 bg-[#020c15]/94 touch-control';
   root.innerHTML = `
-    <div data-fs-card class="w-full max-w-[780px] flex flex-col tac-panel p-2.5 sm:p-4 text-slate-100 shadow-2xl touch-control" style="max-height:calc(100dvh - 24px);">
+    <div data-fs-card class="relative w-full max-w-[780px] flex flex-col tac-panel p-2.5 sm:p-4 text-slate-100 shadow-2xl touch-control" style="max-height:calc(100dvh - 18px);">
       <div class="flex items-center justify-between gap-2 border-b border-slate-700/60 pb-2 mb-2 shrink-0">
         <div class="flex items-center gap-2 min-w-0">
           <h2 class="font-display text-sm sm:text-lg font-bold uppercase tracking-[0.1em] text-white truncate">Fleet Shop</h2>
@@ -51,8 +51,8 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
       <div class="flex items-center gap-1.5 mb-2 shrink-0" role="tablist" aria-label="Shop Sections">
         ${TABS.map((t) => `<button type="button" role="tab" data-fs-tab="${t.id}" class="flex-1 min-h-[34px] px-1.5 rounded border text-[10px] sm:text-xs font-display font-bold uppercase tracking-wider transition-colors cursor-pointer whitespace-nowrap relative">${t.label}<span data-fs-badge="${t.id}" class="hidden ml-1 w-2 h-2 rounded-full bg-amber-300 align-middle"></span></button>`).join('')}
       </div>
-      <div data-fs-fb class="hidden mb-2 px-2.5 py-1 rounded border text-[11px] font-medium shrink-0"></div>
-      <div data-fs-body data-scrollable="true" class="flex-1 min-h-0 overflow-y-auto pr-1" style="touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(56,189,248,0.35) rgba(4,20,34,0.6);"></div>
+      <div data-fs-fb class="hidden pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-lg border text-[11px] font-medium shadow-xl whitespace-nowrap"></div>
+      <div data-fs-body data-scrollable="true" class="flex-1 min-h-0 overflow-y-auto pr-1 pb-6" style="touch-action:pan-y;-webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(56,189,248,0.35) rgba(4,20,34,0.6);"></div>
     </div>
   `;
   parentEl.appendChild(root);
@@ -62,17 +62,28 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
   const fbEl = q('[data-fs-fb]'), bodyEl = q('[data-fs-body]');
   const tabBtns = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-fs-tab]'));
   const contractDot = q('[data-fs-badge="contracts"]');
+  let cdTimer = 0;
+
+  function syncCdTimer() {
+    window.clearInterval(cdTimer); cdTimer = 0;
+    if (isOpen && activeTab === 'contracts') {
+      cdTimer = window.setInterval(() => {
+        if (!isOpen || activeTab !== 'contracts') { window.clearInterval(cdTimer); cdTimer = 0; return; }
+        const st = bodyEl.scrollTop; bodyEl.innerHTML = renderContractsTab(); bodyEl.scrollTop = st;
+      }, 1000);
+    }
+  }
 
   function toast(msg: string, isErr = false) {
     window.clearTimeout(feedbackTimer);
     fbEl.textContent = msg; fbEl.classList.toggle('hidden', !msg);
-    fbEl.style.borderColor = isErr ? 'rgba(248,113,113,0.55)' : 'rgba(52,211,153,0.55)';
-    fbEl.style.background = isErr ? 'rgba(127,29,29,0.35)' : 'rgba(6,78,59,0.35)';
+    fbEl.style.borderColor = isErr ? 'rgba(248,113,113,0.7)' : 'rgba(52,211,153,0.7)';
+    fbEl.style.background = isErr ? 'rgba(69,10,10,0.94)' : 'rgba(4,47,38,0.94)';
     fbEl.style.color = isErr ? '#fecaca' : '#a7f3d0';
     if (msg) feedbackTimer = window.setTimeout(() => fbEl.classList.add('hidden'), 2400);
   }
 
-  function render() {
+  function render(resetScroll = false) {
     const bal = getCoins(), claimable = getClaimableContractCount();
     coinsEl.textContent = bal.toLocaleString();
     contractDot.classList.toggle('hidden', claimable <= 0);
@@ -84,10 +95,13 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
         ? 'flex-1 min-h-[34px] px-1.5 rounded border text-[10px] sm:text-xs font-display font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap bg-cyan-400/20 border-cyan-300/70 text-cyan-100'
         : 'flex-1 min-h-[34px] px-1.5 rounded border text-[10px] sm:text-xs font-display font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap bg-[#061826] border-slate-700/60 text-slate-300 hover:text-white';
     }
+    const prevScroll = resetScroll ? 0 : bodyEl.scrollTop;
     if (activeTab === 'subs') bodyEl.innerHTML = renderSubmarinesTab(bal);
     else if (activeTab === 'upgrades') bodyEl.innerHTML = renderUpgradesTab(bal);
     else if (activeTab === 'crew') bodyEl.innerHTML = renderCrewTab(bal, activeRole);
     else bodyEl.innerHTML = renderContractsTab();
+    bodyEl.scrollTop = prevScroll;
+    syncCdTimer();
   }
 
   async function onBodyClick(e: Event) {
@@ -120,7 +134,7 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
       return;
     }
     const roleBtn = t.closest<HTMLButtonElement>('[data-crew-role]');
-    if (roleBtn) { activeRole = (roleBtn.getAttribute('data-crew-role') as CrewRole) || 'helmsman'; onClickSound?.('tap'); render(); return; }
+    if (roleBtn) { activeRole = (roleBtn.getAttribute('data-crew-role') as CrewRole) || 'helmsman'; onClickSound?.('tap'); render(true); return; }
     const trnBtn = t.closest<HTMLButtonElement>('[data-crew-train]');
     if (trnBtn && !trnBtn.disabled) {
       const r = trnBtn.getAttribute('data-crew-train') as CrewRole;
@@ -157,21 +171,21 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
     const dropBtn = t.closest<HTMLButtonElement>('[data-supply-drop]');
     if (dropBtn && !dropBtn.disabled && canClaimSupplyDrop()) {
       busyAd = true; const ok = await showRewardedAd('supply_drop'); busyAd = false;
-      if (ok) { markSupplyDropClaimed(); const bal = addCoins(SUPPLY_DROP_COINS); onClickSound?.('confirm'); toast(`+${SUPPLY_DROP_COINS} Coins delivered!`); onChange?.(bal); render(); }
-      else toast('Ad did not finish — no reward granted.', true);
+      if (ok && canClaimSupplyDrop()) { markSupplyDropClaimed(); const bal = addCoins(SUPPLY_DROP_COINS); onClickSound?.('confirm'); toast(`+${SUPPLY_DROP_COINS} Coins delivered!`); onChange?.(bal); render(); }
+      else if (!ok) toast('Ad did not finish — no reward granted.', true);
     }
   }
 
   function open(forcedTab?: FleetShopTab) {
     activeTab = forcedTab || (getClaimableContractCount() > 0 ? 'contracts' : 'upgrades');
-    isOpen = true; fbEl.classList.add('hidden'); render();
+    isOpen = true; fbEl.classList.add('hidden'); render(true);
     root.classList.remove('hidden', 'settings-backdrop-out'); root.classList.add('flex', 'settings-backdrop-in');
     card.classList.remove('settings-card-out'); void card.offsetWidth; card.classList.add('settings-card-in');
     onOpenChange?.(true);
   }
   function close() {
     if (!isOpen) return;
-    isOpen = false; window.clearTimeout(feedbackTimer);
+    isOpen = false; window.clearTimeout(feedbackTimer); window.clearInterval(cdTimer); cdTimer = 0;
     root.classList.add('hidden'); root.classList.remove('flex', 'settings-backdrop-in', 'settings-backdrop-out');
     onOpenChange?.(false);
   }
@@ -181,7 +195,7 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
   const onBackdrop = (e: MouseEvent) => { if (e.target === root) close(); };
   const onKey = (e: KeyboardEvent) => { if (isOpen && e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
   const tabListeners = tabBtns.map((b) => {
-    const fn = () => { activeTab = (b.getAttribute('data-fs-tab') as FleetShopTab) || 'upgrades'; onClickSound?.('tap'); render(); };
+    const fn = () => { activeTab = (b.getAttribute('data-fs-tab') as FleetShopTab) || 'upgrades'; onClickSound?.('tap'); render(true); };
     b.addEventListener('click', fn); return [b, fn] as const;
   });
   root.addEventListener('pointerdown', onStop); root.addEventListener('click', onBackdrop);
@@ -192,7 +206,7 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
   return {
     open, close, refresh: () => { if (isOpen) render(); }, isOpen: () => isOpen,
     dispose() {
-      window.clearTimeout(feedbackTimer);
+      window.clearTimeout(feedbackTimer); window.clearInterval(cdTimer); cdTimer = 0;
       root.removeEventListener('pointerdown', onStop); root.removeEventListener('click', onBackdrop);
       closeBtn.removeEventListener('click', close); bodyEl.removeEventListener('click', onBodyClick);
       bodyEl.removeEventListener('touchmove', onStopTouch);

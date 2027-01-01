@@ -55,7 +55,7 @@ export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
     state.phase = phase; state.hatchHp = Math.max(0, Math.round(hatchHp));
     state.hatchBroken = phase === 'INTERIOR_RAID' || phase === 'PATCH_REQUIRED';
     state.siegeTimeLeft = phase === 'HATCH_SIEGE' ? Math.max(0, SIEGE_TOTAL_SEC - siegeElapsed) : 0;
-    state.c4Armed = phase === 'HATCH_SIEGE' && siegeElapsed >= C4_START_SEC;
+    state.c4Armed = phase === 'INTERIOR_RAID' && state.hatchHp <= 0;
     state.hasRifle = hasRifle; state.patchProgress01 = Math.min(1, patchProgress / PATCH_DURATION_SEC);
     state.backupGrab01 = Math.min(1, backupProgress / BACKUP_GRAB_SEC); state.ballastBlown = ballastBlown;
     return state;

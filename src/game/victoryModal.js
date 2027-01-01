@@ -12,39 +12,39 @@ export function createVictoryModal(parentEl, options = {}) {
   let isOpen = false, closeTimer = 0, lastEarned = 0, doubled = false;
 
   const root = document.createElement('div');
-  root.className = 'fixed inset-0 z-40 hidden items-center justify-center p-3 bg-[#020c15]/94 touch-control';
+  root.className = 'fixed inset-0 z-40 hidden items-center justify-center p-2 bg-[#020c15]/94 touch-control';
   root.innerHTML = `
-    <div data-victory-card class="w-full max-w-[420px] hud-panel rounded-2xl p-4 sm:p-5 text-slate-100 shadow-2xl border border-slate-300/20" style="max-height:calc(100dvh - 24px);overflow-y:auto;touch-action:pan-y;">
-      <div class="flex items-center justify-between gap-3 border-b border-slate-700/60 pb-3 mb-3">
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center justify-center shrink-0">${ICON_TROPHY}</div>
+    <div data-victory-card data-scrollable="true" class="w-full max-w-[430px] hud-panel rounded-2xl p-2.5 sm:p-3.5 text-slate-100 shadow-2xl border border-slate-300/20" style="max-height:calc(100dvh - 16px);overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-700/60 pb-2 mb-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-400/35 flex items-center justify-center shrink-0">${ICON_TROPHY}</div>
           <div class="min-w-0">
-            <h2 data-vic-title class="font-display text-lg sm:text-xl font-bold tracking-wide text-white leading-tight">Victory</h2>
-            <p data-vic-sub class="text-[11px] sm:text-xs text-cyan-200/80">All enemy ships sunk</p>
+            <h2 data-vic-title class="font-display text-base sm:text-lg font-bold tracking-wide text-white leading-tight">Victory</h2>
+            <p data-vic-sub class="text-[10px] sm:text-xs text-cyan-200/80 truncate">All enemy ships sunk</p>
           </div>
         </div>
-        <span data-vic-diff class="px-2.5 py-0.5 rounded-lg border text-xs font-display font-bold tracking-wide shrink-0">Normal</span>
+        <span data-vic-diff class="px-2 py-0.5 rounded-lg border text-[11px] font-display font-bold tracking-wide shrink-0">Normal</span>
       </div>
 
-      <div class="grid grid-cols-3 gap-2 mb-3 text-center">
-        <div class="rounded-xl bg-[#051624]/85 border border-slate-700/55 py-2 px-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-400">Sunk</div><div data-vic-sunk class="font-telemetry text-sm font-semibold text-white">0 / 0</div></div>
-        <div class="rounded-xl bg-[#051624]/85 border border-slate-700/55 py-2 px-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-400">Time</div><div data-vic-time class="font-telemetry text-sm font-semibold text-cyan-200">00:00</div></div>
-        <div class="rounded-xl bg-[#051624]/85 border border-slate-700/55 py-2 px-1.5"><div class="text-[10px] uppercase tracking-wider text-slate-400">Ship Health Left</div><div data-vic-dmg class="font-telemetry text-sm font-semibold text-emerald-300">100%</div></div>
+      <div class="grid grid-cols-3 gap-1.5 mb-2 text-center">
+        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div class="text-[9px] uppercase tracking-wider text-slate-400">Sunk</div><div data-vic-sunk class="font-telemetry text-xs sm:text-sm font-semibold text-white">0 / 0</div></div>
+        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div class="text-[9px] uppercase tracking-wider text-slate-400">Time</div><div data-vic-time class="font-telemetry text-xs sm:text-sm font-semibold text-cyan-200">00:00</div></div>
+        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div data-vic-hp-lbl class="text-[9px] uppercase tracking-wider text-slate-400 leading-tight">Sub Health Left</div><div data-vic-dmg class="font-telemetry text-xs sm:text-sm font-semibold text-emerald-300">100%</div></div>
       </div>
 
-      <div class="rounded-xl bg-[#051624]/85 border border-slate-700/60 p-3 mb-3 space-y-1.5 text-xs sm:text-sm">
+      <div class="rounded-xl bg-[#051624]/85 border border-slate-700/60 p-2 sm:p-2.5 mb-2 space-y-1 text-[11px] sm:text-xs">
         <div class="flex items-center justify-between text-slate-300"><span data-vic-sink-label>Ships Sunk</span><span data-vic-sink-coins class="font-telemetry font-semibold text-amber-200">+0</span></div>
         <div class="flex items-center justify-between text-slate-300"><span data-vic-bonus-label>Victory Bonus</span><span data-vic-bonus-coins class="font-telemetry font-semibold text-amber-200">+0</span></div>
-        <div class="flex items-center justify-between border-t border-slate-700/60 pt-1.5 font-semibold text-white"><span>Total Earned</span><span data-vic-total class="font-telemetry text-amber-300">+0</span></div>
-        <div class="flex items-center justify-between text-[11px] sm:text-xs text-slate-400"><span>New Balance</span><span data-vic-balance class="font-telemetry font-semibold text-slate-100">0</span></div>
+        <div class="flex items-center justify-between border-t border-slate-700/60 pt-1 font-semibold text-white"><span>Total Earned</span><span data-vic-total class="font-telemetry text-amber-300">+0</span></div>
+        <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400"><span>New Balance</span><span data-vic-balance class="font-telemetry font-semibold text-slate-100">0</span></div>
       </div>
 
       ${buildResultUnlockHtml('vic')}
 
-      <div class="grid grid-cols-3 gap-2">
-        <button type="button" data-vic-menu class="min-h-[42px] px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/55 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap">Main Menu</button>
-        <button type="button" data-vic-shop class="min-h-[42px] px-2 rounded-xl bg-[#0a263b] hover:bg-[#10344f] border border-cyan-400/35 text-xs font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap">Shop</button>
-        <button type="button" data-vic-again class="min-h-[42px] px-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap">Play Again</button>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button type="button" data-vic-menu class="min-h-[38px] px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/55 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap">Main Menu</button>
+        <button type="button" data-vic-shop class="min-h-[38px] px-2 rounded-xl bg-[#0a263b] hover:bg-[#10344f] border border-cyan-400/35 text-xs font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap">Shop</button>
+        <button type="button" data-vic-again class="min-h-[38px] px-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap">Play Again</button>
       </div>
     </div>
   `;
@@ -52,7 +52,7 @@ export function createVictoryModal(parentEl, options = {}) {
 
   const q = (sel) => root.querySelector(sel);
   const card = q('[data-victory-card]'), diffEl = q('[data-vic-diff]'), sunkEl = q('[data-vic-sunk]');
-  const timeEl = q('[data-vic-time]'), dmgEl = q('[data-vic-dmg]'), sinkLabelEl = q('[data-vic-sink-label]');
+  const timeEl = q('[data-vic-time]'), dmgEl = q('[data-vic-dmg]'), hpLblEl = q('[data-vic-hp-lbl]'), sinkLabelEl = q('[data-vic-sink-label]');
   const sinkCoinsEl = q('[data-vic-sink-coins]'), bonusCoinsEl = q('[data-vic-bonus-coins]');
   const totalEl = q('[data-vic-total]'), balanceEl = q('[data-vic-balance]');
   const dblBtn = q('[data-vic-double]'), menuBtn = q('[data-vic-menu]'), shopBtn = q('[data-vic-shop]'), againBtn = q('[data-vic-again]');
@@ -63,9 +63,10 @@ export function createVictoryModal(parentEl, options = {}) {
     if (tEl) tEl.textContent = stats.title || 'Victory';
     if (sEl) sEl.textContent = stats.subtitle || 'All enemy ships sunk';
     diffEl.textContent = stats.label || 'Normal';
-    diffEl.className = `px-2.5 py-0.5 rounded-lg border text-xs font-display font-bold tracking-wide shrink-0 ${stats.badgeClass || 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'}`;
+    diffEl.className = `px-2 py-0.5 rounded-lg border text-[11px] font-display font-bold tracking-wide shrink-0 ${stats.badgeClass || 'bg-cyan-500/20 text-cyan-200 border-cyan-400/40'}`;
     sunkEl.textContent = `${stats.sunk} / ${stats.total}`;
     timeEl.textContent = stats.timeText || '00:00';
+    if (hpLblEl) hpLblEl.textContent = stats.healthLabel || 'Sub Health Left';
     dmgEl.textContent = `${Math.max(0, Math.min(100, 100 - Math.round(stats.damageTaken || 0)))}%`;
     const p = stats.payout || { sunk: stats.sunk || 0, sinkRate: 0, sinkCoins: 0, bonusCoins: 0, total: 0 };
     lastEarned = Math.max(0, Math.floor(p.total || 0));

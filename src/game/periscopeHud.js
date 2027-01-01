@@ -50,6 +50,8 @@ export function createPeriscopeHud(parentEl, options = {}) {
       </div>
       <div data-scope-hit class="hidden px-3 py-1 rounded-[4px] bg-emerald-950/92 border border-emerald-400/85 font-display text-xs font-bold text-emerald-200 whitespace-nowrap shadow-lg">HIT! -34%</div>
       <div data-scope-msl class="hidden px-3 py-1 rounded-[4px] bg-amber-950/92 border border-amber-400/85 font-display text-[11px] font-bold text-amber-100 whitespace-nowrap animate-pulse"></div>
+      <div data-scope-rhib class="hidden px-3 py-0.5 rounded-[4px] bg-[#1a0a0d]/92 border border-red-400/75 font-display text-[10px] sm:text-[11px] font-bold text-red-100 whitespace-nowrap shadow-lg"></div>
+      <div data-scope-alert class="hidden px-3 py-0.5 rounded-[4px] bg-[#041320]/92 border border-cyan-300/50 font-telemetry text-[10px] sm:text-[11px] text-cyan-50 text-center max-w-[min(86vw,400px)] shadow-lg"></div>
     </div>
 
     <div data-scope-deep class="hidden opacity-0 pointer-events-none transition-opacity duration-300 fixed bottom-[max(1.1rem,calc(env(safe-area-inset-bottom)+0.9rem))] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-2.5 py-1 tac-panel whitespace-nowrap">
@@ -96,7 +98,8 @@ export function createPeriscopeHud(parentEl, options = {}) {
   const els = {
     tint: q('[data-scope-tint]'), brg: q('[data-scope-brg]'), rel: q('[data-scope-rel]'), dep: q('[data-scope-dep]'),
     lockBox: q('[data-scope-lock]'), dist: q('[data-scope-dist]'), ehpBar: q('[data-scope-ehp-bar]'), ehpPct: q('[data-scope-ehp-pct]'),
-    hit: q('[data-scope-hit]'), msl: q('[data-scope-msl]'), reticleRing: q('[data-reticle-ring]'), leadPip: q('[data-scope-lead]'),
+    hit: q('[data-scope-hit]'), msl: q('[data-scope-msl]'), rhib: q('[data-scope-rhib]'), alert: q('[data-scope-alert]'),
+    reticleRing: q('[data-reticle-ring]'), leadPip: q('[data-scope-lead]'),
     deepBox: q('[data-scope-deep]'), deepTxt: q('[data-scope-deep-txt]'), surfaceBtn: q('[data-scope-surface]'),
     diveBtn: q('[data-scope-dive]'), zoomBtn: q('[data-scope-zoom]'), exitBtn: q('[data-scope-exit]'),
     torpBtn: q('[data-wpn-torp]'), mslBtn: q('[data-wpn-msl]'), fireBtn: q('[data-scope-fire]'), fireLbl: q('[data-scope-fire-lbl]'),
@@ -118,8 +121,13 @@ export function createPeriscopeHud(parentEl, options = {}) {
     els.hints.classList.toggle('lg:block', !isTouch);
   }
   const setControlMode = (mode) => { isTouch = mode === 'touch'; applyButtonLabels(); };
-  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; clearTimeout(hitTimer); els.hit.classList.add('hidden'); els.leadPip.classList.add('hidden'); els.deepBox.classList.add('hidden'); els.msl.classList.add('hidden'); } }
+  function setVisible(next) { visible = Boolean(next); root.classList.toggle('hidden', !visible); if (!visible) { risingTo4 = false; clearTimeout(hitTimer); els.hit.classList.add('hidden'); els.leadPip.classList.add('hidden'); els.deepBox.classList.add('hidden'); els.msl.classList.add('hidden'); els.rhib.classList.add('hidden'); els.alert.classList.add('hidden'); } }
   function setMissileWarning(text) { els.msl.classList.toggle('hidden', !text || !visible); if (text && visible) els.msl.textContent = text; }
+  function setSurfaceThreat(boatText, alertText) {
+    const showB = Boolean(boatText && visible); els.rhib.classList.toggle('hidden', !showB); if (showB) els.rhib.textContent = boatText;
+    const deduped = alertText && !(showB && /^enemy boat searching/i.test(alertText)) ? alertText : '';
+    const showA = Boolean(deduped && visible); els.alert.classList.toggle('hidden', !showA); if (showA) els.alert.textContent = deduped;
+  }
   function showHitConfirm(pct, isMissile = false, sunk = false) {
     if (!visible) return;
     els.hit.textContent = sunk ? 'SHIP SUNK!' : `${isMissile ? 'MISSILE ' : ''}HIT! -${Math.max(1, Math.round(pct))}%`;
@@ -191,7 +199,7 @@ export function createPeriscopeHud(parentEl, options = {}) {
   els.fireBtn.addEventListener('pointerdown', onFireDown);
 
   return {
-    setVisible, setControlMode, setMissileWarning, showHitConfirm, getWeaponMode: () => weaponMode, isVisible: () => visible, sync,
+    setVisible, setControlMode, setMissileWarning, setSurfaceThreat, showHitConfirm, getWeaponMode: () => weaponMode, isVisible: () => visible, sync,
     dispose() {
       clearTimeout(hitTimer);
       els.exitBtn.removeEventListener('click', onExitClick);

@@ -98,16 +98,16 @@ export function renderCrewCardHtml(
     .join('');
 
   return `
-    <div class="flex flex-col h-full min-h-0 p-2 sm:p-2.5 rounded-[4px] border ${cardBorder}">
-      <div class="flex-1 min-h-0 space-y-1.5 sm:space-y-2">
+    <div class="flex flex-col h-full shrink-0 p-2 sm:p-2.5 rounded-[4px] border ${cardBorder}">
+      <div class="flex-1 space-y-1.5">
         <div class="flex items-center justify-between gap-1.5 border-b border-slate-700/50 pb-1">
           <div class="font-display text-xs sm:text-sm font-bold text-white uppercase tracking-wide leading-tight truncate">${profile.name}</div>
           <span class="text-[9px] font-telemetry uppercase tracking-wider px-1.5 py-0.5 rounded-[2px] bg-slate-950/85 border border-slate-700/50 text-slate-300 shrink-0">${equipped ? 'Active' : owned ? 'Owned' : `${profile.costCoins}`}</span>
         </div>
-        <div class="space-y-1 sm:space-y-1.5">${statsHtml}</div>
+        <div class="space-y-1">${statsHtml}</div>
       </div>
       <div class="mt-auto shrink-0 pt-2">
-        <button type="button" data-crew-action="${profile.id}" ${disabledAttr} class="w-full min-h-[36px] sm:min-h-[38px] px-2 rounded-[3px] text-[11px] sm:text-xs uppercase tracking-wider transition-colors whitespace-nowrap ${btnClass}">
+        <button type="button" data-crew-action="${profile.id}" ${disabledAttr} class="w-full min-h-[34px] sm:min-h-[36px] px-2 rounded-[3px] text-[11px] sm:text-xs uppercase tracking-wider transition-colors whitespace-nowrap ${btnClass}">
           ${btnLabel}
         </button>
       </div>
