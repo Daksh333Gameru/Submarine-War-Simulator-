@@ -72,7 +72,9 @@ export function createMedicalSystem(cb: MedicalCallbacks = {}) {
   const getTotalMedkits = () => belt.medkits + locker.medkits;
 
   function resetMembers() {
-    for (let i = 0; i < 4; i++) { const m = squad[i]; m.hp = 100; m.maxHp = 100; m.downed = false; m.bledOut = false; m.bleedoutSec = BLEEDOUT_SEC; m.reviveProgress = 0; m.reviverIdx = -1; m.standGrace = 0; }
+    let maxP = 100;
+    try { maxP = (window as any).__swsPlayerMaxHp || 100; } catch { /* noop */ }
+    for (let i = 0; i < 4; i++) { const m = squad[i], cap = i === 0 ? maxP : 100; m.hp = cap; m.maxHp = cap; m.downed = false; m.bledOut = false; m.bleedoutSec = BLEEDOUT_SEC; m.reviveProgress = 0; m.reviverIdx = -1; m.standGrace = 0; }
     bandageTimer = 0; bandaging = false; healPulse = 0; playerReviveTarget = -1; heartbeatTimer = 0; setMuffled(false);
   }
   function resetMatch(nextDiff = 'normal') {

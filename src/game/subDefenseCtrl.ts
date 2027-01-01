@@ -13,6 +13,8 @@ import type { SquadMedicalHud } from '../ui/squadMedicalHud.ts';
 import { FIRST_AID_WORLD_POS } from '../interior/firstAidBox.ts';
 import { recordRaidRepelled } from '../weapons/gunSkins.ts';
 import { getActiveSkinPerks } from '../weapons/skinApplier.ts';
+import { trackContractEvent } from '../shop/contracts.ts';
+import { getFleetPerks } from '../shop/shopState.ts';
 
 export interface SubDefenseDeps {
   container: HTMLElement; worldScene: any; interior: any; audio: any; domElement: HTMLElement;
@@ -141,7 +143,7 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
       if (combat.isEquipped()) { const eo = combat.getEyeOffset(), ro = combat.getRecoilOffsets(); interior.camera.position.y += eo; interior.camera.rotation.x += ro.pitch; interior.camera.rotation.y += ro.yaw; }
     }
     if (deps.healthBars && interior.isActive() && !opts.inPeriscope && combat.needsCrewPoses()) combat.pushHealthBars(deps.healthBars, interior.camera);
-    if (cRes.cleared) { siege.onBoardersCleared(); repelledTimer = 3.2; const rep = recordRaidRepelled(), rwd = Math.round(350 * getActiveSkinPerks().coinBonusMult), bal = addCoins(rwd); showCoinToast(container, rwd); deps.onSyncCoins?.(bal); if (rep.unlockedKraken) showAlert('Unlocked: Crimson Kraken Skin!', 4.2); }
+    if (cRes.cleared) { siege.onBoardersCleared(); repelledTimer = 3.2; const rep = recordRaidRepelled(), rwd = Math.round(350 * getActiveSkinPerks().coinBonusMult * getFleetPerks().coinMult), bal = addCoins(rwd); showCoinToast(container, rwd); deps.onSyncCoins?.(bal); if (rep.unlockedKraken) showAlert('Unlocked: Crimson Kraken Skin!', 4.2); trackContractEvent('repel_raid', 1); }
     if (cRes.crewLost && !onCrewLostFired) { onCrewLostFired = true; deps.onCrewLost?.(); }
 
     let promptText = '', promptProgress01 = 0, doorPromptText = '', wpVisible = false, wpLabel = '';

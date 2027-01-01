@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { buildSubmarineModel } from './submarineModel.js';
 import { getWaveHeight } from './ocean.js';
 import { sampleHullBuoyancy } from '../graphics/oceanMath.ts';
+import { getFleetPerks } from '../shop/shopState.ts';
 
 const MAX_AHEAD_SPEED = 13.4;   // ~26 knots (m/s)
 const MAX_ASTERN_SPEED = -5.6;  // ~11 knots astern (m/s)
@@ -91,7 +92,8 @@ export function createSubmarine(scene, hullTextures) {
     const speedRatio = Math.min(1, Math.abs(state.speed) / 8.5);
     const turnAuthority = Math.max(MIN_TURN_FLOW, speedRatio);
     const reverseSign = state.speed < -0.5 ? -0.65 : 1.0;
-    const yawRate = -state.rudder * 0.44 * turnAuthority * reverseSign * (input.turnRateScale || 1.0);
+    const fp = getFleetPerks();
+    const yawRate = -state.rudder * 0.44 * turnAuthority * reverseSign * (input.turnRateScale || 1.0) * fp.subTurnMult;
     state.heading += yawRate * dt;
 
     // 4. Depth, 4-point wave buoyancy, and dive pitch
@@ -101,7 +103,7 @@ export function createSubmarine(scene, hullTextures) {
       : SURFACE_TRIM_Y - state.depthTarget;
 
     const yError = targetY - state.position.y;
-    const dScale = input.depthRateScale || 1.0;
+    const dScale = (input.depthRateScale || 1.0) * fp.subDiveMult;
     const maxVerticalVel = (3.8 + Math.abs(state.speed) * 0.22) * dScale;
     const verticalVel = THREE.MathUtils.clamp(yError * 0.85 * dScale, -maxVerticalVel, maxVerticalVel);
     state.position.y = THREE.MathUtils.clamp(
@@ -173,6 +175,7 @@ export function createSubmarine(scene, hullTextures) {
     abandon,
     hideSunk,
     reset,
+    applySubTheme: (theme) => { if (parts.applySubTheme) parts.applySubTheme(theme); },
     getHeadingDegrees,
     getSpeedKnots,
     MAX_DEPTH_M,

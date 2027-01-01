@@ -8,8 +8,8 @@ import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 import type { HealthBarSystem } from '../ui/healthBarSystem.ts';
 import { buildSubDefenseProps, collectInteriorObstacles, createInitialDoors, isEffectivelyVisible } from './subInteriorGeo.ts';
 import type { MedicalSystem } from './medicalSystem.ts'; import type { SquadReviveAi, EnemyLite } from './squadReviveAi.ts';
-import { getEquippedSkinId, subscribeGunSkinChange } from '../weapons/gunSkins.ts'; import { applySkinToFpsCarbine, getActiveSkinPerks } from '../weapons/skinApplier.ts';
-
+import { getEquippedSkinId, subscribeGunSkinChange } from '../weapons/gunSkins.ts'; import { applySkinToFpsCarbine, getActiveSkinPerks } from '../weapons/skinApplier.ts'; import { getFleetPerks, recordPartialEvent } from '../shop/shopState.ts'; import { trackContractEvent } from '../shop/contracts.ts';
+const getPerks = () => { const s = getActiveSkinPerks(), f = getFleetPerks(); return { ...s, magSize: s.magSize + f.magBonus, adsReloadMult: s.adsReloadMult * f.adsReloadMult, headshotMult: s.headshotMult * f.headshotMult }; };
 export interface SquadMemberHealth { id: 'player' | 'helmsman' | 'sonar' | 'torpedo'; name: string; hp: number; maxHp: number; downed: boolean; }
 /** Exported Part 4 hook: synced live from shared MedicalSystem. */
 export const subSquadHealth: SquadMemberHealth[] = [
@@ -36,13 +36,13 @@ export function createSubInteriorCombat(
   const obstacles = collectInteriorObstacles(interiorScene), doors = createInitialDoors();
   const props = buildSubDefenseProps(fxGroup, doors, obstacles), { doorMeshes, hatchLid, hatchGlow, hatchPatch, allyGuns } = props;
   const fxPool = createBulletFx(fxGroup, interiorScene, camera, 0.0), ads = createAdsController();
-  let perks = getActiveSkinPerks(), carbine: SmgRig | null = null, equipped = false, raidActive = false, baseFov = camera.fov || 64, baseNear = camera.near || 0.08;
+  let perks = getPerks(), carbine: SmgRig | null = null, equipped = false, raidActive = false, baseFov = camera.fov || 64, baseNear = camera.near || 0.08;
   let ammo = perks.magSize, reloadTimer = 0, reloadStage = 0, fireCd = 0, muzzleLightT = 0;
   let crouched = false, eyeHeight = EYE_STAND, recoil = 0, recoilPitch = 0, recoilYaw = 0, spreadBloom = 0;
   let hitFlash = 0, hitHeadshot = false, hurtFlash = 0, bobPhase = 0, bandageDip = 0, fireMouse = false, fireTouch = false, fireKey = false;
   let allyFireCd = 0.7, smokeTick = 0, listenersOn = false, raidersAlive = 0, raidersTotal = 0;
   const closedZsBuf: number[] = [], enemyBuf: EnemyLite[] = Array.from({ length: 6 }, () => ({ x: 0, z: 0, alive: false }));
-  const unsubSkin = subscribeGunSkinChange((id) => { perks = getActiveSkinPerks(); if (ammo > perks.magSize) ammo = perks.magSize; applySkinToFpsCarbine(carbine?.root, id); for (let i = 0; i < allyGuns.length; i++) applySkinToFpsCarbine(allyGuns[i].root, id); });
+  const unsubSkin = subscribeGunSkinChange((id) => { perks = getPerks(); if (ammo > perks.magSize) ammo = perks.magSize; applySkinToFpsCarbine(carbine?.root, id); for (let i = 0; i < allyGuns.length; i++) applySkinToFpsCarbine(allyGuns[i].root, id); });
   const targetsBuf: SquadTarget[] = [
     { id: 'player', x: 0, z: 1.4, hp: 100, maxHp: 100, downed: false, stationary: false },
     { id: 'helmsman', x: STATIONS.helmSeated.x, z: STATIONS.helmSeated.z, hp: 100, maxHp: 100, downed: false, stationary: true },
@@ -100,7 +100,7 @@ export function createSubInteriorCombat(
     if (!camera.parent) interiorScene.add(camera);
     baseNear = camera.near || 0.08; camera.near = 0.04; camera.updateProjectionMatrix();
     if (!carbine) { carbine = createTacticalCarbineRig(); carbine.root.traverse((o) => { o.frustumCulled = false; o.layers.set(0); }); camera.add(carbine.root); }
-    perks = getActiveSkinPerks(); applySkinToFpsCarbine(carbine.root, getEquippedSkinId());
+    perks = getPerks(); applySkinToFpsCarbine(carbine.root, getEquippedSkinId());
     carbine.root.visible = true; camera.updateMatrixWorld(true);
     equipped = true; ammo = perks.magSize; reloadTimer = 0; crouched = false; eyeHeight = EYE_STAND; ads.reset(camera, ADS_HIP_FOV); bindListeners(true);
   }
@@ -150,7 +150,10 @@ export function createSubInteriorCombat(
     }
     if (bestIdx >= 0) {
       _vA.copy(_wOrig).addScaledVector(_wDir, bestT); fxPool.spawnTracer(_muz, _vA); fxPool.spawnGreenPuff(_vA, isHead);
+      const wasAlive = Boolean(boarders.pool[bestIdx]?.alive);
       boarders.applyDamage(bestIdx, Math.round(isHead ? 44 * perks.headshotMult : 28), _wOrig.x, _wOrig.z);
+      if (isHead) trackContractEvent('headshot', 1);
+      if (wasAlive && !boarders.pool[bestIdx]?.alive) recordPartialEvent('kill');
       if (perks.staggerBonus > 0 && boarders.pool[bestIdx]) { boarders.pool[bestIdx].flinch = 1.0; boarders.pool[bestIdx].fireCd = Math.max(boarders.pool[bestIdx].fireCd, perks.staggerBonus); }
       hitFlash = 1.0; hitHeadshot = isHead; onSound?.('hitmarker', isHead);
     } else if (obs) {
@@ -183,7 +186,7 @@ export function createSubInteriorCombat(
       carbine.root.visible = equipped && !inScope && !knocked;
       if (carbine.root.visible) { carbine.root.position.set(bandageDip * 0.14, -bandageDip * 0.24, 0); carbine.root.rotation.set(-bandageDip * 0.44, -bandageDip * 0.26, -bandageDip * 0.36); carbine.setRecoil(recoil, reloadTimer > 0 ? 1 - reloadTimer / reloadDur : 0, Math.cos(bobPhase * 0.5) * (moving ? 0.01 : 0.002) * perks.swayMult, Math.abs(Math.sin(bobPhase)) * (moving ? 0.012 : 0.003) * perks.swayMult - (crouched ? 0.04 : 0), muzzleLightT > 0, adsW); }
     }
-    if (medical) medical.syncToSubSquad(subSquadHealth);
+    if (medical) { const u = (hurtFlash > 0.05 || !crouched || knocked) ? 0 : (Number((globalThis as any).__swsSubUnhit || 0) + dt); (globalThis as any).__swsSubUnhit = u; if (u >= 3 && getFleetPerks().fieldRecovery && medical.squad[0].hp < medical.squad[0].maxHp) medical.squad[0].hp = Math.min(medical.squad[0].maxHp, medical.squad[0].hp + 4 * dt); medical.syncToSubSquad(subSquadHealth); }
     let cleared = false, crewLost = false;
     if (raidActive || hasDownedCrew()) {
       for (let i = 0; i < boarders.pool.length && i < 6; i++) { const b = boarders.pool[i]; enemyBuf[i].x = b.x; enemyBuf[i].z = b.z; enemyBuf[i].alive = raidActive && b.spawned && b.alive; }

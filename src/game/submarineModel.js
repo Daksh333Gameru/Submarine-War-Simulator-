@@ -232,5 +232,13 @@ export function buildSubmarineModel(hullTextures) {
 
   const propOrigin = new THREE.Object3D(); propOrigin.position.set(0, 0, 24.3); root.add(propOrigin);
 
-  return { root, propeller, bowPlanes, rudderGroup, sternPlanes, propOrigin, tubeDoors, tubeOffsets, escapeBay };
+  function applySubTheme(theme) {
+    if (!theme) return;
+    hullMat.color.setHex(theme.hull); deckMat.color.setHex(theme.deck);
+    accentMat.color.setHex(theme.accent); keelMat.color.setHex(theme.keel);
+    if (typeof theme.roughness === 'number') hullMat.roughness = theme.roughness;
+    if (typeof theme.metalness === 'number') hullMat.metalness = theme.metalness;
+  }
+
+  return { root, propeller, bowPlanes, rudderGroup, sternPlanes, propOrigin, tubeDoors, tubeOffsets, escapeBay, applySubTheme };
 }

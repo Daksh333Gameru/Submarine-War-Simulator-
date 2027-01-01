@@ -12,6 +12,7 @@ const _localPos = new THREE.Vector3(), _worldPos = new THREE.Vector3(), _fwdDir 
 export function createWeaponSystem(scene, particleTex, seabedY, initialQuality = 'low', callbacks = {}) {
   const { onLaunchSound, onExplosionSound, onBlastShake, onWaterSplash, onShipDestroyed, onNoiseDatum, onHitConfirm, shipTextures, initialSpawns, smokeTex } = callbacks;
   let quality = initialQuality === 'ultra' ? 'ultra' : initialQuality === 'high' ? 'high' : 'low', reloadSec = 10.0;
+  let mslSpeedMult = 1.0, splashMult = 1.0;
   let guidanceMode = callbacks.guidanceMode === 'SONAR_HOMING' ? 'SONAR_HOMING' : 'STRAIGHT';
   let nextTorpId = 1, lastTime = 0, nextTubeCursor = 0;
   const factory = createTorpedoFactory(), fx = createTorpedoEffects(scene, particleTex, quality, smokeTex || null);
@@ -124,7 +125,7 @@ export function createWeaponSystem(scene, particleTex, seabedY, initialQuality =
         const turnCap = (torp.isMissile ? 3.4 : HOMING_MAX_TURN) * dt;
         torp.heading += THREE.MathUtils.clamp(diff, -turnCap, turnCap);
       }
-      const topSpd = torp.isMissile ? MSL_SPEED : CRUISE_SPEED;
+      const topSpd = (torp.isMissile ? MSL_SPEED * mslSpeedMult : CRUISE_SPEED);
       torp.targetDepth = torp.isMissile ? (torp.lockedTarget && Math.hypot(torp.lockedTarget.x - torp.pos.x, torp.lockedTarget.z - torp.pos.z) > 85 ? 9.5 : 1.4) : ATTACK_DEPTH;
       torp.speed = THREE.MathUtils.damp(torp.speed, topSpd, 5.8, dt);
       const vy = THREE.MathUtils.clamp((torp.targetDepth - torp.pos.y) * (torp.isMissile ? 4.4 : 3.2), -14, 14);
@@ -142,7 +143,7 @@ export function createWeaponSystem(scene, particleTex, seabedY, initialQuality =
       const hitShip = torp.armed ? targets.findHit(torp.pos, { ownerId: torp.ownerId, team: torp.team }) : null;
       if (hitShip) {
         if (torp.team === 'player') {
-          const prevHp = hitShip.hp ?? hitShip.maxHp ?? 3, maxHp = Math.max(1, hitShip.maxHp ?? 3), dmg = torp.isMissile ? 2 : 1;
+          const prevHp = hitShip.hp ?? hitShip.maxHp ?? 3, maxHp = Math.max(1, hitShip.maxHp ?? 3), dmg = (torp.isMissile ? 2 : 1) * (splashMult > 1.2 ? 1.25 : 1);
           const sunk = targets.hitShip(hitShip, torp.team, dmg);
           const dropPct = Math.round((Math.min(prevHp, dmg) / maxHp) * 100);
           if (onHitConfirm) onHitConfirm(dropPct, Boolean(torp.isMissile), sunk);
@@ -165,8 +166,9 @@ export function createWeaponSystem(scene, particleTex, seabedY, initialQuality =
     return { ready, total: tubes.length, reloadSec, nextReload: ready > 0 ? 0 : Math.ceil(minReload), activeCount: activeTorpedoes.length, tubeTimers: tubes.slice() };
   }
   const setReloadDuration = (sec) => { reloadSec = Math.max(2, Number(sec) || 10); };
+  const setPerkMults = (spd = 1, spl = 1) => { mslSpeedMult = Math.max(0.8, Number(spd) || 1); splashMult = Math.max(0.8, Number(spl) || 1); };
   function spawnDepthBlast(pos, distToSub) {
-    fx.spawnExplosion(pos, false); if (onWaterSplash && pos.y > -24) onWaterSplash(pos.x, pos.z, 7.5, 1.05);
+    fx.spawnExplosion(pos, false); if (onWaterSplash && pos.y > -24) onWaterSplash(pos.x, pos.z, 7.5 * splashMult, 1.05 * splashMult);
     const shakeAtten = Math.max(0, 1.0 - distToSub / 190); if (onBlastShake && shakeAtten > 0.01) onBlastShake(shakeAtten * shakeAtten * 0.92);
     if (onExplosionSound) onExplosionSound(distToSub, false);
   }
@@ -174,6 +176,6 @@ export function createWeaponSystem(scene, particleTex, seabedY, initialQuality =
   const setGuidanceMode = (mode) => { guidanceMode = mode === 'SONAR_HOMING' ? 'SONAR_HOMING' : 'STRAIGHT'; };
   const convertToFriendly = (ship) => targets.convertToFriendly(ship);
   const sinkShip = (ship) => { if (targets.hitShip(ship, 'player') && onShipDestroyed) onShipDestroyed(targets.getCounts()); };
-  const spawnShipExplosion = (pos, dist = 80, isHit = true) => { fx.spawnExplosion(pos, isHit); if (onWaterSplash) onWaterSplash(pos.x, pos.z, isHit ? 11.5 : 6.5, isHit ? 1.4 : 0.8); if (onExplosionSound) onExplosionSound(dist, isHit); };
-  return { fireTorpedo, fireMissile, update, setQuality, setCameraQuat: fx.setCameraQuat, setReloadDuration, setGuidanceMode, getGuidanceMode: () => guidanceMode, clearActiveTorpedoes, resetMission, getMissionCounts: targets.getCounts, getShips: () => targets.ships, getActiveTorpedoes: () => activeTorpedoes, spawnDepthBlast, convertToFriendly, sinkShip, spawnShipExplosion, getStatus, dispose };
+  const spawnShipExplosion = (pos, dist = 80, isHit = true) => { fx.spawnExplosion(pos, isHit); if (onWaterSplash) onWaterSplash(pos.x, pos.z, (isHit ? 11.5 : 6.5) * splashMult, (isHit ? 1.4 : 0.8) * splashMult); if (onExplosionSound) onExplosionSound(dist, isHit); };
+  return { fireTorpedo, fireMissile, update, setQuality, setCameraQuat: fx.setCameraQuat, setReloadDuration, setPerkMults, setGuidanceMode, getGuidanceMode: () => guidanceMode, clearActiveTorpedoes, resetMission, getMissionCounts: targets.getCounts, getShips: () => targets.ships, getActiveTorpedoes: () => activeTorpedoes, spawnDepthBlast, convertToFriendly, sinkShip, spawnShipExplosion, getStatus, dispose };
 }

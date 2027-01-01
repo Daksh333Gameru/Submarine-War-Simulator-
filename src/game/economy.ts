@@ -1,42 +1,20 @@
 import { safeStorage } from '../utils/safeStorage.js';
 import {
-  HELMSMAN_ROSTER,
-  SONAR_ROSTER,
-  TORPEDO_ROSTER,
-  setActiveCrewId,
-  type HelmsmanProfile,
-  type SonarProfile,
-  type TorpedoMateProfile,
+  HELMSMAN_ROSTER, SONAR_ROSTER, TORPEDO_ROSTER, setActiveCrewId,
+  type HelmsmanProfile, type SonarProfile, type TorpedoMateProfile,
 } from './crewRoster.ts';
 
 export type CrewRole = 'helmsman' | 'sonar' | 'torpedo';
 export type DifficultyId = 'easy' | 'normal' | 'hard';
 export type AnyCrewProfile = HelmsmanProfile | SonarProfile | TorpedoMateProfile;
-
 export interface MatchPayout {
-  difficulty: DifficultyId;
-  sunk: number;
-  sinkRate: number;
-  sinkCoins: number;
-  bonusLabel: string;
-  bonusCoins: number;
-  total: number;
+  difficulty: DifficultyId; sunk: number; sinkRate: number; sinkCoins: number;
+  bonusLabel: string; bonusCoins: number; total: number;
 }
-
-const KEY_COINS = 'sws_coins';
-const KEY_UNLOCKED = 'sws_unlocked_crew';
-const KEY_EQUIPPED = 'sws_equipped_crew';
-
-const STARTER_IDS: Record<CrewRole, string> = {
-  helmsman: 'starter_helmsman',
-  sonar: 'starter_sonar',
-  torpedo: 'starter_torpedo',
-};
-
+const KEY_COINS = 'sws_coins', KEY_UNLOCKED = 'sws_unlocked_crew', KEY_EQUIPPED = 'sws_equipped_crew';
+const STARTER_IDS: Record<CrewRole, string> = { helmsman: 'starter_helmsman', sonar: 'starter_sonar', torpedo: 'starter_torpedo' };
 export const REWARD_RATES: Record<DifficultyId, { sink: number; victory: number }> = {
-  easy: { sink: 40, victory: 100 },
-  normal: { sink: 60, victory: 180 },
-  hard: { sink: 85, victory: 300 },
+  easy: { sink: 40, victory: 100 }, normal: { sink: 60, victory: 180 }, hard: { sink: 85, victory: 300 },
 };
 
 const DEFEAT_PARTICIPATION_BONUS = 25;
@@ -186,31 +164,40 @@ export function getSinkReward(difficulty: string): number {
   return REWARD_RATES[diff].sink;
 }
 
+const DIFF_MULTS: Record<DifficultyId, number> = { easy: 1.0, normal: 1.4, hard: 2.0 };
+
 export function calculateMatchPayout(params: {
   difficulty: string;
   victory: boolean;
   sunk: number;
+  partialCoins?: number;
+  extraMult?: number;
 }): MatchPayout {
   const diff: DifficultyId =
     params.difficulty === 'easy' || params.difficulty === 'hard' ? params.difficulty : 'normal';
   const rates = REWARD_RATES[diff];
+  const dMult = DIFF_MULTS[diff] * (Number(params.extraMult) || 1);
   const sunk = Math.max(0, Math.floor(params.sunk || 0));
-  const sinkCoins = sunk * rates.sink;
+  const sinkCoins = Math.round(sunk * rates.sink * dMult);
+  const partial = Math.max(0, Math.round(Number(params.partialCoins) || 0));
 
   let bonusLabel = '';
   let bonusCoins = 0;
   if (params.victory) {
-    bonusLabel = 'Victory Bonus';
-    bonusCoins = rates.victory;
+    bonusLabel = `Victory (${DIFF_MULTS[diff].toFixed(1)}×)`;
+    bonusCoins = Math.round(rates.victory * dMult);
+  } else if (partial > 0) {
+    bonusLabel = 'Battle Rewards';
+    bonusCoins = Math.round((partial + (sunk > 0 ? DEFEAT_PARTICIPATION_BONUS : 0)) * dMult);
   } else if (sunk > 0) {
     bonusLabel = 'Participation Bonus';
-    bonusCoins = DEFEAT_PARTICIPATION_BONUS;
+    bonusCoins = Math.round(DEFEAT_PARTICIPATION_BONUS * dMult);
   }
 
   return {
     difficulty: diff,
     sunk,
-    sinkRate: rates.sink,
+    sinkRate: Math.round(rates.sink * dMult),
     sinkCoins,
     bonusLabel,
     bonusCoins,

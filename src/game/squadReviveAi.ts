@@ -148,7 +148,7 @@ export function createSquadReviveAi(medical: MedicalSystem) {
         const tgt = medical.squad[s.targetIdx];
         if (Math.hypot(tgt.x - s.x, tgt.z - s.z) <= ARRIVE_DIST_M) {
           s.moveSpeed = 0; s.pose = 'reviving'; s.yaw = Math.atan2(tgt.x - s.x, tgt.z - s.z);
-          tgt.reviverIdx = s.squadIdx; tgt.reviveProgress = Math.min(1, tgt.reviveProgress + dt / REVIVE_SEC);
+          tgt.reviverIdx = s.squadIdx; tgt.reviveProgress = Math.min(1, tgt.reviveProgress + (dt * ((window as any).__swsReviveMult || 1)) / REVIVE_SEC);
           if (tgt.reviveProgress >= 1) { medical.completeRevive(s.targetIdx, mode === 'sub'); s.targetIdx = -1; }
           continue;
         }

@@ -5,15 +5,13 @@ import type { createWarshipBridge } from './warshipBridge.ts'; import type { cre
 import { BRIDGE_STATIONS, findNearbyBridgeStation, getStationCamTarget, stationLerpFactor, type BridgeStation } from './bridgeStations.ts';
 import { createBridgeWeaponsSystem, VLS_SPEED } from './bridgeWeapons.ts'; import { attachBridgeInputListeners, type BridgeInputState } from './capturedShipInput.ts';
 import type { RadarContact } from '../ui/bridgeRadarOverlay.ts'; import { getBoardedShipState, getInitialBridgeHullPct, markBoardedRepairUsed } from './boardedShipState.ts';
-import { createDeckDamageFx, type DeckDamageFx } from './boardedDeckDamageFx.ts'; import { PLAIN_LABELS } from '../ui/plainLabels.ts'; import type { HealthBarSystem } from '../ui/healthBarSystem.ts';
-
+import { createDeckDamageFx, type DeckDamageFx } from './boardedDeckDamageFx.ts'; import { PLAIN_LABELS } from '../ui/plainLabels.ts'; import type { HealthBarSystem } from '../ui/healthBarSystem.ts'; import { getFleetPerks } from '../shop/shopState.ts';
 export type ThrottleMode = 'FULL' | 'HALF' | 'STOP' | 'REV';
 const THROTTLE_VAL: Record<ThrottleMode, number> = { FULL: 1.0, HALF: 0.5, STOP: 0.0, REV: -0.4 };
 const VLS_RELOAD = 3.8, CANNON_RELOAD = 1.65, CIWS_RELOAD = 6.5, GRACE_SEC = 3.5;
 const _camCur = new THREE.Vector3(), _camTgt = new THREE.Vector3(), _wPos = new THREE.Vector3(), _d = new THREE.Vector3(), _shipBarPos = new THREE.Vector3();
 const wrapPi = (a: number) => { let r = a; while (r > Math.PI) r -= Math.PI * 2; while (r < -Math.PI) r += Math.PI * 2; return r; };
 const SIDE_PLAIN: Record<string, string> = { AHEAD: 'Front', ASTERN: 'Behind', PORT: 'Left', STBD: 'Right' };
-
 export interface CapturedHudState {
   station: BridgeStation; nearbyStation: Exclude<BridgeStation, 'walk'> | null;
   hpPct: number; enemiesLeft: number; throttle: ThrottleMode; rudder: number; evadeActive: boolean;
@@ -33,7 +31,6 @@ export interface CapturedShipCallbacks {
   canOperateStation?: (role: 'captain' | 'helmsman' | 'weapons') => boolean;
 }
 const getShipHpPct = (s: any) => Math.max(0, Math.min(100, Math.round(((s?.hp ?? s?.maxHp ?? 100) / Math.max(1, s?.maxHp ?? 100)) * 100)));
-
 export function createCapturedShip(scene: THREE.Scene, camera: THREE.PerspectiveCamera, domEl: HTMLElement, cb: CapturedShipCallbacks) {
   const rt = createResourceTracker(), weps = createBridgeWeaponsSystem(scene);
   const inp: BridgeInputState = { keys: Object.create(null), dragId: null, ptrDownT: 0, ptrMoveDist: 0, lastX: 0, lastY: 0, tgtYaw: 0, tgtPitch: -0.05 };
@@ -47,12 +44,10 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
   let lastAlertDir = '', alertSayCd = 0, repairUsed = false, repairTimer = 0, bowDmgFx: DeckDamageFx | null = null;
   let tasks: CrewTaskState = { helm: 'manual', sonar: 'track', weapons: 'holdFire' };
   const contacts: RadarContact[] = [], dummyState = { position: new THREE.Vector3(), heading: 0, speed: 0, depth: 0 };
-
   const say = (txt: string, dur = 3.5) => { callout = txt; calloutTimer = dur; cb.onCallout?.(txt); };
   const startRepair = () => { if (!active || repairUsed || repairTimer > 0) return false; if (hp >= 95 && !getBoardedShipState().firesActive) return false; repairTimer = 10.0; say('Crew: Putting out bow fires & fixing ship (10s)...', 3.5); return true; };
   const getEnemies = () => cb.getShips().filter((s) => s && s.active && s.alive && s.team === 'enemy' && s !== ship);
   const canUse = (next: BridgeStation) => next === 'walk' || !cb.canOperateStation || cb.canOperateStation(BRIDGE_STATIONS[next].role);
-
   function selectStation(next: BridgeStation) {
     if (!active || next === station) return station;
     if (!canUse(next)) { say(`Station used by ${PLAIN_LABELS.bridgeRoles[next as 'helm' | 'weapons' | 'chair']}!`, 2.4); return station; }
@@ -82,21 +77,23 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
   }
   function fireVls(overrideHeading?: number, overrideId?: string | null, fromCrew = false): boolean {
     if (!active || !ship || vlsLeft > 0) return false;
-    // Strict #10 gate: AI crew NEVER auto-fires when Don't Shoot or Manual is active
     if (fromCrew && tasks.weapons !== 'autoFire' && tasks.weapons !== 'fireTarget') return false;
     if (!fromCrew && station !== 'weapons') return false;
-    vlsTotal = getEffectiveReloadSec(VLS_RELOAD); vlsLeft = vlsTotal; launchKick = 0.85;
-    const bw = cb.bridge.getBowWeapons?.(), cell = vlsCellIdx++ % 8;
-    if (bw) { bw.triggerVls(cell); bw.getVlsCellLocalPos(cell, _wPos).applyMatrix4(ship.parts.root.matrixWorld); }
-    else _wPos.set(ship.x - Math.sin(ship.heading) * 11.4, 4.6, ship.z - Math.cos(ship.heading) * 11.4);
-    const en = getEnemies(), tgtId = overrideId ?? lockedId ?? (en[0]?.id || null);
+    const fp = getFleetPerks(); vlsTotal = getEffectiveReloadSec(VLS_RELOAD) * fp.bridgeCdMult; vlsLeft = vlsTotal; launchKick = 0.85;
+    const bw = cb.bridge.getBowWeapons?.(), en = getEnemies(), tgtId = overrideId ?? lockedId ?? (en[0]?.id || null);
     const tgt = tgtId ? en.find((e) => e.id === tgtId) : null;
     const h = typeof overrideHeading === 'number' ? overrideHeading : tgt ? Math.atan2(-(tgt.x - ship.x), -(tgt.z - ship.z)) : ship.heading + relYaw;
-    weps.spawnVls(_wPos, h, tgtId); cb.onLaunchSound(); return true;
+    for (let k = 0; k < 1 + fp.extraSalvo; k++) {
+      const cell = vlsCellIdx++ % 8;
+      if (bw) { bw.triggerVls(cell); bw.getVlsCellLocalPos(cell, _wPos).applyMatrix4(ship.parts.root.matrixWorld); }
+      else _wPos.set(ship.x - Math.sin(ship.heading) * 11.4, 4.6, ship.z - Math.cos(ship.heading) * 11.4);
+      weps.spawnVls(_wPos, h + (k === 1 ? 0.08 : 0), tgtId);
+    }
+    cb.onLaunchSound(); return true;
   }
   function fireCannon(): boolean {
     if (!active || !ship || cannonLeft > 0 || station !== 'weapons') return false;
-    cannonLeft = CANNON_RELOAD; launchKick = 1.0;
+    cannonLeft = CANNON_RELOAD * getFleetPerks().bridgeCdMult; launchKick = 1.0;
     const bw = cb.bridge.getBowWeapons?.(), locked = getEnemies().find((e) => e.id === lockedId);
     const h = locked ? Math.atan2(-(locked.x - ship.x), -(locked.z - ship.z)) : ship.heading + relYaw;
     const elev = locked ? THREE.MathUtils.clamp(Math.hypot(locked.x - ship.x, locked.z - ship.z) / 2800, 0.02, 0.16) : 0.05;
@@ -106,7 +103,7 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
   }
   function fireCiws(): boolean {
     if (!active || !ship || ciwsLeft > 0 || station !== 'weapons') return false;
-    ciwsLeft = CIWS_RELOAD; cb.bridge.getBowWeapons?.()?.triggerCiws();
+    ciwsLeft = CIWS_RELOAD * getFleetPerks().bridgeCdMult; cb.bridge.getBowWeapons?.()?.triggerCiws();
     _wPos.set(ship.x, 3.5, ship.z); weps.spawnCiwsBurst(_wPos);
     const deflected = cb.onDeflectThreats?.() || 0;
     say(deflected > 0 ? `Missile Shield blocked ${deflected}!` : 'Missile Shield ready!', 2.6); return true;
@@ -166,7 +163,8 @@ export function createCapturedShip(scene: THREE.Scene, camera: THREE.Perspective
     relYaw = THREE.MathUtils.damp(relYaw, inp.tgtYaw, 14, dt); pitch = THREE.MathUtils.damp(pitch, inp.tgtPitch, 14, dt);
     const aimH = ship.heading + relYaw, fx = -Math.sin(aimH), fz = -Math.cos(aimH);
     let bestE: any = null, bestAng = zoomed ? 0.14 : 0.24;
-    for (const e of enemies) { const dx = e.x - ship.x, dz = e.z - ship.z, dist = Math.hypot(dx, dz); if (dist < 1 || dist > 950 * sonar.rangeMult) continue; const a = Math.acos(THREE.MathUtils.clamp((dx * fx + dz * fz) / dist, -1, 1)); if (a < bestAng) { bestAng = a; bestE = e; } }
+    const scanBoost = Math.min(1.6, 1 / Math.max(0.62, getFleetPerks().sonarCdMult));
+    for (const e of enemies) { const dx = e.x - ship.x, dz = e.z - ship.z, dist = Math.hypot(dx, dz); if (dist < 1 || dist > 950 * sonar.rangeMult * scanBoost) continue; const a = Math.acos(THREE.MathUtils.clamp((dx * fx + dz * fz) / dist, -1, 1)); if (a < bestAng) { bestAng = a; bestE = e; } }
     if (bestE && (station === 'weapons' || station === 'chair') && zoomed) lockedId = bestE.id;
     else if (!enemies.some((e) => e.id === lockedId)) lockedId = enemies[0]?.id || null;
     if (taggedId && !enemies.some((e) => e.id === taggedId)) taggedId = null;

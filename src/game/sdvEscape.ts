@@ -5,6 +5,7 @@ import { getMultiplayerState } from '../net/squadNet.ts';
 import { createSoftLightShafts, type SoftLightShafts } from '../graphics/underwaterFx.ts';
 import type { LightPool } from './lightPool.ts';
 import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
+import { getFleetPerks } from '../shop/shopState.ts';
 
 const O2_BY_DIFF: Record<string, number> = { easy: 34, normal: 28, hard: 23 };
 const BOARD_DIST_M = 14.5, BUBBLE_COUNT = 54, DEBRIS_COUNT = 3, STREAK_COUNT = 36;
@@ -114,7 +115,7 @@ export function createSdvEscape(
     const moveY = THREE.MathUtils.clamp(steerY || keyVert || ((keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0)), -1, 1);
     const boosting = boostTouch || Boolean(keys.ShiftLeft || keys.ShiftRight);
     yaw -= moveX * 1.45 * dt;
-    const speed = boosting ? 14.8 : 9.4;
+    const speed = (boosting ? 14.8 : 9.4) * getFleetPerks().escapeSpeedMult;
     _fwd.set(-Math.sin(yaw), 0, -Math.cos(yaw)); _right.set(Math.cos(yaw), 0, -Math.sin(yaw));
     pos.x += _fwd.x * speed * dt; pos.z += _fwd.z * speed * dt;
     pos.y = THREE.MathUtils.clamp(pos.y + moveY * 4.4 * dt, -18.0, -3.0);
@@ -169,7 +170,7 @@ export function createSdvEscape(
     if (ringMesh && ringAge >= 0) {
       ringAge += dt; const t = ringAge / 1.85, sc = 0.65 + t * 2.1;
       ringMesh.position.copy(ringPos); ringMesh.scale.set(sc, 1, sc); ringMat.opacity = Math.max(0, (1 - t) * 0.72);
-      if (ringAge >= 1.65 && ringAge - dt < 1.65 && Math.hypot(ringPos.x - pos.x, ringPos.z - pos.z) < 10.5) { hp = Math.max(0, hp - 16); o2 = Math.max(0, o2 - 2.0); shake = 1.0; warningPulse = 1.0; if (onSound) onSound('hullHit'); }
+      if (ringAge >= 1.65 && ringAge - dt < 1.65 && Math.hypot(ringPos.x - pos.x, ringPos.z - pos.z) < 10.5) { hp = Math.max(0, hp - Math.round(16 * getFleetPerks().depthChargeDmgMult)); o2 = Math.max(0, o2 - 2.0); shake = 1.0; warningPulse = 1.0; if (onSound) onSound('hullHit'); }
       if (ringAge >= 1.85) { ringAge = -1; ringMat.opacity = 0; }
     }
 

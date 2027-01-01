@@ -40,9 +40,9 @@ export function createMainMenu(parentEl, options) {
             Multiplayer
           </button>
           <div class="flex gap-2">
-            <button type="button" data-btn-crew class="flex-1 min-h-[46px] px-3 rounded-xl hud-panel hover:bg-slate-800/90 text-slate-100 font-medium text-sm transition-colors cursor-pointer flex items-center justify-between gap-1.5">
-              <span>Crew</span>
-              <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#041422]/85 border border-amber-300/30 font-telemetry text-[11px] font-semibold text-amber-200">${ICON_COIN}<span data-menu-coins>0</span></span>
+            <button type="button" data-btn-crew class="relative flex-1 min-h-[46px] px-3 rounded-xl hud-panel hover:bg-slate-800/90 text-slate-100 font-display font-bold text-sm transition-colors cursor-pointer flex items-center justify-between gap-1.5">
+              <span class="relative inline-flex items-center gap-1.5">Shop<span data-shop-dot class="hidden w-2 h-2 rounded-full bg-amber-300 animate-pulse" aria-label="Shop update available"></span></span>
+              <span data-menu-coins-pill class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-[#041422]/85 border border-amber-300/35 hover:border-amber-200 font-telemetry text-[11px] font-semibold text-amber-200">${ICON_COIN}<span data-menu-coins>0</span></span>
             </button>
           </div>
           <button type="button" data-btn-skins class="min-h-[44px] px-5 rounded-xl hud-panel hover:bg-slate-800/90 border border-amber-300/35 text-amber-100 font-display text-sm font-bold tracking-wide transition-colors cursor-pointer text-center">
@@ -76,6 +76,11 @@ export function createMainMenu(parentEl, options) {
       </div>
     </div>
 
+    <!-- Top-Right Corner: Tappable Coins Pill opening Fleet Shop directly -->
+    <button type="button" data-btn-coins-top aria-label="Open Fleet Shop" class="fixed top-3 right-3 sm:top-5 sm:right-5 min-h-[38px] px-3 rounded-xl hud-panel hover:bg-slate-800/90 border border-amber-300/40 text-xs font-telemetry font-bold text-amber-200 flex items-center gap-1.5 transition-colors cursor-pointer">
+      ${ICON_COIN}<span data-menu-coins-top>0</span>
+    </button>
+
     <!-- Bottom-Right Corner: Mute All Game Sounds Button -->
     <button type="button" data-btn-mute-corner aria-label="Toggle mute all sounds" class="fixed bottom-3 right-3 sm:bottom-5 sm:right-5 min-h-[44px] px-3.5 rounded-xl hud-panel hover:bg-slate-800/90 text-xs font-medium text-slate-100 flex items-center gap-2 transition-colors cursor-pointer">
       <span data-mute-icon class="flex items-center"></span>
@@ -88,14 +93,17 @@ export function createMainMenu(parentEl, options) {
   const els = {
     homeView: q('[data-view-home]'), diffView: q('[data-view-difficulty]'),
     playBtn: q('[data-btn-play]'), mpBtn: q('[data-btn-multiplayer]'),
-    crewBtn: q('[data-btn-crew]'), skinsBtn: q('[data-btn-skins]'), menuCoinsEl: q('[data-menu-coins]'),
+    crewBtn: q('[data-btn-crew]'), shopDot: q('[data-shop-dot]'), skinsBtn: q('[data-btn-skins]'),
+    menuCoinsEl: q('[data-menu-coins]'), menuCoinsTop: q('[data-menu-coins-top]'), topCoinsBtn: q('[data-btn-coins-top]'),
     settingsBtn: q('[data-btn-settings]'), diffBackBtn: q('[data-btn-diff-back]'),
     modeBtns: Array.from(root.querySelectorAll('[data-mode]')),
     muteCornerBtn: q('[data-btn-mute-corner]'), muteIcon: q('[data-mute-icon]'), muteText: q('[data-mute-text]'),
   };
 
   function syncUI() {
-    els.menuCoinsEl.textContent = String(currentCoins);
+    const label = currentCoins.toLocaleString();
+    els.menuCoinsEl.textContent = label;
+    if (els.menuCoinsTop) els.menuCoinsTop.textContent = label;
     els.muteIcon.innerHTML = currentMuted ? ICON_SOUND_OFF : ICON_SOUND_ON;
     els.muteText.textContent = currentMuted ? 'Muted' : 'Sound On';
     els.muteCornerBtn.classList.toggle('text-amber-300', currentMuted);
@@ -157,6 +165,7 @@ export function createMainMenu(parentEl, options) {
     [els.playBtn, () => setView('difficulty')],
     [els.mpBtn, () => { if (onOpenMultiplayer) onOpenMultiplayer(); }],
     [els.crewBtn, () => { if (onOpenCrewShop) onOpenCrewShop(); }],
+    ...(els.topCoinsBtn ? [[els.topCoinsBtn, () => { if (onOpenCrewShop) onOpenCrewShop(); }]] : []),
     [els.skinsBtn, () => { if (onOpenGunSkins) onOpenGunSkins(); }],
     [els.settingsBtn, () => { if (onOpenSettings) onOpenSettings(); }],
     [els.diffBackBtn, () => setView('home')],
@@ -171,6 +180,7 @@ export function createMainMenu(parentEl, options) {
   return {
     setOpen,
     setHiddenForModal,
+    setShopBadge: (show) => { if (els.shopDot) els.shopDot.classList.toggle('hidden', !show); },
     isOpen: () => isOpen,
     syncCoins: (v) => { currentCoins = Math.max(0, Math.floor(Number(v) || 0)); syncUI(); },
     syncMuted: (v) => { currentMuted = Boolean(v); syncUI(); },

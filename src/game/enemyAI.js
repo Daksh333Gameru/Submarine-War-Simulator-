@@ -10,8 +10,9 @@ import { getShipSpeedMult } from './warshipDamageState.ts';
 
 export function createEnemyAI(callbacks = {}) {
   const { onHuntStart, onDropDepthCharge, onFireMissile } = callbacks;
-  let difficulty = 'normal', alertLevel = 'clear', huntCount = 0, matchGraceSec = 4.0, heavyHoldSec = 0;
+  let difficulty = 'normal', alertLevel = 'clear', huntCount = 0, matchGraceSec = 4.0, heavyHoldSec = 0, detectRateMult = 1.0;
   const setDifficulty = (next) => { difficulty = next === 'easy' || next === 'hard' ? next : 'normal'; };
+  const setDetectRateMult = (m) => { detectRateMult = Math.max(0.4, Math.min(1.5, Number(m) || 1.0)); };
   const ensureAI = (ships) => { for (let i = 0; i < ships.length; i++) if (!ships[i].ai) initShipAI(ships[i], i); };
   function resetAll(ships, nextDiff = difficulty) {
     setDifficulty(nextDiff); alertLevel = 'clear'; huntCount = 0; matchGraceSec = 4.0; heavyHoldSec = 0;
@@ -164,7 +165,7 @@ export function createEnemyAI(callbacks = {}) {
       if (!inGrace) {
         const clue = targetOverride ? 1.0 : computeClueStrength(s, tgt, cfg);
         if (clue > 0.08) {
-          ai.meter = Math.min(1, ai.meter + clue * cfg.detectRate * (tgt.depth <= 12 ? mCfg.shallowReactMult : 1.0) * dt);
+          ai.meter = Math.min(1, ai.meter + clue * cfg.detectRate * detectRateMult * (tgt.depth <= 12 ? mCfg.shallowReactMult : 1.0) * dt);
           ai.datumX = tgt.position.x; ai.datumZ = tgt.position.z; ai.datumDepth = tgt.depth;
           if (ai.state === 'PATROL' && ai.meter >= 0.35) { ai.state = 'INVESTIGATE'; ai.investigateTimer = cfg.investigateSec; }
         } else ai.meter = Math.max(0, ai.meter - cfg.coolRate * dt);
@@ -189,5 +190,5 @@ export function createEnemyAI(callbacks = {}) {
     }
     huntCount = anyHunt; alertLevel = anyHunt > 0 ? 'hunted' : anySearch > 0 ? 'search' : 'clear';
   }
-  return { setDifficulty, resetAll, reportNoiseDatum, update, getAlertLevel: () => alertLevel, isHunted: () => huntCount > 0 };
+  return { setDifficulty, setDetectRateMult, resetAll, reportNoiseDatum, update, getAlertLevel: () => alertLevel, isHunted: () => huntCount > 0 };
 }

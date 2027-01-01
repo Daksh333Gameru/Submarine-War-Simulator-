@@ -5,9 +5,9 @@ import type { createDeckCrewAI } from './deckCrewAI.ts'; import { BRIDGE_DECK_Y,
 import { updateSoldierAnim } from '../models/soldierAnim.ts'; import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts'; import { createAdsController, ADS_HIP_FOV } from '../weapons/adsController.ts';
 import { buildWarshipDeckProps, type WarshipDeckProps } from '../models/warshipDeckProps.ts'; import { getBoardedShipState, getScaledHijackGuardsByDamage } from './boardedShipState.ts'; import { createDeckDamageFx, type DeckDamageFx } from './boardedDeckDamageFx.ts'; import type { HealthBarSystem } from '../ui/healthBarSystem.ts';
 import type { MedicalSystem } from './medicalSystem.ts'; import { applyCrewMedicalPose, type EnemyLite, type SquadReviveAi } from './squadReviveAi.ts'; import type { SquadMedicalHud } from '../ui/squadMedicalHud.ts';
-import { getEquippedSkinId, subscribeGunSkinChange } from '../weapons/gunSkins.ts'; import { applySkinToFpsCarbine, getActiveSkinPerks } from '../weapons/skinApplier.ts';
-
+import { getEquippedSkinId, subscribeGunSkinChange } from '../weapons/gunSkins.ts'; import { applySkinToFpsCarbine, getActiveSkinPerks } from '../weapons/skinApplier.ts'; import { getFleetPerks, recordPartialEvent } from '../shop/shopState.ts'; import { trackContractEvent } from '../shop/contracts.ts';
 const DECK_Y = BRIDGE_DECK_Y, EYE_STAND = 1.65, EYE_CROUCH = 1.05, EYE_CRAWL = 0.55, RELOAD_SEC = 1.2;
+const getPerks = () => { const s = getActiveSkinPerks(), f = getFleetPerks(); return { ...s, magSize: s.magSize + f.magBonus, adsReloadMult: s.adsReloadMult * f.adsReloadMult, headshotMult: s.headshotMult * f.headshotMult }; };
 const COVER_SPOTS: readonly CoverSpot[] = [{ x: -1.9, z: 13.7, peekOffsetX: 0.62 }, { x: 2.0, z: 13.0, peekOffsetX: -0.62 }, { x: -1.7, z: 7.3, peekOffsetX: 0.62 }, { x: 2.1, z: 6.7, peekOffsetX: -0.62 }, { x: -1.9, z: 1.3, peekOffsetX: 0.65 }];
 const DIFF_CFG = { easy: { guards: 3, hp: 62, acc: 0.34, dmg: 5 }, normal: { guards: 4, hp: 78, acc: 0.45, dmg: 6 }, hard: { guards: 5, hp: 92, acc: 0.56, dmg: 8 } } as const;
 const _dirArrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'] as const;
@@ -24,7 +24,7 @@ export function createDeckHijack(
   onSound?: (k: string, a?: any) => void, onCallout?: (text: string) => void, lightPool?: LightPool,
   medical?: MedicalSystem, reviveAi?: SquadReviveAi, squadHud?: SquadMedicalHud, onCallForHelp?: () => void,
 ) {
-  let perks = getActiveSkinPerks(), active = false, ship: any = null, difficulty: 'easy' | 'normal' | 'hard' = 'normal', elapsed = 0, savedNear = 0.5, savedFov = 52;
+  let perks = getPerks(), active = false, ship: any = null, difficulty: 'easy' | 'normal' | 'hard' = 'normal', elapsed = 0, savedNear = 0.5, savedFov = 52;
   let px = 0, pz = 18.2, yaw = 0, pitch = -0.02, hp = 100, ammo = perks.magSize, reloadTimer = 0, fireCd = 0;
   let crouched = false, eyeHeight = EYE_STAND, recoil = 0, recoilPitch = 0, recoilYaw = 0, spreadBloom = 0, hitFlash = 0, hitHeadshot = false, hurtFlash = 0, bandageDip = 0;
   let moveX = 0, moveY = 0, fireTouch = false, fireMouse = false, fireKey = false, sitRequested = false, keyEHeld = false, ctxHold = false, doorAnnounced = false;
@@ -32,7 +32,7 @@ export function createDeckHijack(
   let deckGroup: THREE.Group | null = null, smg: SmgViewmodel | null = null, fxPool: ReturnType<typeof createBulletFx> | null = null, deckProps: WarshipDeckProps | null = null, dmgFx: DeckDamageFx | null = null;
   const ads = createAdsController(), hiddenObstacles: Array<{ obj: THREE.Object3D; vis: boolean }> = [], enemyBuf: EnemyLite[] = [];
   const guards: GuardActor[] = [], guardAis: GuardAiActor[] = [], disposables: any[] = [], keys = Object.create(null) as Record<string, boolean>;
-  const unsubSkin = subscribeGunSkinChange((id) => { perks = getActiveSkinPerks(); if (ammo > perks.magSize) ammo = perks.magSize; applySkinToFpsCarbine(smg?.root, id); });
+  const unsubSkin = subscribeGunSkinChange((id) => { perks = getPerks(); if (ammo > perks.magSize) ammo = perks.magSize; applySkinToFpsCarbine(smg?.root, id); });
   const isKnocked = () => Boolean(medical && (medical.squad[0].downed || medical.squad[0].bledOut));
   const triggerCallHelp = () => { if (!medical?.squad[0].downed) return; onCallForHelp?.(); const n = reviveAi?.callForHelp(); medical.setToast(n ? `${n} is coming to help!` : medical.getTotalMedkits() <= 0 ? 'No Medkits remaining!' : 'No crewmates standing!', 2.2); };
   const toggleCrouch = () => { if (active && !isKnocked()) crouched = !crouched; };
@@ -76,7 +76,7 @@ export function createDeckHijack(
   }
   function start(targetShip: any, nextDiff: string, quality = 'high') {
     cleanup(); active = true; ship = targetShip; difficulty = nextDiff === 'easy' || nextDiff === 'hard' ? nextDiff : 'normal';
-    perks = getActiveSkinPerks(); px = 0; pz = 18.2; yaw = 0; pitch = -0.02; hp = 100; ammo = perks.magSize; reloadTimer = 0; fireCd = 0;
+    perks = getPerks(); px = 0; pz = 18.2; yaw = 0; pitch = -0.02; hp = 100; ammo = perks.magSize; reloadTimer = 0; fireCd = 0;
     crouched = false; eyeHeight = EYE_STAND; recoil = 0; recoilPitch = 0; recoilYaw = 0; spreadBloom = 0; hitFlash = 0; hitHeadshot = false; hurtFlash = 0; bandageDip = 0;
     elapsed = 0; bobPhase = 0; doorAnnounced = false; sitRequested = false; keyEHeld = false; ctxHold = false; muzzleLightT = 0;
     reviveAi?.setMode('deck');
@@ -126,7 +126,8 @@ export function createDeckHijack(
     if (best && bestIdx >= 0) {
       const dmg = Math.round(isHead ? 44 * perks.headshotMult : 28); _v2.copy(_lOrig).addScaledVector(_lDir, bestT); fxPool?.spawnTracer(_muz, _v2); fxPool?.spawnGreenPuff(_v2, isHead);
       best.hp -= dmg; onGuardDamaged(guardAis[bestIdx], dmg, px, pz); best.hitFlash = 1.0; best.recoil = 0.92; hitFlash = 1.0; hitHeadshot = isHead; onSound?.('hitmarker', isHead);
-      if (best.hp <= 0) { best.alive = false; best.hp = 0; }
+      if (isHead) trackContractEvent('headshot', 1);
+      if (best.hp <= 0) { best.alive = false; best.hp = 0; recordPartialEvent('kill'); }
     } else if (obsDist !== null) { fxPool?.spawnTracer(_muz, _obsHit); fxPool?.spawnSteelHit(_obsHit, _obsNorm, _lDir); onSound?.('steelHit'); }
     else if (_wDir.y < -0.008) { const tSea = THREE.MathUtils.clamp(-_wOrig.y / _wDir.y, 1, 140); _v2.copy(_wOrig).addScaledVector(_wDir, tSea); _v2.y = 0; fxPool?.spawnWaterSplash(_v2); _v2.applyMatrix4(_invShip); fxPool?.spawnTracer(_muz, _v2); onSound?.('waterPlop'); }
     else { _v2.copy(_lOrig).addScaledVector(_lDir, 42); _v2.y -= 0.99; fxPool?.spawnTracer(_muz, _v2); }
@@ -204,7 +205,9 @@ export function createDeckHijack(
       }
     }
     const bridgeReady = guardsAlive === 0;
-    if (bridgeReady && !doorAnnounced) { doorAnnounced = true; crewAI.setStackUp(true); onCallout?.('Deck clear — stack up on the Bridge door!'); }
+    if (bridgeReady && !doorAnnounced) { doorAnnounced = true; crewAI.setStackUp(true); trackContractEvent('deck_win', 1); onCallout?.('Deck clear — stack up on the Bridge door!'); }
+    const frRec = (hurtFlash > 0.05 || !crouched || knocked) ? 0 : (Number((globalThis as any).__swsDeckUnhit || 0) + dt); (globalThis as any).__swsDeckUnhit = frRec;
+    if (frRec >= 3 && medical && getFleetPerks().fieldRecovery && medical.squad[0].hp < medical.squad[0].maxHp) medical.squad[0].hp = Math.min(medical.squad[0].maxHp, medical.squad[0].hp + 4 * dt);
     const nearDoor = bridgeReady && !knocked && Math.hypot(px, pz + 1.6) <= 3.15 && Math.abs(px) <= 2.4;
     const showPrompt = bridgeReady && !nearDoor && Math.hypot(px, pz + 1.6) <= 9.5;
     bridge.update(dt, elapsed, false, false); crewAI.update(dt, elapsed, guards, fxPool, px, pz, reviveAi?.states, applyCrewMedicalPose); fxPool?.update(dt); dmgFx?.update(dt, elapsed, camera.quaternion);
