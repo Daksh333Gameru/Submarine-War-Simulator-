@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import { createRifleOpticModel, OPTIC_DOT_GUN_X, OPTIC_DOT_GUN_Y, OPTIC_DOT_GUN_Z } from '../weapons/rifleOpticModel.ts';
 import { createMuzzleFlashFx } from '../weapons/muzzleFlashFx.ts';
 import { getGunmetalMat, getTacticalFabricMat } from '../materials/navalPbr.ts';
+import { normalizeBoxUvs } from '../weapons/skinApplier.ts';
 
 /**
- * Shared first-person player viewmodel using beveled ExtrudeGeometry,
- * LatheGeometry barrel/muzzle brake, and shared navalPbr.ts gunmetal/fabric maps.
+ * Shared first-person player viewmodel using beveled ExtrudeGeometry with normalized
+ * box-projected UVs, LatheGeometry barrel, and semantic userData.skinSlot tags.
  */
 function createSharedPalette() {
   return {
@@ -28,7 +29,7 @@ function makeBevelRect(w: number, h: number, d: number, bevel = 0.004): THREE.Ex
     bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2,
   });
   g.center();
-  return g;
+  return normalizeBoxUvs(g) as THREE.ExtrudeGeometry;
 }
 
 function makeSideProfile(pts: Array<[number, number]>, width: number, bevel = 0.004): THREE.ExtrudeGeometry {
@@ -42,7 +43,7 @@ function makeSideProfile(pts: Array<[number, number]>, width: number, bevel = 0.
   });
   g.translate(0, 0, -(width - bevel * 2) * 0.5);
   g.rotateY(Math.PI / 2); // shape X -> -Z (forward), shape Y -> +Y
-  return g;
+  return normalizeBoxUvs(g) as THREE.ExtrudeGeometry;
 }
 
 function makeTurnedBarrel(): THREE.LatheGeometry {
@@ -58,8 +59,13 @@ function makeTurnedBarrel(): THREE.LatheGeometry {
   return g;
 }
 
+function tag<T extends THREE.Object3D>(obj: T, slot: string): T {
+  obj.userData.skinSlot = slot;
+  return obj;
+}
+
 function buildGlovedArm(side: -1 | 1, p: ReturnType<typeof createSharedPalette>, trk: <T extends { dispose: () => void }>(x: T) => T) {
-  const grp = new THREE.Group();
+  const grp = new THREE.Group(); grp.userData.isViewmodelArm = true;
   const palm = new THREE.Mesh(trk(makeBevelRect(0.062, 0.040, 0.074, 0.006)), p.glove);
   const thumb = new THREE.Mesh(trk(new THREE.CapsuleGeometry(0.010, 0.032, 4, 6)), p.glove);
   thumb.rotation.x = Math.PI / 2; thumb.rotation.z = side * 0.36; thumb.position.set(-side * 0.034, 0.006, -0.014);
@@ -83,7 +89,7 @@ export interface SmgRig {
   dispose: () => void;
 }
 
-/** Sculpted tactical carbine with beveled gunmetal receiver, Picatinny notches, turned barrel & slim reflex optic. */
+/** Sculpted tactical carbine with beveled receiver, Picatinny lugs, side cooling vents & slim reflex optic. */
 export function createTacticalCarbineRig(): SmgRig {
   const disposables: Array<{ dispose: () => void }> = [];
   const trk = <T extends { dispose: () => void }>(x: T): T => { disposables.push(x); return x; };
@@ -93,55 +99,49 @@ export function createTacticalCarbineRig(): SmgRig {
   const gun = new THREE.Group();
   gun.position.set(0.22, -0.21, -0.44); gun.rotation.set(0.01, 0.06, 0);
 
-  // Beveled upper receiver, lower polymer frame & notched top Picatinny rail
-  const upper = new THREE.Mesh(trk(makeBevelRect(0.062, 0.064, 0.31, 0.0055)), p.gunmetal);
+  const upper = tag(new THREE.Mesh(trk(makeBevelRect(0.062, 0.064, 0.31, 0.0055)), p.gunmetal), 'receiver');
   upper.position.set(0, 0.018, 0);
-  const lower = new THREE.Mesh(trk(makeBevelRect(0.050, 0.042, 0.23, 0.0045)), p.grip);
+  const lower = tag(new THREE.Mesh(trk(makeBevelRect(0.050, 0.042, 0.23, 0.0045)), p.grip), 'grip');
   lower.position.set(0, -0.022, 0.026);
-  const railBase = new THREE.Mesh(trk(makeBevelRect(0.036, 0.008, 0.35, 0.0016)), p.steel);
+  const railBase = tag(new THREE.Mesh(trk(makeBevelRect(0.036, 0.008, 0.35, 0.0016)), p.steel), 'accent');
   railBase.position.set(0, 0.053, -0.038);
   const lugGeo = trk(makeBevelRect(0.038, 0.006, 0.014, 0.001));
   for (let i = 0; i < 8; i++) {
-    const lug = new THREE.Mesh(lugGeo, p.steel);
-    lug.position.set(0, 0.058, 0.11 - i * 0.042);
-    gun.add(lug);
+    const lug = tag(new THREE.Mesh(lugGeo, p.steel), 'accent');
+    lug.position.set(0, 0.058, 0.11 - i * 0.042); gun.add(lug);
   }
 
-  // Chamfered handguard shroud + side vents + turned LatheGeometry barrel & muzzle brake/suppressor
-  const handguard = new THREE.Mesh(trk(makeBevelRect(0.050, 0.050, 0.20, 0.007)), p.gunmetal);
+  const handguard = tag(new THREE.Mesh(trk(makeBevelRect(0.050, 0.050, 0.20, 0.007)), p.gunmetal), 'receiver');
   handguard.position.set(0, 0.014, -0.23);
-  const slotGeo = trk(makeBevelRect(0.054, 0.014, 0.030, 0.0018));
+  const slotGeo = trk(makeBevelRect(0.056, 0.015, 0.036, 0.0018));
   for (let i = 0; i < 3; i++) {
-    const slot = new THREE.Mesh(slotGeo, p.grip);
-    slot.position.set(0, 0.014, -0.175 - i * 0.052);
-    gun.add(slot);
+    const slot = tag(new THREE.Mesh(slotGeo, p.grip), 'vents');
+    slot.position.set(0, 0.014, -0.175 - i * 0.052); gun.add(slot);
   }
-  const barrel = new THREE.Mesh(trk(makeTurnedBarrel()), p.steel);
+  const barrel = tag(new THREE.Mesh(trk(makeTurnedBarrel()), p.steel), 'accent');
   barrel.position.set(0, 0.015, -0.20);
-  const brakeRing = new THREE.Mesh(trk(new THREE.CylinderGeometry(0.021, 0.021, 0.016, 12)), p.gunmetal);
+  const brakeRing = tag(new THREE.Mesh(trk(new THREE.CylinderGeometry(0.021, 0.021, 0.016, 12)), p.gunmetal), 'accent');
   brakeRing.rotation.x = Math.PI / 2; brakeRing.position.set(0, 0.015, -0.495);
 
-  // Curved angled magazine, charging bolt handle & pooled falling empty mag
   const magGrp = new THREE.Group(); magGrp.position.set(0, -0.044, -0.072);
   const magGeo = trk(makeSideProfile([
     [-0.024, 0], [0.024, 0], [0.034, -0.105], [0.056, -0.172],
     [0.012, -0.184], [-0.012, -0.112],
   ], 0.030, 0.003));
-  magGrp.add(new THREE.Mesh(magGeo, p.gunmetal));
-  const dropMag = new THREE.Mesh(magGeo, p.gunmetal); dropMag.visible = false;
-  const boltHandle = new THREE.Mesh(trk(makeBevelRect(0.032, 0.012, 0.022, 0.002)), p.steel);
+  magGrp.add(tag(new THREE.Mesh(magGeo, p.gunmetal), 'mag'));
+  const dropMag = tag(new THREE.Mesh(magGeo, p.gunmetal), 'mag'); dropMag.visible = false;
+  const boltHandle = tag(new THREE.Mesh(trk(makeBevelRect(0.032, 0.012, 0.022, 0.002)), p.steel), 'accent');
   boltHandle.position.set(-0.036, 0.030, 0.038);
 
-  // Ergonomic foregrip, pistol grip & sculpted buttstock
-  const foregrip = new THREE.Mesh(trk(makeBevelRect(0.026, 0.072, 0.030, 0.004)), p.grip);
+  const foregrip = tag(new THREE.Mesh(trk(makeBevelRect(0.026, 0.072, 0.030, 0.004)), p.grip), 'grip');
   foregrip.position.set(0, -0.045, -0.22); foregrip.rotation.x = 0.08;
-  const pistolGrip = new THREE.Mesh(trk(makeSideProfile([
+  const pistolGrip = tag(new THREE.Mesh(trk(makeSideProfile([
     [-0.018, 0], [0.020, 0], [-0.012, -0.095], [-0.044, -0.086],
-  ], 0.032, 0.004)), p.grip);
+  ], 0.032, 0.004)), p.grip), 'grip');
   pistolGrip.position.set(0, -0.032, 0.082);
-  const stock = new THREE.Mesh(trk(makeSideProfile([
+  const stock = tag(new THREE.Mesh(trk(makeSideProfile([
     [-0.01, 0.028], [-0.155, 0.034], [-0.155, -0.068], [-0.125, -0.068], [-0.075, -0.016], [-0.01, -0.018],
-  ], 0.036, 0.005)), p.gunmetal);
+  ], 0.036, 0.005)), p.gunmetal), 'receiver');
   stock.position.set(0, 0.012, 0.14);
 
   const optic = trk(createRifleOpticModel());
@@ -162,10 +162,8 @@ export function createTacticalCarbineRig(): SmgRig {
     const a = THREE.MathUtils.clamp(adsWeight, 0, 1);
     const bobMul = 1.0 - a * 0.78, kickMul = 1.0 - a * 0.42;
     let rPosX = 0, rPosY = 0, rPosZ = 0, rRotX = 0, rRotY = 0, rRotZ = 0, boltZ = 0;
-    dropMag.visible = false;
-    stock.visible = a < 0.52;
+    dropMag.visible = false; stock.visible = a < 0.52;
     if (reloadT > 0 && reloadT < 1) {
-      // Beat 1: Cant & Dip left | Beat 2: Mag Drop | Beat 3: Mag Insert | Beat 4: Bolt Rack & Settle
       const cant = reloadT < 0.22 ? sm(reloadT, 0, 0.22) : reloadT < 0.84 ? 1 : 1 - sm(reloadT, 0.84, 1);
       rRotZ = cant * 0.44; rRotY = cant * 0.16; rRotX = -cant * 0.20;
       rPosX = -cant * 0.028; rPosY = -cant * 0.088; rPosZ = -cant * 0.14;
@@ -190,12 +188,8 @@ export function createTacticalCarbineRig(): SmgRig {
         boltZ = rack * 0.052; rPosZ += rack * 0.024; rRotX += rack * 0.09;
         magGrp.position.set(0, -0.044, -0.072);
         armL.position.set(-0.024 - rack * 0.035, -0.062 + rack * 0.05, -0.215 + rack * 0.16);
-      } else {
-        magGrp.position.set(0, -0.044, -0.072); armL.position.set(-0.024, -0.062, -0.215);
-      }
-    } else {
-      magGrp.position.set(0, -0.044, -0.072); armL.position.set(-0.024, -0.062, -0.215);
-    }
+      } else { magGrp.position.set(0, -0.044, -0.072); armL.position.set(-0.024, -0.062, -0.215); }
+    } else { magGrp.position.set(0, -0.044, -0.072); armL.position.set(-0.024, -0.062, -0.215); }
     boltHandle.position.z = 0.038 + boltZ;
     gun.position.set(THREE.MathUtils.lerp(0.22, ADS_X, a) + bobX * bobMul + rPosX, THREE.MathUtils.lerp(-0.21, ADS_Y, a) + bobY * bobMul + rPosY, THREE.MathUtils.lerp(-0.44, ADS_Z, a) + kick * 0.075 * kickMul + rPosZ);
     gun.rotation.set(THREE.MathUtils.lerp(0.01, 0, a) + kick * 0.13 * kickMul + rRotX, THREE.MathUtils.lerp(0.06, 0, a) + rRotY, rRotZ);
@@ -237,10 +231,8 @@ export function createFirstPersonArmsRig(mode: 'sdv' | 'ladder' | 'chair') {
   return {
     root, left, right,
     setSteerTilt(steerX: number, steerY: number) {
-      root.rotation.z = -steerX * 0.09;
-      root.position.y = -steerY * 0.025;
-      left.position.y = -0.20 + steerX * 0.028;
-      right.position.y = -0.20 - steerX * 0.028;
+      root.rotation.z = -steerX * 0.09; root.position.y = -steerY * 0.025;
+      left.position.y = -0.20 + steerX * 0.028; right.position.y = -0.20 - steerX * 0.028;
     },
     dispose() { for (const d of disposables) d.dispose(); },
   };

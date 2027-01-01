@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { createThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
+import { getEquippedSkinId } from '../weapons/gunSkins.ts';
+import { applyGunSkin } from '../weapons/skinApplier.ts';
 import { DOOR_ZS, type DoorState } from './subBoarderAi.ts';
 import { STATIONS } from './crewPoses.js';
 
@@ -67,8 +69,10 @@ export function buildSubDefenseProps(fxGroup: THREE.Group, doors: DoorState[], o
   const pWeld = new THREE.Mesh(trk(new THREE.RingGeometry(0.45, 0.52, 4)), stripeMat);
   pWeld.rotation.set(-Math.PI / 2, 0, Math.PI / 4); pWeld.position.y = -0.032;
   hatchPatch.add(pPlate, pWeld); fxGroup.add(hatchPatch);
+  const initSkin = getEquippedSkinId();
   const allyGuns = [STATIONS.helmSeated, STATIONS.sonar, STATIONS.torpedo].map((st) => {
     const c = createThirdPersonCarbine(0.92);
+    applyGunSkin(c.root, initSkin);
     c.root.position.set(st.x, 1.15, st.z + (st.z < -10 ? 0.35 : -0.35));
     c.root.visible = false; fxGroup.add(c.root); return c;
   });

@@ -42,7 +42,7 @@ export function createSubInteriorCombat(
   let hitFlash = 0, hitHeadshot = false, hurtFlash = 0, bobPhase = 0, bandageDip = 0, fireMouse = false, fireTouch = false, fireKey = false;
   let allyFireCd = 0.7, smokeTick = 0, listenersOn = false, raidersAlive = 0, raidersTotal = 0;
   const closedZsBuf: number[] = [], enemyBuf: EnemyLite[] = Array.from({ length: 6 }, () => ({ x: 0, z: 0, alive: false }));
-  const unsubSkin = subscribeGunSkinChange((id) => { perks = getActiveSkinPerks(); if (ammo > perks.magSize) ammo = perks.magSize; applySkinToFpsCarbine(carbine?.root, id); });
+  const unsubSkin = subscribeGunSkinChange((id) => { perks = getActiveSkinPerks(); if (ammo > perks.magSize) ammo = perks.magSize; applySkinToFpsCarbine(carbine?.root, id); for (let i = 0; i < allyGuns.length; i++) applySkinToFpsCarbine(allyGuns[i].root, id); });
   const targetsBuf: SquadTarget[] = [
     { id: 'player', x: 0, z: 1.4, hp: 100, maxHp: 100, downed: false, stationary: false },
     { id: 'helmsman', x: STATIONS.helmSeated.x, z: STATIONS.helmSeated.z, hp: 100, maxHp: 100, downed: false, stationary: true },

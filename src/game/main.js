@@ -153,7 +153,7 @@ export function initSubmarineGame(container) {
     cameraRig.resetShowcase(submarine.state); syncAllCoins(getCoins()); menu.setOpen(true); syncCamLock(); syncPortal();
   }
   const openPause = () => { if (!playerDead && !cutscene.isActive() && !isAnyModal()) settingsModal.open(true); };
-  const handleResize = () => { gfx.resize(); interior.resize(container.clientWidth, container.clientHeight); postFx.resize(container.clientWidth, container.clientHeight, currentDpr()); lensDroplets.resize(); applyControlMode(); };
+  const handleResize = () => { gfx.resize(); interior.resize(container.clientWidth, container.clientHeight); postFx.resize(container.clientWidth, container.clientHeight, currentDpr()); lensDroplets.resize(); if (gunSkinPicker) gunSkinPicker.resize(container.clientWidth, container.clientHeight); applyControlMode(); };
   viewport = createViewportManager(container, { onResize: handleResize });
   const requestPeriscopeDepth = () => { crewAI.setTargetDepth(4, inputController.state); inputController.setDepthTarget(4, submarine.MAX_DEPTH_M); if (crewHud) crewHud.showCallout('Driver', 'Rising to 4m.', 'helm', 2.8); }, togglePeriscopeDive = () => { const d = submarine.state.depth > 6 ? 4 : 14; crewAI.setTargetDepth(d, inputController.state); inputController.setDepthTarget(d, submarine.MAX_DEPTH_M); if (crewHud) crewHud.showCallout('Driver', d > 6 ? 'Diving to 14m.' : 'Rising to 4m.', 'helm', 2.4); };
   const launchScope = (isMsl = false) => { if (!playerDead && station === 'periscope') { const h = periscope.getAimHeading(submarine.state), tgt = periscope.getLockedShip(), r = isMsl ? weapons.fireMissile(submarine.state, submarine.parts, h, tgt) : weapons.fireTorpedo(submarine.state, submarine.parts, h, tgt); if (r && r.fired) { periscope.addLaunchKick(); cameraRig.addLaunchKick(); } tutorial.markFired(); } };
@@ -239,7 +239,7 @@ export function initSubmarineGame(container) {
         if (isInMenu() || isCutsceneNow() || isVictoryOpen() || isDefeatOpen() || bridgeOrdersOpen || station === 'periscope') squadHud.reset();
         healthBars.endFrame();
       }
-      postFx.render(useInterior ? interior.scene : scene, useInterior ? interior.camera : camera, useInterior);
+      if (isSkinOpen()) gunSkinPicker.render3d(renderer, dt, postFx); else postFx.render(useInterior ? interior.scene : scene, useInterior ? interior.camera : camera, useInterior);
       const pcSt = getPcStage(), ovOpen = isAnyModal(); pcHints.setStage(pcSt); pcHints.setVisible(!ovOpen); pcControls.syncPointerLockForState(pcSt, ovOpen);
     }
     if (isSoftwareGl) gfx.afterDraw(tick, () => disposed, (id) => { frameId = id; }); else frameId = rafLoop.schedule(tick);

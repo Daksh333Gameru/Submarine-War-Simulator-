@@ -1,49 +1,113 @@
 import * as THREE from 'three';
 import { getEquippedSkin, getSkinById, getSkinMaterialSet, type GunSkinId, type ReticleShape } from './gunSkins.ts';
-import { getTacticalFabricMat } from '../materials/navalPbr.ts';
 
 const BASE_MAG_SIZE = 24;
 const reticleTexCache = new Map<string, THREE.CanvasTexture>();
 let defaultVentMat: THREE.MeshStandardMaterial | null = null;
 
 function getDefaultVentMat(): THREE.MeshStandardMaterial {
-  if (!defaultVentMat) defaultVentMat = getTacticalFabricMat({ color: 0x151a20, roughness: 0.84, metalness: 0.12 });
+  if (!defaultVentMat) defaultVentMat = new THREE.MeshStandardMaterial({ color: 0x13171d, roughness: 0.86, metalness: 0.14 });
   return defaultVentMat;
 }
 
-/** Lazy-cached razor-sharp glass optic reticle CanvasTexture (dot / chevron / ring-dot). */
+/**
+ * Re-projects ExtrudeGeometry meter-scale UVs onto clean 0..1 box-projected coordinates
+ * so procedural gun skin textures (stripes, camo, weave, kraken scales, Damascus) never
+ * collapse to a tiny corner sample.
+ */
+export function normalizeBoxUvs(geo: THREE.BufferGeometry): THREE.BufferGeometry {
+  geo.computeBoundingBox();
+  geo.computeVertexNormals();
+  const bb = geo.boundingBox;
+  const pos = geo.attributes.position;
+  const nrm = geo.attributes.normal;
+  if (!bb || !pos || !nrm) return geo;
+  const sx = Math.max(0.01, bb.max.x - bb.min.x);
+  const sy = Math.max(0.01, bb.max.y - bb.min.y);
+  const sz = Math.max(0.01, bb.max.z - bb.min.z);
+  const uvs = new Float32Array(pos.count * 2);
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i) - bb.min.x;
+    const py = pos.getY(i) - bb.min.y;
+    const pz = pos.getZ(i) - bb.min.z;
+    const ax = Math.abs(nrm.getX(i));
+    const ay = Math.abs(nrm.getY(i));
+    const az = Math.abs(nrm.getZ(i));
+    let u = 0, v = 0;
+    if (ax >= ay && ax >= az) { u = pz / sz; v = py / sy; }
+    else if (ay >= ax && ay >= az) { u = px / sx; v = pz / sz; }
+    else { u = px / sx; v = py / sy; }
+    uvs[i * 2] = u;
+    uvs[i * 2 + 1] = v;
+  }
+  geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
+  return geo;
+}
+
+/**
+ * Lazy-cached crisp 256px unlit glass optic reticle CanvasTexture.
+ * Every shape aligns its exact aiming point 1:1 with the texture center (half, half).
+ */
 export function getReticleShapeTexture(shape: ReticleShape, colorCss: string): THREE.CanvasTexture {
   const key = `${shape}|${colorCss}`;
   const hit = reticleTexCache.get(key);
   if (hit) return hit;
 
-  const s = 128, half = s * 0.5;
+  const s = 256, half = s * 0.5;
   const c = document.createElement('canvas'); c.width = s; c.height = s;
   const ctx = c.getContext('2d');
   if (ctx) {
     ctx.clearRect(0, 0, s, s);
     ctx.strokeStyle = colorCss; ctx.fillStyle = colorCss;
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    ctx.shadowColor = colorCss; ctx.shadowBlur = 10;
+
     if (shape === 'chevron') {
-      ctx.lineWidth = 8;
+      // Tactical inverted-V with outer apex tip centered dead-on (half, half)
+      ctx.shadowColor = colorCss; ctx.shadowBlur = 18;
+      ctx.lineWidth = 14;
       ctx.beginPath();
-      ctx.moveTo(half - 28, half + 20); ctx.lineTo(half, half - 14); ctx.lineTo(half + 28, half + 20);
+      ctx.moveTo(half - 46, half + 54);
+      ctx.lineTo(half, half + 4);
+      ctx.lineTo(half + 46, half + 54);
       ctx.stroke();
-      ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.moveTo(half, half + 18); ctx.lineTo(half, half + 38); ctx.stroke();
+      ctx.shadowBlur = 6;
+      ctx.strokeStyle = '#ffffff'; ctx.globalAlpha = 0.55; ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(half - 40, half + 50);
+      ctx.lineTo(half, half + 6);
+      ctx.lineTo(half + 40, half + 50);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = colorCss; ctx.lineWidth = 7; ctx.shadowBlur = 10;
+      ctx.beginPath(); ctx.moveTo(half, half + 56); ctx.lineTo(half, half + 84); ctx.stroke();
     } else if (shape === 'ring-dot') {
-      ctx.lineWidth = 5;
-      ctx.beginPath(); ctx.arc(half, half, 34, 0.25, Math.PI * 0.5 - 0.18); ctx.stroke();
-      ctx.beginPath(); ctx.arc(half, half, 34, Math.PI * 0.5 + 0.18, Math.PI - 0.25); ctx.stroke();
-      ctx.beginPath(); ctx.arc(half, half, 34, Math.PI + 0.25, Math.PI * 1.5 - 0.18); ctx.stroke();
-      ctx.beginPath(); ctx.arc(half, half, 34, Math.PI * 1.5 + 0.18, Math.PI * 2 - 0.25); ctx.stroke();
-      ctx.beginPath(); ctx.arc(half, half, 7.5, 0, Math.PI * 2); ctx.fill();
+      // Crisp segmented thin outer ring + pinpoint center dot
+      ctx.shadowColor = colorCss; ctx.shadowBlur = 18;
+      ctx.lineWidth = 9;
+      ctx.beginPath(); ctx.arc(half, half, 66, 0.24, Math.PI * 0.5 - 0.16); ctx.stroke();
+      ctx.beginPath(); ctx.arc(half, half, 66, Math.PI * 0.5 + 0.16, Math.PI - 0.24); ctx.stroke();
+      ctx.beginPath(); ctx.arc(half, half, 66, Math.PI + 0.24, Math.PI * 1.5 - 0.16); ctx.stroke();
+      ctx.beginPath(); ctx.arc(half, half, 66, Math.PI * 1.5 + 0.16, Math.PI * 2 - 0.24); ctx.stroke();
+      ctx.beginPath(); ctx.arc(half, half, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.72;
+      ctx.beginPath(); ctx.arc(half, half, 5.5, 0, Math.PI * 2); ctx.fill();
     } else {
-      ctx.beginPath(); ctx.arc(half, half, 11, 0, Math.PI * 2); ctx.fill();
+      // Crisp glowing center dot with soft radial halo
+      const grad = ctx.createRadialGradient(half, half, 0, half, half, 56);
+      grad.addColorStop(0.0, colorCss);
+      grad.addColorStop(0.28, colorCss);
+      grad.addColorStop(0.55, 'rgba(255,255,255,0)');
+      ctx.globalAlpha = 0.55; ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, s, s);
+      ctx.globalAlpha = 1; ctx.fillStyle = colorCss;
+      ctx.shadowColor = colorCss; ctx.shadowBlur = 20;
+      ctx.beginPath(); ctx.arc(half, half, 18, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0; ctx.fillStyle = '#ffffff'; ctx.globalAlpha = 0.78;
+      ctx.beginPath(); ctx.arc(half, half, 7.5, 0, Math.PI * 2); ctx.fill();
     }
   }
   const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
   tex.needsUpdate = true;
   reticleTexCache.set(key, tex);
   return tex;
@@ -64,97 +128,52 @@ export function getActiveSkinPerks() {
   };
 }
 
-/** Applies the specified skin PBR materials + glowing reticle shape/color onto the FPS carbine rig. */
-export function applySkinToFpsCarbine(carbineRoot: THREE.Group | null | undefined, skinId: string): void {
+/**
+ * Unified tag-based skin applier across FPS carbine, 3D showcase, Escape Bay rack,
+ * cutscenes, and Co-Op avatars. Uses userData.skinSlot (zero fragile child indices).
+ */
+export function applyGunSkin(carbineRoot: THREE.Object3D | null | undefined, skinId: string): void {
   if (!carbineRoot) return;
-  const gun = carbineRoot.children[0];
-  if (!gun) return;
   const def = getSkinById(skinId);
   const mats = getSkinMaterialSet(def.id);
   const ventTarget = mats.ventMat || getDefaultVentMat();
 
-  const ch = gun.children;
-  // 0..7 rail lugs -> accentMat; 8..10 side vent slots -> molten emissive on Crimson Kraken
-  for (let i = 0; i <= 7; i++) {
-    const m = ch[i] as THREE.Mesh | undefined;
-    if (m?.isMesh) m.material = mats.accentMat;
-  }
-  for (let i = 8; i <= 10; i++) {
-    const m = ch[i] as THREE.Mesh | undefined;
-    if (m?.isMesh) m.material = ventTarget;
-  }
-  // Exact playerViewmodel.ts layout: 11 upper, 12 lower, 13 railBase, 14 handguard, 15 barrel, 16 brakeRing, 17 magGrp, 18 dropMag, 19 boltHandle, 22 stock, 23 optic.root
-  const assign = (idx: number, mat: THREE.Material) => {
-    const obj = ch[idx] as THREE.Mesh | undefined;
-    if (obj?.isMesh) obj.material = mat;
-  };
-  assign(11, mats.bodyMat);
-  assign(13, mats.accentMat);
-  assign(14, mats.bodyMat);
-  assign(15, mats.accentMat);
-  assign(16, mats.accentMat);
-  const magGrp = ch[17];
-  if (magGrp && (magGrp.children[0] as THREE.Mesh)?.isMesh) (magGrp.children[0] as THREE.Mesh).material = mats.bodyMat;
-  assign(18, mats.bodyMat);
-  assign(19, mats.boltMat);
-  assign(22, mats.bodyMat);
+  carbineRoot.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const slot = o.userData.skinSlot as string | undefined;
+    if (!slot || slot === 'opticGlass') return;
 
-  // Swap glass optic reticle color & shape (Dot / Chevron / Ring-Dot) dead-center
-  const opticRoot = ch[23];
-  if (opticRoot) {
-    opticRoot.traverse((o) => {
-      if (o.userData.isReticleHalo && (o as THREE.Sprite).isSprite) {
-        const mat = (o as THREE.Sprite).material as THREE.SpriteMaterial;
-        mat.color.setHex(def.reticleHex);
-      } else if (o.userData.isReticleCore && (o as THREE.Mesh).isMesh) {
-        const mat = (o as THREE.Mesh).material as THREE.MeshBasicMaterial;
-        mat.color.setHex(def.reticleHex);
-        o.visible = def.reticleShape === 'dot';
-      } else if (o.userData.isReticleShape && (o as THREE.Mesh).isMesh) {
-        const mesh = o as THREE.Mesh;
-        const mat = mesh.material as THREE.MeshBasicMaterial;
-        if (def.reticleShape === 'dot') {
-          mesh.visible = false;
-        } else {
-          mesh.visible = true;
-          mat.map = getReticleShapeTexture(def.reticleShape, def.reticleColor);
-          mat.color.setHex(0xffffff);
-          mat.needsUpdate = true;
-        }
-      }
-    });
-  }
+    if (slot === 'receiver') mesh.material = mats.bodyMat;
+    else if (slot === 'accent') mesh.material = mats.accentMat;
+    else if (slot === 'mag') mesh.material = mats.magMat;
+    else if (slot === 'grip') mesh.material = mats.gripMat;
+    else if (slot === 'vents') mesh.material = ventTarget;
+    else if (slot === 'reticle') {
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      mat.map = getReticleShapeTexture(def.reticleShape, def.reticleColor);
+      mat.color.setHex(0xffffff);
+      mat.toneMapped = false;
+      mat.depthTest = true;
+      mat.depthWrite = false;
+      mat.transparent = true;
+      mat.blending = THREE.AdditiveBlending;
+      mat.needsUpdate = true;
+      mesh.visible = true;
+    } else if (slot === 'reticleLens3p') {
+      const mat = mesh.material as THREE.MeshBasicMaterial;
+      if (mat?.color) { mat.color.setHex(def.reticleHex); mat.needsUpdate = true; }
+    }
+  });
 }
 
-/** Applies the specified skin PBR materials onto any thirdPersonCarbine.ts root (Escape Bay rack & Co-Op avatars). */
-export function applySkinToThirdPersonCarbine(carbineRoot: THREE.Group | null | undefined, skinId: string): void {
-  if (!carbineRoot) return;
-  const def = getSkinById(skinId);
-  const mats = getSkinMaterialSet(def.id);
-  const ch = carbineRoot.children;
-  // thirdPersonCarbine.ts: 0 rec, 1 hg, 2 rail, 3 barrel, 4 mag, 5 stock, 6 grip, 7 optic, 8 lens
-  const assign = (idx: number, mat: THREE.Material) => {
-    const m = ch[idx] as THREE.Mesh | undefined;
-    if (m?.isMesh) m.material = mat;
-  };
-  assign(0, mats.bodyMat);
-  assign(1, mats.bodyMat);
-  assign(2, mats.accentMat);
-  assign(3, mats.boltMat);
-  assign(4, mats.bodyMat);
-  assign(5, mats.bodyMat);
-  assign(7, mats.accentMat);
-  const lens = ch[8] as THREE.Mesh | undefined;
-  if (lens?.isMesh && (lens.material as THREE.MeshBasicMaterial)?.color) {
-    (lens.material as THREE.MeshBasicMaterial).color.setHex(def.reticleHex);
-  }
-}
+export const applySkinToFpsCarbine = applyGunSkin;
+export const applySkinToThirdPersonCarbine = applyGunSkin;
 
-/** Disposes cached reticle CanvasTextures (call on full app teardown). */
 export function disposeSkinApplier(): void {
   reticleTexCache.forEach((t) => t.dispose());
   reticleTexCache.clear();
-  defaultVentMat = null;
+  if (defaultVentMat) { defaultVentMat.dispose(); defaultVentMat = null; }
 }
 
 export type { GunSkinId };

@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import { getGunmetalMat, getTacticalFabricMat } from '../materials/navalPbr.ts';
+import { normalizeBoxUvs } from './skinApplier.ts';
 
 /**
- * Shared lightweight 3rd-person gunmetal carbine matching the Part 1 FPS carbine.
- * Cached geometries & navalPbr materials are reused across every NPC:
- * allied crew, enemy warship guards, cutscene actors, and 4-player Co-Op avatars.
+ * Shared lightweight 3rd-person carbine matching the FPS carbine.
+ * Every sub-mesh carries userData.skinSlot ('receiver'|'accent'|'mag'|'grip'|'vents'|'reticleLens3p')
+ * and box-projected 0..1 UVs so procedural gun skins show crisply on wall racks, cutscenes & Co-Op.
  */
 interface CarbineGeoCache {
   refs: number;
@@ -12,6 +13,7 @@ interface CarbineGeoCache {
   receiverGeo: THREE.ExtrudeGeometry;
   handguardGeo: THREE.ExtrudeGeometry;
   railGeo: THREE.BoxGeometry;
+  ventGeo: THREE.BoxGeometry;
   barrelGeo: THREE.LatheGeometry;
   magGeo: THREE.ExtrudeGeometry;
   stockGeo: THREE.ExtrudeGeometry;
@@ -31,7 +33,7 @@ function makeBevelBox(w: number, h: number, d: number, b = 0.005): THREE.Extrude
     bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelSegments: 1,
   });
   g.center();
-  return g;
+  return normalizeBoxUvs(g) as THREE.ExtrudeGeometry;
 }
 
 function makeProfile(pts: Array<[number, number]>, width: number, b = 0.004): THREE.ExtrudeGeometry {
@@ -45,7 +47,7 @@ function makeProfile(pts: Array<[number, number]>, width: number, b = 0.004): TH
   });
   g.translate(0, 0, -(width - b * 2) * 0.5);
   g.rotateY(-Math.PI / 2); // aligned straight along +Z aim line
-  return g;
+  return normalizeBoxUvs(g) as THREE.ExtrudeGeometry;
 }
 
 function acquireCache(): CarbineGeoCache {
@@ -66,6 +68,7 @@ function acquireCache(): CarbineGeoCache {
     receiverGeo: g(makeBevelBox(0.056, 0.068, 0.30, 0.006)),
     handguardGeo: g(makeBevelBox(0.048, 0.052, 0.19, 0.007)),
     railGeo: g(new THREE.BoxGeometry(0.032, 0.010, 0.34)),
+    ventGeo: g(new THREE.BoxGeometry(0.054, 0.013, 0.034)),
     barrelGeo,
     magGeo: g(makeProfile([[-0.022, 0], [0.022, 0], [0.048, -0.155], [0.008, -0.165]], 0.030, 0.003)),
     stockGeo: g(makeProfile([[-0.01, 0.026], [-0.18, 0.032], [-0.18, -0.072], [-0.14, -0.072], [-0.08, -0.018], [-0.01, -0.018]], 0.034, 0.004)),
@@ -91,6 +94,11 @@ export interface ThirdPersonCarbine {
   dispose: () => void;
 }
 
+function tag<T extends THREE.Object3D>(obj: T, slot: string): T {
+  obj.userData.skinSlot = slot;
+  return obj;
+}
+
 /** Instantiates a shared detailed 3rd-person carbine oriented forward along +Z. */
 export function createThirdPersonCarbine(scale = 1.0): ThirdPersonCarbine {
   const c = acquireCache();
@@ -98,23 +106,28 @@ export function createThirdPersonCarbine(scale = 1.0): ThirdPersonCarbine {
   const steelMat = getGunmetalMat({ color: 0x6f8194, roughness: 0.25, metalness: 0.90 });
   const gripMat = getTacticalFabricMat({ color: 0x161c22, roughness: 0.82, metalness: 0.14 });
   const glassMat = new THREE.MeshBasicMaterial({
-    color: 0x8fd8ff, transparent: true, opacity: 0.28, depthWrite: false, side: THREE.DoubleSide,
+    color: 0x8fd8ff, transparent: true, opacity: 0.36, depthWrite: false, side: THREE.DoubleSide,
   });
 
   const root = new THREE.Group();
   root.scale.setScalar(scale);
 
-  const rec = new THREE.Mesh(c.receiverGeo, gunMat);
-  const hg = new THREE.Mesh(c.handguardGeo, gunMat); hg.position.set(0, 0.002, 0.22);
-  const rail = new THREE.Mesh(c.railGeo, steelMat); rail.position.set(0, 0.038, 0.04);
-  const barrel = new THREE.Mesh(c.barrelGeo, steelMat); barrel.position.set(0, 0.010, 0.28);
-  const mag = new THREE.Mesh(c.magGeo, gunMat); mag.position.set(0, -0.028, 0.075);
-  const stock = new THREE.Mesh(c.stockGeo, gunMat); stock.position.set(0, 0.004, -0.14);
-  const grip = new THREE.Mesh(c.gripGeo, gripMat); grip.position.set(0, -0.064, -0.078); grip.rotation.x = 0.26;
-  const optic = new THREE.Mesh(c.opticFrameGeo, gunMat); optic.position.set(0, 0.056, -0.01);
-  const lens = new THREE.Mesh(c.opticLensGeo, glassMat); lens.position.set(0, 0.056, 0.015);
+  const rec = tag(new THREE.Mesh(c.receiverGeo, gunMat), 'receiver');
+  const hg = tag(new THREE.Mesh(c.handguardGeo, gunMat), 'receiver'); hg.position.set(0, 0.002, 0.22);
+  const rail = tag(new THREE.Mesh(c.railGeo, steelMat), 'accent'); rail.position.set(0, 0.038, 0.04);
+  const barrel = tag(new THREE.Mesh(c.barrelGeo, steelMat), 'accent'); barrel.position.set(0, 0.010, 0.28);
+  const mag = tag(new THREE.Mesh(c.magGeo, gunMat), 'mag'); mag.position.set(0, -0.028, 0.075);
+  const stock = tag(new THREE.Mesh(c.stockGeo, gunMat), 'receiver'); stock.position.set(0, 0.004, -0.14);
+  const grip = tag(new THREE.Mesh(c.gripGeo, gripMat), 'grip'); grip.position.set(0, -0.064, -0.078); grip.rotation.x = 0.26;
+  const optic = tag(new THREE.Mesh(c.opticFrameGeo, gunMat), 'accent'); optic.position.set(0, 0.056, -0.01);
+  const lens = tag(new THREE.Mesh(c.opticLensGeo, glassMat), 'reticleLens3p'); lens.position.set(0, 0.056, 0.015);
 
-  root.add(rec, hg, rail, barrel, mag, stock, grip, optic, lens);
+  // Side cooling vent slots so molten Crimson Kraken vents glow on wall racks, cutscenes & Co-Op
+  const v0 = tag(new THREE.Mesh(c.ventGeo, gripMat), 'vents'); v0.position.set(0, 0.004, 0.165);
+  const v1 = tag(new THREE.Mesh(c.ventGeo, gripMat), 'vents'); v1.position.set(0, 0.004, 0.218);
+  const v2 = tag(new THREE.Mesh(c.ventGeo, gripMat), 'vents'); v2.position.set(0, 0.004, 0.270);
+
+  root.add(rec, hg, rail, barrel, mag, stock, grip, optic, lens, v0, v1, v2);
 
   return {
     root,
