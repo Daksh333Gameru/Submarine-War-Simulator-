@@ -86,11 +86,11 @@ export function renderCrewCardHtml(
     .map(
       (s) => `
         <div class="space-y-0.5">
-          <div class="flex items-center justify-between text-[10px] sm:text-[11px] leading-tight">
+          <div class="flex items-center justify-between text-[9.5px] sm:text-[10.5px] leading-none">
             <span class="text-slate-300 uppercase tracking-wide">${s.label}</span>
             <span class="font-telemetry font-semibold text-white">${s.value}</span>
           </div>
-          <div class="relative h-[5px] rounded-[2px] bg-slate-950/90 border border-slate-700/40 overflow-hidden">
+          <div class="relative h-[4px] rounded-[2px] bg-slate-950/90 border border-slate-700/40 overflow-hidden">
             <div class="h-full rounded-[1px] ${equipped ? 'bg-cyan-300' : 'bg-cyan-400/80'}" style="width:${s.pct}%"></div>
           </div>
         </div>`,
@@ -98,16 +98,16 @@ export function renderCrewCardHtml(
     .join('');
 
   return `
-    <div class="flex flex-col h-full shrink-0 p-2 sm:p-2.5 rounded-[4px] border ${cardBorder}">
-      <div class="flex-1 space-y-1.5">
-        <div class="flex items-center justify-between gap-1.5 border-b border-slate-700/50 pb-1">
-          <div class="font-display text-xs sm:text-sm font-bold text-white uppercase tracking-wide leading-tight truncate">${profile.name}</div>
-          <span class="text-[9px] font-telemetry uppercase tracking-wider px-1.5 py-0.5 rounded-[2px] bg-slate-950/85 border border-slate-700/50 text-slate-300 shrink-0">${equipped ? 'Active' : owned ? 'Owned' : `${profile.costCoins}`}</span>
+    <div class="flex flex-col h-full shrink-0 p-1.5 sm:p-2 rounded-[4px] border ${cardBorder}">
+      <div class="flex-1 space-y-1">
+        <div class="flex items-center justify-between gap-1 border-b border-slate-700/50 pb-0.5">
+          <div class="font-display text-[11px] sm:text-xs font-bold text-white uppercase tracking-wide leading-tight truncate">${profile.name}</div>
+          <span class="text-[8.5px] font-telemetry uppercase tracking-wider px-1 py-0.5 rounded-[2px] bg-slate-950/85 border border-slate-700/50 text-slate-300 shrink-0 leading-none">${equipped ? 'Active' : owned ? 'Owned' : `${profile.costCoins}`}</span>
         </div>
         <div class="space-y-1">${statsHtml}</div>
       </div>
-      <div class="mt-auto shrink-0 pt-2">
-        <button type="button" data-crew-action="${profile.id}" ${disabledAttr} class="w-full min-h-[34px] sm:min-h-[36px] px-2 rounded-[3px] text-[11px] sm:text-xs uppercase tracking-wider transition-colors whitespace-nowrap ${btnClass}">
+      <div class="mt-auto shrink-0 pt-1.5">
+        <button type="button" data-crew-action="${profile.id}" ${disabledAttr} class="w-full min-h-[28px] sm:min-h-[32px] px-1.5 rounded-[3px] text-[10px] sm:text-[11px] uppercase tracking-wider transition-colors whitespace-nowrap ${btnClass}">
           ${btnLabel}
         </button>
       </div>

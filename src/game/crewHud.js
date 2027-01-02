@@ -91,7 +91,9 @@ export function createCrewHud(parentEl, callbacks = {}) {
 
   function syncHelmStatus(st) {
     if (!st) return;
-    els.helmStatus.textContent = st.statusLine;
+    const kia = Boolean(st.driverKia);
+    els.helmStatus.textContent = kia ? 'Driver KIA — Drive Manually' : st.statusLine;
+    els.helmStatus.className = kia ? 'font-telemetry text-[11px] font-bold text-red-300 truncate max-w-full leading-tight' : 'font-telemetry text-[11px] text-slate-300 truncate max-w-full leading-tight';
     els.evadeBtn.textContent = `Dodge (${st.evadePct}%)${st.evadeActive ? ' ON' : ''}`;
     const thr = st.targetThrottle;
     ordBtns.speed_stop.className = clsSpeed(Math.abs(thr) <= 0.05);
@@ -105,6 +107,10 @@ export function createCrewHud(parentEl, callbacks = {}) {
     ordBtns.turn_target.className = clsOrder(st.crewOrder === 'TARGET');
     ordBtns.evade_toggle.className = clsOrder(st.evadeActive, 'evade');
     ordBtns.hold_course.className = clsOrder(st.crewOrder === 'HOLD');
+    for (const [k, btn] of Object.entries(ordBtns)) {
+      if (k === 'take_helm' || k === 'back') continue;
+      btn.disabled = kia; btn.style.opacity = kia ? '0.4' : '1';
+    }
   }
 
   function setHelmMenuOpen(open) {

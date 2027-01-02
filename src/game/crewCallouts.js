@@ -1,8 +1,9 @@
 import { bearingToDeg } from './helmEvade.js';
+import { isCrewKia } from './crewCasualties.ts';
 
 /**
  * Handles Sonar Operator contact/state callouts and Torpedo Room tube-reload alerts.
- * Keeps crewAI.js concise and strictly under the 250-line cap.
+ * Mutes automated role callouts when the corresponding crewmate is KIA.
  */
 export function createCrewCallouts(emit) {
   let lastAlert = 'clear', lastAlertAt = -99, contactCooldown = 0;
@@ -20,10 +21,11 @@ export function createCrewCallouts(emit) {
     if (weaponStatus && weaponStatus.tubeTimers) {
       for (let i = 0; i < 4; i++) {
         const readyNow = weaponStatus.tubeTimers[i] <= 0;
-        if (readyNow && !lastTubeReady[i]) emit('Torpedo', `Tube ${i + 1} loaded.`, 'torp');
+        if (readyNow && !lastTubeReady[i] && !isCrewKia('torpedo')) emit('Torpedo', `Tube ${i + 1} loaded.`, 'torp');
         lastTubeReady[i] = readyNow;
       }
     }
+    if (isCrewKia('sonar')) { lastAlert = alertLevel; return; }
     if (alertLevel !== lastAlert) {
       const prev = lastAlert; lastAlert = alertLevel;
       if (alertLevel === 'hunted' && elapsed - lastAlertAt > 4.0) {

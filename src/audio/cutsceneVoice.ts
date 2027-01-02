@@ -5,7 +5,8 @@
  * (src/audio/radioFilter.ts) with 4 mood presets: calm, hushed, urgent, breach.
  */
 import { createRadioFilter, RADIO_PRESETS, type RadioMood } from './radioFilter.ts';
-import { VO_MANIFEST, resolveVoClip, toVoiceSpeaker, type VoiceSpeaker } from './voPhraseMap.ts';
+import { VO_MANIFEST, getVoicePriority, resolveVoClip, toVoiceSpeaker, type VoiceSpeaker } from './voPhraseMap.ts';
+import { isSpeakerKia } from '../game/crewCasualties.ts';
 
 export type { VoiceSpeaker };
 export { VO_MANIFEST, toVoiceSpeaker };
@@ -18,12 +19,12 @@ const SPEAKERS: Record<VoiceSpeaker, { badge: string; label: string }> = {
   Enemy: { badge: '#fca5a5', label: 'Enemy Ship' },
 };
 
-const QUEUE_GAP_MS = 2000;
+const QUEUE_GAP_MS = 1800;
 const DEDUPE_MS = 5000;
 const MAX_QUEUE = 3;
 
 interface QueuedLine {
-  speaker: VoiceSpeaker; text: string; durSec: number; clipKey?: string; mood?: RadioMood; showSub: boolean;
+  speaker: VoiceSpeaker; text: string; durSec: number; clipKey?: string; mood?: RadioMood; showSub: boolean; prio: number;
 }
 
 export interface CutsceneVoiceApi {
@@ -50,7 +51,7 @@ export function createCutsceneVoice(
   const missingUrls = new Set<string>();
   const queue: QueuedLine[] = [];
   const lastPlayedAt = new Map<string, number>();
-  let hideTimer = 0, preloadTimer = 0, queueTimer = 0, seqId = 0, busyUntil = 0;
+  let hideTimer = 0, preloadTimer = 0, queueTimer = 0, seqId = 0, busyUntil = 0, currentPrio = 0;
   let disposed = false, preloadStarted = false;
 
   for (const [k, v] of Object.entries(VO_MANIFEST)) voUrls.set(k, `./audio/vo/${v.file}`);
@@ -110,19 +111,20 @@ export function createCutsceneVoice(
     if (disposed || queue.length === 0) return;
     const wait = busyUntil - Date.now();
     if (wait > 40) { queueTimer = window.setTimeout(pumpQueue, wait); return; }
+    queue.sort((a, b) => b.prio - a.prio);
     const next = queue.shift()!;
     playNow(next.speaker, next.text, next.durSec, next.clipKey, next.mood, next.showSub);
   }
 
   function hideSubtitle(mySeq: number, mood: RadioMood, showSub: boolean) {
     if (seqId !== mySeq) return;
-    radio.stopHiss();
+    currentPrio = 0; radio.stopHiss();
     if (showSub) subEl.classList.add('hidden');
     if (!isMuted()) {
       const ctx = getCtx(), out = getMaster();
       if (ctx && out) radio.playSquelch(ctx, out, false, mood);
     }
-    if (queue.length > 0 && !queueTimer) queueTimer = window.setTimeout(pumpQueue, Math.max(250, busyUntil - Date.now()));
+    if (queue.length > 0 && !queueTimer) queueTimer = window.setTimeout(pumpQueue, Math.max(200, busyUntil - Date.now()));
   }
 
   function playNow(speaker: VoiceSpeaker, text: string, durSec = 2.4, clipKey?: string, explicitMood?: RadioMood, showSub = true) {
@@ -130,14 +132,14 @@ export function createCutsceneVoice(
     const resolved = resolveVoClip(text, clipKey, explicitMood);
     const key = resolved.key, mood = resolved.mood;
     const mySeq = ++seqId;
+    currentPrio = getVoicePriority(mood);
+    radio.stopAll();
     const fallbackMs = Math.max(1000, Math.round(durSec * 1000));
     busyUntil = Date.now() + Math.max(QUEUE_GAP_MS, Math.min(fallbackMs, 2600));
     if (showSub) {
       spkEl.textContent = `${cfg.label}:`; spkEl.style.color = cfg.badge;
       txtEl.textContent = text; subEl.classList.remove('hidden');
-    } else {
-      subEl.classList.add('hidden');
-    }
+    } else subEl.classList.add('hidden');
     window.clearTimeout(hideTimer);
     hideTimer = window.setTimeout(() => hideSubtitle(mySeq, mood, showSub), fallbackMs);
 
@@ -152,6 +154,7 @@ export function createCutsceneVoice(
       if (disposed || seqId !== mySeq || isMuted() || !buf) return;
       const c = getCtx(), o = getMaster();
       if (!c || !o || c.state !== 'running') return;
+      radio.stopAll();
       const played = radio.playVoiceBuffer(c, o, buf, mood, () => {
         if (seqId !== mySeq) return;
         radio.stopHiss(); window.clearTimeout(hideTimer);
@@ -174,9 +177,10 @@ export function createCutsceneVoice(
   }
 
   function speakQueued(rawSpeaker: VoiceSpeaker | string, text: string, durSec = 2.2, clipKey?: string, explicitMood?: RadioMood, showSubtitle = false) {
-    if (disposed || !text) return;
+    if (disposed || !text || isSpeakerKia(String(rawSpeaker))) return;
     const speaker = toVoiceSpeaker(rawSpeaker);
     const resolved = resolveVoClip(text, clipKey, explicitMood);
+    const prio = getVoicePriority(resolved.mood);
     const sig = resolved.key || text.toLowerCase().slice(0, 42);
     const now = Date.now();
     const prev = lastPlayedAt.get(sig) || 0;
@@ -185,12 +189,13 @@ export function createCutsceneVoice(
     if (lastPlayedAt.size > 40) {
       for (const [k, t] of lastPlayedAt) if (now - t > 15000) lastPlayedAt.delete(k);
     }
-    if (now >= busyUntil && queue.length === 0) {
+    if ((now >= busyUntil && queue.length === 0) || prio > currentPrio) {
       playNow(speaker, text, durSec, resolved.key, resolved.mood, showSubtitle);
       return;
     }
+    if (!resolved.key && prio <= 1) return; // Never queue routine unvoiced status chatter
     if (queue.length >= MAX_QUEUE) queue.shift();
-    queue.push({ speaker, text, durSec, clipKey: resolved.key, mood: resolved.mood, showSub: showSubtitle });
+    queue.push({ speaker, text, durSec, clipKey: resolved.key, mood: resolved.mood, showSub: showSubtitle, prio });
     if (!queueTimer) queueTimer = window.setTimeout(pumpQueue, Math.max(120, busyUntil - now));
   }
 

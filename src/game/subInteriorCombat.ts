@@ -72,7 +72,7 @@ export function createSubInteriorCombat(
   const toggleCrouch = () => { if (equipped && !isPlayerKnocked()) crouched = !crouched; };
   const toggleAds = () => { if (equipped && !isPlayerKnocked() && reloadTimer <= 0) ads.toggle(); };
   const setAds = (on: boolean) => { if (equipped && (!on || (!isPlayerKnocked() && reloadTimer <= 0))) ads.setTarget(on); };
-  const triggerReload = () => { if (equipped && !isPlayerKnocked() && reloadTimer <= 0 && ammo < perks.magSize) { medical?.cancelBandage(); ads.unscope(); reloadTimer = RELOAD_SEC * perks.adsReloadMult; reloadStage = 0; onSound?.('reload', 0); } };
+  const triggerReload = () => { if (equipped && !isPlayerKnocked() && reloadTimer <= 0 && ammo < perks.magSize) { medical?.cancelBandage(); medical?.cancelPlayerRevive(); ads.unscope(); reloadTimer = RELOAD_SEC * perks.adsReloadMult; reloadStage = 0; onSound?.('reload', 0); } };
   const applyLookDelta = (dx: number, dy: number, isTouch = false, onApply?: (dY: number, dP: number) => void) => {
     const m = (isTouch ? 1.0 : getMouseSensitivity()) * ads.getSensitivityMul();
     onApply?.(-THREE.MathUtils.clamp(dx, -48, 48) * (isTouch ? 0.0056 : 0.0028) * m, -THREE.MathUtils.clamp(dy, -48, 48) * (isTouch ? 0.0044 : 0.0024) * m);
@@ -126,6 +126,7 @@ export function createSubInteriorCombat(
   const getNearbyDoor = (px: number, pz: number) => { for (let i = 0; i < DOOR_ZS.length; i++) if (Math.abs(px) < 1.25 && Math.abs(pz - DOOR_ZS[i]) < 1.65) return i; return -1; };
   function tryShoot() {
     if (!equipped || isPlayerKnocked() || reloadTimer > 0 || fireCd > 0 || medical?.isBandaging()) return;
+    medical?.cancelPlayerRevive();
     if (ammo <= 0) { triggerReload(); return; }
     const crMul = ads.getSpreadRecoilMul(crouched), rMul = crMul * perks.recoilMult, sMul = crMul * perks.swayMult;
     ammo--; fireCd = 0.115; recoil = 1.0 * rMul; recoilPitch = Math.min(0.11, recoilPitch + 0.011 * rMul);
@@ -183,7 +184,7 @@ export function createSubInteriorCombat(
     const adsW = equipped && !inScope && !knocked && !medical?.isBandaging() ? ads.update(dt / perks.adsReloadMult, camera, reloadTimer > 0) : 0;
     if (carbine) {
       carbine.root.visible = equipped && !inScope && !knocked;
-      if (carbine.root.visible) { carbine.root.position.set(bandageDip * 0.14, -bandageDip * 0.24, 0); carbine.root.rotation.set(-bandageDip * 0.44, -bandageDip * 0.26, -bandageDip * 0.36); carbine.setRecoil(recoil, reloadTimer > 0 ? 1 - reloadTimer / reloadDur : 0, Math.cos(bobPhase * 0.5) * (moving ? 0.01 : 0.002) * perks.swayMult, Math.abs(Math.sin(bobPhase)) * (moving ? 0.012 : 0.003) * perks.swayMult - (crouched ? 0.04 : 0), muzzleLightT > 0, adsW); }
+      if (carbine.root.visible) { carbine.root.position.set(bandageDip * 0.14, -bandageDip * 0.24, 0); carbine.root.rotation.set(-bandageDip * 0.44, -bandageDip * 0.26, -bandageDip * 0.36); carbine.setRecoil(recoil, reloadTimer > 0 ? 1 - reloadTimer / reloadDur : 0, Math.cos(bobPhase * 0.5) * (moving ? 0.01 : 0.002) * perks.swayMult, Math.abs(Math.sin(bobPhase)) * (moving ? 0.012 : 0.003) * perks.swayMult - (crouched ? 0.04 * (1 - adsW) : 0), muzzleLightT > 0, adsW); }
     }
     if (medical) { const u = (hurtFlash > 0.05 || !crouched || knocked) ? 0 : (Number((globalThis as any).__swsSubUnhit || 0) + dt); (globalThis as any).__swsSubUnhit = u; if (u >= 3 && getFleetPerks().fieldRecovery && medical.squad[0].hp < medical.squad[0].maxHp) medical.squad[0].hp = Math.min(medical.squad[0].maxHp, medical.squad[0].hp + 4 * dt); medical.syncToSubSquad(subSquadHealth); }
     let cleared = false, crewLost = false;

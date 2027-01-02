@@ -54,8 +54,9 @@ export function formatCompassDir(deg: number): string {
 }
 
 export function formatMissileWarning(side: RelativeSide, distM: number): string {
-  if (side === 'Behind') return `Missile Behind You! · ${Math.round(distM)}m`;
-  return `Missile Coming! (${side} · ${Math.round(distM)}m)`;
+  const safeD = Math.max(0, Math.round(Number.isFinite(distM) ? distM : 0));
+  if (side === 'Behind') return `Missile Behind You! · ${safeD}m`;
+  return `Missile Coming! (${side} · ${safeD}m)`;
 }
 
 /** Green (>60%) -> Yellow (30-60%) -> Red (<30%). */
@@ -83,12 +84,13 @@ export function getNearestMissileWarning(
   for (let i = 0; i < threats.length; i++) {
     const t = threats[i];
     if (!t) continue;
-    const d = Math.hypot(t.x - sx, t.z - sz);
+    const d = Math.max(0, Math.hypot(t.x - sx, t.z - sz));
     if (d < bestD) { bestD = d; bx = t.x; bz = t.z; found = true; }
   }
   if (!found) return null;
   const absDeg = Math.atan2(bx - sx, -(bz - sz)) * (180 / Math.PI);
   const relDeg = absDeg + sh * (180 / Math.PI);
-  return { text: formatMissileWarning(getRelativeSide(relDeg), bestD), distM: Math.round(bestD) };
+  const safeBest = Math.max(0, Math.round(bestD));
+  return { text: formatMissileWarning(getRelativeSide(relDeg), safeBest), distM: safeBest };
 }
 

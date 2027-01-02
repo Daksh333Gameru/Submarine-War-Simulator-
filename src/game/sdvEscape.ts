@@ -6,6 +6,7 @@ import { createSoftLightShafts, type SoftLightShafts } from '../graphics/underwa
 import type { LightPool } from './lightPool.ts';
 import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 import { getFleetPerks } from '../shop/shopState.ts';
+import { getAliveCrewCount } from './crewCasualties.ts';
 
 const O2_BY_DIFF: Record<string, number> = { easy: 34, normal: 28, hard: 23 };
 const BOARD_DIST_M = 14.5, BUBBLE_COUNT = 54, DEBRIS_COUNT = 3, STREAK_COUNT = 36;
@@ -98,8 +99,8 @@ export function createSdvEscape(
     buildTemporary(quality);
     for (let i = 0; i < DEBRIS_COUNT; i++) spawnDebrisAhead(i);
     for (const b of bubbleData) { b.life = 0; b.y = -999; }
-    const mp = getMultiplayerState();
-    _shipPos.set(ship.x, -4.0, ship.z); crewAi.launch(pos, yaw, _shipPos, mp.active ? Math.max(0, 3 - Math.max(0, mp.players.length - 1)) : 3);
+    const mp = getMultiplayerState(), aliveCount = getAliveCrewCount();
+    _shipPos.set(ship.x, -4.0, ship.z); crewAi.launch(pos, yaw, _shipPos, mp.active ? Math.max(0, aliveCount - Math.max(0, mp.players.length - 1)) : aliveCount);
     pulseTimer = 1.2 + Math.random() * 1.1;
     window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);
     domEl.addEventListener('pointerdown', onPtrDown, { passive: false }); window.addEventListener('pointermove', onPtrMove, { passive: false }); window.addEventListener('mousemove', onMouseMoveLock);

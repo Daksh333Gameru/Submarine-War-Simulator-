@@ -116,7 +116,8 @@ export function createBridgeRadarOverlay(parentEl: HTMLElement, onSelectTarget: 
     lastContacts = st.contacts;
     sweep = (sweep + dt * 2.1) % (Math.PI * 2);
     hdgEl.textContent = `${String(Math.round(st.headingDeg) % 360).padStart(3, '0')}°`;
-    lockEl.textContent = st.lockedLabel || 'Tap Dot to Lock';
+    const n = st.contacts.length;
+    lockEl.textContent = n === 0 ? 'Clear' : `${n} Contact${n === 1 ? '' : 's'} · Tap Dot`;
     drawBar(vlsBar, vlsTxt, st.vlsCd01, st.vlsLeftSec, '#fbbf24');
     drawBar(gunBar, gunTxt, st.cannonCd01, st.cannonLeftSec, '#67e8f9');
     drawBar(ciwsBar, ciwsTxt, st.ciwsCd01, st.ciwsLeftSec, '#4ade80');

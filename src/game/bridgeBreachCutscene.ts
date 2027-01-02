@@ -7,6 +7,7 @@ import { createSoldierRig, type SoldierRig } from '../models/soldierModel.ts';
 import { updateSoldierAnim, type SoldierAnimState } from '../models/soldierAnim.ts';
 import { createFpsCutsceneRig } from '../models/fpsCutsceneRig.ts';
 import { acquireSoftParticleTex, releaseSoftParticleTex } from '../fx/softParticleTex.ts';
+import { isCrewKia, isSpeakerKia } from './crewCasualties.ts';
 
 const B1 = 1.5, B2 = 2.7, B3 = 4.9, DUR = 6.2;
 const SHOTS = [3.05, 3.22, 3.39, 3.68, 3.85, 4.02];
@@ -23,13 +24,7 @@ export interface BridgeBreachOpts { onSound?: (k: string, a?: any) => void; onCa
 interface Pt { spr: THREE.Sprite; mat: THREE.SpriteMaterial; vx: number; vy: number; vz: number; age: number; life: number; s0: number; s1: number; grav: number; active: boolean; }
 interface Tracer { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; age: number; active: boolean; }
 
-/**
- * 6.2s 4-Beat Bridge Door Breach — TRUE 1st-Person POV:
- * 1) 0.0-1.5s: 1.38m back; connected thigh->knee->shin->boot kicks solid steel door ~110° inward.
- * 2) 1.5-2.7s: Step right raising equipped skinned carbine as 3 allies rush left (>= 0.94m clear).
- * 3) 2.7-4.9s: Glide into doorway threshold; 2 lead allies fire 3-round bursts dropping Officer.
- * 4) 4.9-6.2s: Allies jog to Helm/consoles -> Driver voice -> seamless Stage 4 Bridge handoff.
- */
+/** 6.2s 4-Beat Bridge Door Breach — TRUE 1st-Person POV. */
 export function createBridgeBreachCutscene(
   _scene: THREE.Scene, camera: THREE.PerspectiveCamera,
   bridge: ReturnType<typeof createWarshipBridge>, crewAI: ReturnType<typeof createDeckCrewAI>, opts: BridgeBreachOpts
@@ -123,8 +118,8 @@ export function createBridgeBreachCutscene(
     bridge.setRingsVisible?.(false); bridge.setDoorOpen(false); buildStageAssets(bGroup); savedParents.length = 0;
     const actors = crewAI.getActors();
     for (let i = 0; i < actors.length; i++) {
-      const a = actors[i]; savedParents.push({ obj: a.member.root, parent: a.member.root.parent });
-      bGroup.add(a.member.root); a.member.root.visible = true; a.gunGroup.visible = true; a.muzzleMat.opacity = 0;
+      const a = actors[i], kia = isCrewKia(a.role); savedParents.push({ obj: a.member.root, parent: a.member.root.parent });
+      bGroup.add(a.member.root); a.member.root.visible = !kia; a.gunGroup.visible = !kia; a.muzzleMat.opacity = 0;
     }
   }
   function finish() {
@@ -137,6 +132,7 @@ export function createBridgeBreachCutscene(
     if (!active || transitioned || !ship || !bGroup) return false;
     const dt = Math.min(0.05, Math.max(0.001, rawDt)); t += dt; shakeT = Math.max(0, shakeT - dt);
     const actors: CrewActor[] = crewAI.getActors(), slots = bridge.getConsoleSlots();
+    const aliveActors = actors.filter((a) => !isCrewKia(a.role));
     for (let i = 0; i < 3; i++) crewRec[i] = Math.max(0, crewRec[i] - dt * 8.5);
     if (opts.lightPool && opts.lightPool.muzzleFlash.intensity > 0) opts.lightPool.muzzleFlash.intensity = Math.max(0, opts.lightPool.muzzleFlash.intensity - dt * 26);
 
@@ -146,8 +142,7 @@ export function createBridgeBreachCutscene(
       const leanBack = wind * 0.14 - Math.max(0, strike) * 0.16;
       _camL.set(0.0, BRIDGE_DECK_Y + 1.54 - wind * 0.04, BRIDGE_Z_AFT + 1.38 + leanBack);
       _lookL.set(0.0, BRIDGE_DECK_Y + 1.18 + wind * 0.06, BRIDGE_Z_AFT);
-      fpsRig.setCarbineVisible(false);
-      fpsRig.setKickLeg(Math.max(0, strike), wind, t < 1.05);
+      fpsRig.setCarbineVisible(false); fpsRig.setKickLeg(Math.max(0, strike), wind, t < 1.05);
       fpsRig.setHandLocal(-1, -0.28, -0.34 + wind * 0.04, -0.36, 0.24, -0.30, -0.18, 'HOLD_STICK');
       fpsRig.setHandLocal(1, 0.28, -0.38, -0.36, 0.24, 0.30, 0.18, 'SWIM_OPEN');
       if (!kicked && t >= 0.68) {
@@ -155,10 +150,9 @@ export function createBridgeBreachCutscene(
         for (let i = 0; i < 6; i++) spawnPt(0.55 + (Math.random() - 0.5) * 0.45, BRIDGE_DECK_Y + 0.9 + Math.random() * 0.4, BRIDGE_Z_AFT + 0.12, (Math.random() - 0.5) * 1.1, 0.2 + Math.random() * 0.6, 0.6 + Math.random() * 0.7, i < 3 ? 0xffb84d : 0x5c6874, 0.14, 0.58, i < 3 ? 0.26 : 0.46, 0.7, i < 3);
       }
       if (doorPivot && t >= 0.68) doorPivot.rotation.y = sm((t - 0.68) / 0.48) * 1.92;
-      for (let i = 0; i < actors.length; i++) {
-        const a = actors[i], sp = STACK_CLR[i] || STACK_CLR[0];
-        a.member.root.position.set(sp.x, BRIDGE_DECK_Y, sp.z); a.member.root.rotation.y = sp.yaw;
-        crewAI.poseForBreach(a, 0.14, 0, 0, t, i);
+      for (let i = 0; i < aliveActors.length; i++) {
+        const a = aliveActors[i], sp = STACK_CLR[i] || STACK_CLR[0];
+        a.member.root.position.set(sp.x, BRIDGE_DECK_Y, sp.z); a.member.root.rotation.y = sp.yaw; crewAI.poseForBreach(a, 0.14, 0, 0, t, i);
       }
     } else if (t < B2) {
       if (!beat2) { beat2 = true; opts.onSound?.('safetyClick'); }
@@ -168,26 +162,27 @@ export function createBridgeBreachCutscene(
       _lookL.set(THREE.MathUtils.lerp(0.0, -0.22, mvCam), BRIDGE_DECK_Y + 1.24, THREE.MathUtils.lerp(BRIDGE_Z_AFT, -4.4, mvCam));
       fpsRig.setKickLeg(0, 0, false); fpsRig.setArmsVisible(false, false);
       fpsRig.setCarbineVisible(true); fpsRig.setCarbinePose(sm(u / 0.55), Math.sin(t * 5) * 0.008, Math.cos(t * 4) * 0.006);
-      for (let i = 0; i < actors.length; i++) {
-        const a = actors[i], sp = STACK_CLR[i] || STACK_CLR[0], mv = sm((u - i * 0.12) / 0.62);
+      for (let i = 0; i < aliveActors.length; i++) {
+        const a = aliveActors[i], sp = STACK_CLR[i] || STACK_CLR[0], mv = sm((u - i * 0.12) / 0.62);
         a.member.root.position.set(THREE.MathUtils.lerp(sp.x, i === 0 ? -0.34 : i === 1 ? -0.02 : -0.24, mv), BRIDGE_DECK_Y, THREE.MathUtils.lerp(sp.z, -2.55 + i * 0.45, mv));
         a.member.root.rotation.y = lerpA(sp.yaw, Math.PI, mv); crewAI.poseForBreach(a, 0.14, 0, mv > 0.05 && mv < 0.96 ? 4.4 : 0, t, i);
       }
     } else if (t < B3) {
-      if (!beat3) { beat3 = true; if (doorPivot) doorPivot.visible = false; if (jambGrp) jambGrp.visible = false; const m = bridge.getModel(); if (m) m.doorLeaf.visible = true; bridge.snapDoorOpen(); if (officer) officer.root.visible = true; opts.onSound?.('voice', { speaker: 'Weapons', text: 'Enemy at the wheel — clear!', dur: 1.9 }); }
+      if (!beat3) { beat3 = true; if (doorPivot) doorPivot.visible = false; if (jambGrp) jambGrp.visible = false; const m = bridge.getModel(); if (m) m.doorLeaf.visible = true; bridge.snapDoorOpen(); if (officer) officer.root.visible = true; if (!isSpeakerKia('Weapons')) opts.onSound?.('voice', { speaker: 'Weapons', text: 'Enemy at the wheel — clear!', dur: 1.9 }); }
       const u = (t - B2) / (B3 - B2), gl = sm(u / 0.55);
       _camL.set(THREE.MathUtils.lerp(0.96, 0.38, gl), BRIDGE_DECK_Y + 1.56, THREE.MathUtils.lerp(BRIDGE_Z_AFT + 1.50, -2.25, gl));
       _lookL.set(THREE.MathUtils.lerp(-0.22, 0.08, gl), BRIDGE_DECK_Y + 1.22, -6.55);
       fpsRig.setCarbineVisible(true); fpsRig.setCarbinePose(1, Math.sin(t * 4) * 0.005, Math.cos(t * 3.5) * 0.004);
       ship.parts.root.updateMatrixWorld(true); _invM4.copy(bGroup.matrixWorld).invert();
-      for (let i = 0; i < actors.length; i++) {
-        const a = actors[i], trg = B2_TGT[i], mv = sm(u / 0.24);
+      for (let i = 0; i < aliveActors.length; i++) {
+        const a = aliveActors[i], trg = B2_TGT[i] || B2_TGT[0], mv = sm(u / 0.24);
         const ax = THREE.MathUtils.lerp(i === 0 ? -0.34 : i === 1 ? -0.02 : -0.24, trg.x, mv), az = THREE.MathUtils.lerp(-2.25, trg.z, mv);
         a.member.root.position.set(ax, BRIDGE_DECK_Y, az); a.member.root.rotation.y = Math.atan2(OFF_X - ax, OFF_Z - az);
         a.muzzleMat.opacity = crewRec[i] > 0.25 ? 1.0 : 0; crewAI.poseForBreach(a, 0.14, crewRec[i], mv < 0.95 ? 4.5 : 0, t, i);
       }
       if (shotIdx < SHOTS.length && t >= SHOTS[shotIdx]) {
-        const idx = shotIdx % 2, sh = actors[idx]; shotIdx++; shakeT = 0.08; crewRec[idx] = 1.0; opts.onSound?.('smg');
+        const idx = aliveActors.length ? shotIdx % aliveActors.length : -1, sh = idx >= 0 ? aliveActors[idx] : null;
+        shotIdx++; shakeT = 0.08; if (idx >= 0) crewRec[idx] = 1.0; opts.onSound?.('smg');
         if (sh) {
           sh.member.root.updateMatrixWorld(true); sh.muzzle.getWorldPosition(_vA); _vA.applyMatrix4(_invM4);
           spawnPt(_vA.x, _vA.y, _vA.z, 0, 0, 0, 0xffd166, 0.42, 0.08, 0.09, 0, true);
@@ -205,13 +200,13 @@ export function createBridgeBreachCutscene(
         officer.visorMat.opacity = fade; if (fade <= 0.01) officer.root.visible = false;
       }
     } else {
-      if (!beat4) { beat4 = true; if (officer) officer.root.visible = false; opts.onSound?.('voice', { speaker: 'Driver', text: 'Bridge is ours, Captain!', dur: 1.5 }); for (const a of actors) { a.gunGroup.visible = false; a.muzzleMat.opacity = 0; } }
+      if (!beat4) { beat4 = true; if (officer) officer.root.visible = false; if (!isSpeakerKia('Driver')) opts.onSound?.('voice', { speaker: 'Driver', text: 'Bridge is ours, Captain!', dur: 1.5 }); for (const a of actors) { a.gunGroup.visible = false; a.muzzleMat.opacity = 0; } }
       const u = c01((t - B3) / (DUR - B3)), gl = sm(u);
       _camL.set(THREE.MathUtils.lerp(0.38, 0, gl), THREE.MathUtils.lerp(BRIDGE_DECK_Y + 1.56, BRIDGE_DECK_Y + 1.66, gl), THREE.MathUtils.lerp(-2.25, -5.63, gl));
       _lookL.set(THREE.MathUtils.lerp(0.08, 0, gl), THREE.MathUtils.lerp(BRIDGE_DECK_Y + 1.22, BRIDGE_DECK_Y + 1.52, gl), THREE.MathUtils.lerp(-6.55, -10.5, gl));
       fpsRig.setCarbinePose(1 - sm(u * 1.4), 0, 0);
-      for (let i = 0; i < actors.length; i++) {
-        const a = actors[i], slot = slots.find((s) => s.role === a.role) || slots[i], from = B2_TGT[i], mv = sm(u / 0.65);
+      for (let i = 0; i < aliveActors.length; i++) {
+        const a = aliveActors[i], slot = slots.find((s) => s.role === a.role) || slots[i], from = B2_TGT[i] || B2_TGT[0], mv = sm(u / 0.65);
         a.member.root.position.set(THREE.MathUtils.lerp(from.x, slot.x, mv), BRIDGE_DECK_Y, THREE.MathUtils.lerp(from.z, slot.z, mv));
         a.member.root.rotation.y = lerpA(Math.atan2(OFF_X - from.x, OFF_Z - from.z), slot.rotY, mv);
         if (mv < 0.96) crewAI.poseForBreach(a, 0.05, 0, 3.6, t, i); else crewAI.poseConsoleFor(a, t, i);

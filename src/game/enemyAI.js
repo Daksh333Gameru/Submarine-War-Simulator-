@@ -131,7 +131,11 @@ export function createEnemyAI(callbacks = {}) {
     } else if (ai.state === 'INVESTIGATE') {
       const dx = ai.datumX - s.x, dz = ai.datumZ - s.z, d = Math.hypot(dx, dz);
       targetSpeed = cfg.patrolSpeed * 1.18;
-      if (d > 48) { steer.x = dx / d; steer.z = dz / d; }
+      if (isSurface && d > 0.1) {
+        if (d > 650) { steer.x = dx / d; steer.z = dz / d; }
+        else if (d < 300) { steer.x = -dx / d; steer.z = -dz / d; }
+        else { steer.x = (-dz / d) * ai.orbitDir; steer.z = (dx / d) * ai.orbitDir; }
+      } else if (d > 48) { steer.x = dx / d; steer.z = dz / d; }
       else {
         ai.orbitPhase += dt * 0.35 * ai.orbitDir;
         const lx = ai.datumX + Math.cos(ai.orbitPhase) * 44 - s.x, lz = ai.datumZ + Math.sin(ai.orbitPhase) * 44 - s.z;
@@ -142,7 +146,12 @@ export function createEnemyAI(callbacks = {}) {
       const dx = ai.patrolCx + Math.cos(ai.orbitPhase) * ai.patrolR - s.x, dz = ai.patrolCz + Math.sin(ai.orbitPhase) * (ai.patrolR * 0.72) - s.z;
       const d = Math.max(0.1, Math.hypot(dx, dz)); steer.x = dx / d; steer.z = dz / d;
     }
-    addAvoidance(s, ships, obstacles, steer, isSurface ? 140 : 82);
+    if (isSurface) {
+      const sdx = ai.datumX - s.x, sdz = ai.datumZ - s.z, sd = Math.hypot(sdx, sdz);
+      if (sd > 0.1 && sd < 300) { const p = (1 - sd / 300) * 2.4; steer.x -= (sdx / sd) * p; steer.z -= (sdz / sd) * p; }
+      else if (sd > 650) { const p = Math.min(1.5, (sd - 650) / 220); steer.x += (sdx / sd) * p; steer.z += (sdz / sd) * p; }
+    }
+    addAvoidance(s, ships, obstacles, steer, isSurface ? 180 : 82);
     if (Math.hypot(steer.x, steer.z) > 0.05) {
       const diff = wrapAngle(Math.atan2(-steer.x, -steer.z) - s.heading);
       s.heading = wrapAngle(s.heading + clamp(diff, -cfg.turnRate * turnMult * dt, cfg.turnRate * turnMult * dt));

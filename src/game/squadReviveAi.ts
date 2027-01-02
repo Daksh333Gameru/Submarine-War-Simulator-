@@ -156,7 +156,7 @@ export function createSquadReviveAi(medical: MedicalSystem) {
       if (s.targetIdx >= 0) { const t = medical.squad[s.targetIdx]; if (!t || !t.downed || t.bledOut || medical.getTotalMedkits() <= 0 || t.reviverIdx === 0) s.targetIdx = -1; }
     }
     if (p.downed && !p.bledOut && playerCalledHelp && medical.getTotalMedkits() > 0 && !hasRescuerFor(0)) callForHelp();
-    if (medical.getTotalMedkits() > 0) {
+    if (mode === 'sub' ? medical.locker.medkits > 0 : medical.getTotalMedkits() > 0) {
       for (let ti = 1; ti <= 3; ti++) {
         const tm = medical.squad[ti]; if (!tm.downed || tm.bledOut || tm.reviverIdx === 0 || hasRescuerFor(ti)) continue;
         const r = findNearestAvailableRescuer(ti, false); if (r) { r.targetIdx = ti; tm.reviverIdx = r.squadIdx; }

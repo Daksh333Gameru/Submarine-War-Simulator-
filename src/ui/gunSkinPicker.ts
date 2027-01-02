@@ -47,45 +47,45 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
   root.className = 'fixed inset-0 z-50 hidden flex-col justify-between pointer-events-none select-none touch-control';
   root.innerHTML = `
     <div data-gs-drag class="absolute inset-0 pointer-events-auto cursor-grab active:cursor-grabbing" style="touch-action:none;"></div>
-    <header class="relative z-20 shrink-0 flex items-center justify-between gap-2 px-3 pt-2 pb-1 sm:px-5 sm:pt-3.5 pointer-events-none">
-      <div class="flex items-center gap-2.5 pointer-events-auto">
-        <button type="button" data-gs-close class="min-h-[34px] px-3 rounded-lg bg-[#051423] hover:bg-[#0a2238] border border-cyan-300/45 text-xs font-display font-bold text-slate-100 cursor-pointer whitespace-nowrap shadow-lg">← Back</button>
-        <h2 class="font-display text-sm sm:text-xl font-bold uppercase tracking-[0.12em] text-white drop-shadow">Gun Skins</h2>
+    <header class="relative z-20 shrink-0 flex items-center justify-between gap-2 px-3 pt-1.5 pb-0.5 sm:px-5 sm:pt-2.5 pointer-events-none">
+      <div class="flex items-center gap-2 pointer-events-auto">
+        <button type="button" data-gs-close class="min-h-[30px] px-2.5 rounded-lg bg-[#051423] hover:bg-[#0a2238] border border-cyan-300/45 text-[11px] font-display font-bold text-slate-100 cursor-pointer whitespace-nowrap shadow-lg">← Back</button>
+        <h2 class="font-display text-sm sm:text-lg font-bold uppercase tracking-[0.12em] text-white drop-shadow">Gun Skins</h2>
       </div>
       <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
-        <button type="button" data-gs-subshop class="min-h-[34px] px-2.5 rounded-lg bg-[#051423] hover:bg-[#0a2238] border border-cyan-300/50 text-[10px] sm:text-xs font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap shadow-lg">Sub Shop</button>
-        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#051423] border border-amber-300/65 shadow-lg shrink-0">
+        <button type="button" data-gs-subshop class="min-h-[30px] px-2.5 rounded-lg bg-[#051423] hover:bg-[#0a2238] border border-cyan-300/50 text-[10px] sm:text-xs font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap shadow-lg">Sub Shop</button>
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#051423] border border-amber-300/65 shadow-lg shrink-0">
           ${ICON_COIN}
-          <span data-gs-coins class="font-telemetry text-xs sm:text-sm font-bold text-amber-200 tabular-nums leading-none">0</span>
+          <span data-gs-coins class="font-telemetry text-[11px] sm:text-xs font-bold text-amber-200 tabular-nums leading-none">0</span>
         </div>
       </div>
     </header>
 
-    <div class="relative z-10 flex-1 flex items-center justify-end px-2.5 sm:px-5 py-1 pointer-events-none min-h-0 overflow-hidden">
-      <aside data-scrollable="true" class="w-[188px] sm:w-[236px] max-h-full overflow-y-auto rounded-xl bg-[#04111e]/94 border border-white/15 p-2 sm:p-3 shadow-2xl pointer-events-auto flex flex-col gap-1.5" style="touch-action:pan-y;-webkit-overflow-scrolling:touch;">
+    <div class="relative z-10 flex-1 flex items-center justify-end px-2.5 sm:px-5 py-0.5 pointer-events-none min-h-0 overflow-hidden">
+      <aside class="w-[196px] sm:w-[232px] max-h-full overflow-hidden rounded-xl bg-[#04111e]/94 border border-white/15 p-1.5 sm:p-2.5 shadow-2xl pointer-events-auto flex flex-col gap-1">
         <div class="flex items-center justify-between gap-2">
-          <span data-gs-rarity class="px-1.5 py-0.5 rounded font-display text-[10px] font-bold uppercase tracking-wider border leading-none"></span>
-          <span data-gs-state class="font-telemetry text-[10px] uppercase tracking-wider text-slate-300"></span>
+          <span data-gs-rarity class="px-1.5 py-0.5 rounded font-display text-[9px] font-bold uppercase tracking-wider border leading-none"></span>
+          <span data-gs-state class="font-telemetry text-[9.5px] uppercase tracking-wider text-slate-300"></span>
         </div>
-        <div data-gs-name class="font-display text-xs sm:text-base font-bold text-white leading-tight truncate"></div>
-        <div data-gs-perk class="px-2 py-1 rounded bg-cyan-950/90 border border-cyan-400/35 font-telemetry text-[10px] sm:text-[11px] text-cyan-100 leading-snug"></div>
-        <div class="flex items-center gap-2 rounded-lg bg-[#061828] border border-white/10 px-2 py-1">
+        <div data-gs-name class="font-display text-xs sm:text-sm font-bold text-white leading-tight truncate"></div>
+        <div data-gs-perk class="px-1.5 py-0.5 rounded bg-cyan-950/90 border border-cyan-400/35 font-telemetry text-[9.5px] sm:text-[10.5px] text-cyan-100 leading-tight"></div>
+        <div class="flex items-center gap-1.5 rounded-lg bg-[#061828] border border-white/10 px-1.5 py-0.5">
           <div data-gs-reticle-svg></div>
-          <div class="min-w-0"><div class="text-[9px] uppercase tracking-wider text-slate-400 font-display leading-none">Optic Reticle</div><div data-gs-reticle-name class="font-telemetry text-[10px] sm:text-[11px] text-slate-100 truncate"></div></div>
+          <div class="min-w-0"><div class="text-[8.5px] uppercase tracking-wider text-slate-400 font-display leading-none">Optic Reticle</div><div data-gs-reticle-name class="font-telemetry text-[9.5px] sm:text-[10.5px] text-slate-100 truncate"></div></div>
         </div>
         <div data-gs-milestone class="hidden">
-          <div class="flex justify-between text-[10px] font-telemetry text-slate-300 mb-0.5"><span>Repel Sub Raids</span><span data-gs-ms-text></span></div>
+          <div class="flex justify-between text-[9px] font-telemetry text-slate-300 mb-0.5"><span>Repel Sub Raids</span><span data-gs-ms-text></span></div>
           <div class="w-full h-1.5 rounded-full bg-slate-950 border border-red-400/35 overflow-hidden"><div data-gs-ms-bar class="h-full bg-gradient-to-r from-red-500 to-orange-400"></div></div>
         </div>
-        <button type="button" data-gs-aim class="min-h-[30px] w-full rounded-lg border border-cyan-300/45 bg-[#072033] hover:bg-[#0d304b] text-cyan-100 font-display text-[11px] font-bold tracking-wide cursor-pointer transition-colors">Inspect Aim</button>
-        <button type="button" data-gs-action class="min-h-[32px] w-full rounded-lg border font-display text-[11px] font-bold tracking-wide transition-colors whitespace-nowrap"></button>
-        <div data-gs-feedback class="hidden px-2 py-0.5 rounded border text-[10px] font-medium text-center leading-tight"></div>
+        <button type="button" data-gs-aim class="min-h-[28px] w-full rounded-lg border border-cyan-300/45 bg-[#072033] hover:bg-[#0d304b] text-cyan-100 font-display text-[11px] font-bold tracking-wide cursor-pointer transition-colors">Inspect Aim</button>
+        <button type="button" data-gs-action class="min-h-[30px] w-full rounded-lg border font-display text-[11px] font-bold tracking-wide transition-colors whitespace-nowrap"></button>
+        <div data-gs-feedback class="hidden px-1.5 py-0.5 rounded border text-[9.5px] font-medium text-center leading-tight"></div>
       </aside>
     </div>
 
-    <div class="relative z-20 shrink-0 px-2.5 pb-2 pt-0.5 sm:px-5 sm:pb-3 pointer-events-none flex flex-col items-center gap-1">
-      <div class="px-2.5 py-0.5 rounded-full bg-[#030e18]/88 border border-cyan-400/20 font-telemetry text-[10px] text-cyan-100/85 tracking-wide whitespace-nowrap">Drag to rotate · Toggle Inspect Aim to view reticle</div>
-      <div data-gs-strip data-scrollable="true" class="flex items-stretch gap-2 max-w-full overflow-x-auto px-1 py-0.5 pointer-events-auto" style="touch-action:pan-x;-webkit-overflow-scrolling:touch;"></div>
+    <div class="relative z-20 shrink-0 px-2.5 pb-1.5 pt-0.5 sm:px-5 sm:pb-2 pointer-events-none flex flex-col items-center gap-0.5">
+      <div class="px-2 py-0.5 rounded-full bg-[#030e18]/88 border border-cyan-400/20 font-telemetry text-[9px] text-cyan-100/85 tracking-wide whitespace-nowrap">Drag to rotate · Toggle Inspect Aim to view reticle</div>
+      <div data-gs-strip data-scrollable="true" class="flex items-stretch gap-1.5 max-w-full overflow-x-auto px-1 py-0.5 pointer-events-auto" style="touch-action:pan-x;-webkit-overflow-scrolling:touch;"></div>
     </div>
   `;
   parentEl.appendChild(root);
@@ -111,8 +111,8 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
     const on = showcase.isInspectAim();
     aimBtn.textContent = on ? 'Exit Aim View' : 'Inspect Aim';
     aimBtn.className = on
-      ? 'min-h-[34px] w-full rounded-lg border border-cyan-200 bg-cyan-400 text-slate-950 font-display text-xs font-bold tracking-wide cursor-pointer transition-colors'
-      : 'min-h-[34px] w-full rounded-lg border border-cyan-300/45 bg-[#072033] hover:bg-[#0d304b] text-cyan-100 font-display text-xs font-bold tracking-wide cursor-pointer transition-colors';
+      ? 'min-h-[28px] w-full rounded-lg border border-cyan-200 bg-cyan-400 text-slate-950 font-display text-[11px] font-bold tracking-wide cursor-pointer transition-colors'
+      : 'min-h-[28px] w-full rounded-lg border border-cyan-300/45 bg-[#072033] hover:bg-[#0d304b] text-cyan-100 font-display text-[11px] font-bold tracking-wide cursor-pointer transition-colors';
   }
 
   function renderUi() {
@@ -140,24 +140,24 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
     actBtn.setAttribute('aria-disabled', actBtn.disabled ? 'true' : 'false');
     actBtn.textContent = equipped ? 'Equipped' : owned ? 'Equip' : `Buy · ${skin.costCoins.toLocaleString()} Coins`;
     actBtn.className = equipped
-      ? 'min-h-[38px] w-full rounded-lg border border-emerald-400/70 bg-emerald-500/20 text-emerald-200 font-display text-xs font-bold cursor-default whitespace-nowrap'
+      ? 'min-h-[30px] w-full rounded-lg border border-emerald-400/70 bg-emerald-500/20 text-emerald-200 font-display text-[11px] font-bold cursor-default whitespace-nowrap'
       : owned
-        ? 'min-h-[38px] w-full rounded-lg border border-cyan-300/70 bg-cyan-500/25 hover:bg-cyan-400/35 text-cyan-50 font-display text-xs font-bold cursor-pointer whitespace-nowrap'
+        ? 'min-h-[30px] w-full rounded-lg border border-cyan-300/70 bg-cyan-500/25 hover:bg-cyan-400/35 text-cyan-50 font-display text-[11px] font-bold cursor-pointer whitespace-nowrap'
         : afford
-          ? 'min-h-[38px] w-full rounded-lg border border-amber-200 bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-xs font-bold cursor-pointer whitespace-nowrap'
-          : 'min-h-[38px] w-full rounded-lg border border-slate-600/55 bg-slate-800/80 text-slate-400 opacity-65 font-display text-xs font-bold cursor-not-allowed whitespace-nowrap';
+          ? 'min-h-[30px] w-full rounded-lg border border-amber-200 bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-[11px] font-bold cursor-pointer whitespace-nowrap'
+          : 'min-h-[30px] w-full rounded-lg border border-slate-600/55 bg-slate-800/80 text-slate-400 opacity-65 font-display text-[11px] font-bold cursor-not-allowed whitespace-nowrap';
 
     stripEl.innerHTML = GUN_SKINS.map((s) => {
       const sOwned = isSkinOwned(s.id), sSel = s.id === selectedId, sEq = s.id === eqId;
-      return `<button type="button" data-gs-tile="${s.id}" class="relative shrink-0 w-[108px] sm:w-[120px] rounded-lg overflow-hidden bg-[#051423]/92 border ${sSel ? 'border-white ring-2 ring-cyan-300/70' : 'border-white/15 hover:border-white/40'} text-left cursor-pointer transition-colors">
-        <div class="h-8 sm:h-9 w-full relative" style="background:${s.swatchCss};">
-          <span class="absolute top-1 right-1">${sEq ? ICON_CHECK : sOwned ? ICON_CHECK : ICON_LOCK}</span>
+      return `<button type="button" data-gs-tile="${s.id}" class="relative shrink-0 w-[104px] sm:w-[116px] rounded-lg overflow-hidden bg-[#051423]/92 border ${sSel ? 'border-white ring-2 ring-cyan-300/70' : 'border-white/15 hover:border-white/40'} text-left cursor-pointer transition-colors">
+        <div class="h-6 sm:h-7 w-full relative" style="background:${s.swatchCss};">
+          <span class="absolute top-0.5 right-1">${sEq ? ICON_CHECK : sOwned ? ICON_CHECK : ICON_LOCK}</span>
         </div>
-        <div class="px-1.5 py-1">
-          <div class="font-display text-[10px] sm:text-[11px] font-bold text-white truncate">${s.name}</div>
-          <div class="font-telemetry text-[9px] text-slate-300 truncate">${sEq ? 'Equipped' : sOwned ? 'Owned' : `${s.costCoins.toLocaleString()} Coins`}</div>
+        <div class="px-1.5 py-0.5">
+          <div class="font-display text-[9.5px] sm:text-[10.5px] font-bold text-white truncate leading-tight">${s.name}</div>
+          <div class="font-telemetry text-[8.5px] text-slate-300 truncate leading-tight">${sEq ? 'Equipped' : sOwned ? 'Owned' : `${s.costCoins.toLocaleString()} Coins`}</div>
         </div>
-        <div class="h-[3px] w-full" style="background:${s.rarityColor};"></div>
+        <div class="h-[2px] w-full" style="background:${s.rarityColor};"></div>
       </button>`;
     }).join('');
   }

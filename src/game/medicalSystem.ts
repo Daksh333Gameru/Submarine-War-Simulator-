@@ -1,3 +1,4 @@
+import { markCrewKia, isCrewKia, resetCrewKia } from './crewCasualties.ts';
 export type SquadId = 'player' | 'helmsman' | 'sonar' | 'torpedo';
 export type DifficultyKey = 'easy' | 'normal' | 'hard';
 
@@ -78,7 +79,7 @@ export function createMedicalSystem(cb: MedicalCallbacks = {}) {
     bandageTimer = 0; bandaging = false; healPulse = 0; playerReviveTarget = -1; heartbeatTimer = 0; setMuffled(false);
   }
   function resetMatch(nextDiff = 'normal') {
-    diff = normDiff(nextDiff); inDeckStage = false; const cfg = DIFF_MEDICAL[diff];
+    resetCrewKia(); diff = normDiff(nextDiff); inDeckStage = false; const cfg = DIFF_MEDICAL[diff];
     locker.medkits = cfg.lockerM; locker.bandages = cfg.lockerB; locker.maxM = cfg.lockerM; locker.maxB = cfg.lockerB;
     belt.medkits = 0; belt.bandages = 0; belt.capM = cfg.capM; belt.capB = cfg.capB; belt.visitedBox = false;
     toastText = ''; toastTimer = 0; resetMembers(); notifyStock();
@@ -86,7 +87,17 @@ export function createMedicalSystem(cb: MedicalCallbacks = {}) {
   function prepareDeckCarryover() {
     inDeckStage = true;
     if (!belt.visitedBox) { belt.medkits = Math.max(1, belt.medkits); belt.bandages = Math.max(1, belt.bandages); }
-    locker.medkits = 0; locker.bandages = 0; resetMembers(); notifyStock();
+    locker.medkits = 0; locker.bandages = 0;
+    let maxP = 100; try { maxP = (window as any).__swsPlayerMaxHp || 100; } catch { /* noop */ }
+    // Keep persistent KIA locked dead; stabilize only living crewmates without magically full-healing them
+    for (let i = 0; i < 4; i++) {
+      const m = squad[i];
+      if (i >= 1 && (m.bledOut || isCrewKia(m.id))) { m.hp = 0; m.downed = true; m.bledOut = true; m.bleedoutSec = 0; m.reviveProgress = 0; m.reviverIdx = -1; continue; }
+      const cap = i === 0 ? maxP : 100;
+      m.maxHp = cap; m.hp = Math.min(cap, Math.max(i === 0 ? 50 : 35, m.hp));
+      m.downed = false; m.bledOut = false; m.bleedoutSec = BLEEDOUT_SEC; m.reviveProgress = 0; m.reviverIdx = -1; m.standGrace = 0;
+    }
+    bandageTimer = 0; bandaging = false; healPulse = 0; playerReviveTarget = -1; heartbeatTimer = 0; setMuffled(false); notifyStock();
   }
   function restockFromBox(): { addedM: number; addedB: number; message: string } {
     belt.visitedBox = true;
@@ -118,9 +129,15 @@ export function createMedicalSystem(cb: MedicalCallbacks = {}) {
     if (bandageTimer >= BANDAGE_SEC - 0.001) { finishBandageNow(); return; }
     bandaging = false; bandageTimer = 0;
   }
-  function consumeReviveMedkit(preferLocker: boolean): boolean {
-    if (preferLocker) { if (locker.medkits > 0) { locker.medkits--; notifyStock(); return true; } if (belt.medkits > 0) { belt.medkits--; return true; } return false; }
-    if (belt.medkits > 0) { belt.medkits--; return true; } if (locker.medkits > 0) { locker.medkits--; notifyStock(); return true; } return false;
+  function consumeReviveMedkit(preferLocker: boolean, targetIdx = 0): boolean {
+    if (preferLocker) {
+      if (locker.medkits > 0) { locker.medkits--; notifyStock(); return true; }
+      if (targetIdx === 0 && belt.medkits > 0) { belt.medkits--; return true; }
+      return false;
+    }
+    if (belt.medkits > 0) { belt.medkits--; return true; }
+    if (locker.medkits > 0) { locker.medkits--; notifyStock(); return true; }
+    return false;
   }
   function applyDamage(idx: number, dmg: number): boolean {
     const m = squad[idx]; if (!m || m.downed || m.bledOut || m.standGrace > 0 || dmg <= 0) return false;
@@ -133,24 +150,28 @@ export function createMedicalSystem(cb: MedicalCallbacks = {}) {
     return false;
   }
   function completeRevive(targetIdx: number, preferLocker: boolean): boolean {
-    const m = squad[targetIdx]; if (!m || !m.downed || m.bledOut || !consumeReviveMedkit(preferLocker)) return false;
+    const m = squad[targetIdx]; if (!m || !m.downed || m.bledOut || (targetIdx >= 1 && isCrewKia(m.id)) || !consumeReviveMedkit(preferLocker, targetIdx)) return false;
     m.downed = false; m.hp = REVIVE_HP; m.bleedoutSec = BLEEDOUT_SEC; m.reviveProgress = 0; m.reviverIdx = -1; m.standGrace = STAND_GRACE_SEC;
     if (targetIdx === 0) { setMuffled(false); healPulse = 0.75; }
     playReviveDone(); cb.onRadio?.(REVIVE_LINES[m.id]); cb.onMemberRevived?.(targetIdx, m.id); return true;
   }
+  function cancelPlayerRevive() {
+    if (playerReviveTarget < 0) return;
+    const prev = squad[playerReviveTarget];
+    if (prev && prev.reviverIdx === 0) { prev.reviverIdx = -1; prev.reviveProgress = 0; }
+    playerReviveTarget = -1;
+  }
   function setPlayerReviveHold(targetIdx: number) {
-    if (targetIdx >= 1 && squad[targetIdx]?.downed && !squad[targetIdx].bledOut && !squad[0].downed && getTotalMedkits() > 0) {
+    if (targetIdx >= 1 && squad[targetIdx]?.downed && !squad[targetIdx].bledOut && !isCrewKia(squad[targetIdx].id) && !squad[0].downed && getTotalMedkits() > 0) {
       if (playerReviveTarget !== targetIdx) { cancelBandage(); playerReviveTarget = targetIdx; squad[targetIdx].reviverIdx = 0; }
-    } else if (playerReviveTarget >= 0) {
-      const prev = squad[playerReviveTarget]; if (prev && prev.reviverIdx === 0) { prev.reviverIdx = -1; prev.reviveProgress = 0; } playerReviveTarget = -1;
-    }
+    } else cancelPlayerRevive();
   }
   function update(dt: number) {
     if (healPulse > 0) healPulse = Math.max(0, healPulse - dt * 1.8);
     if (toastTimer > 0) { toastTimer = Math.max(0, toastTimer - dt); if (toastTimer === 0) toastText = ''; }
     for (let i = 0; i < 4; i++) {
       const m = squad[i]; if (m.standGrace > 0) m.standGrace = Math.max(0, m.standGrace - dt);
-      if (m.downed && !m.bledOut) { m.bleedoutSec = Math.max(0, m.bleedoutSec - dt); if (m.bleedoutSec <= 0) { m.bledOut = true; m.reviverIdx = -1; m.reviveProgress = 0; if (i === 0) setMuffled(true); } }
+      if (m.downed && !m.bledOut) { m.bleedoutSec = Math.max(0, m.bleedoutSec - dt); if (m.bleedoutSec <= 0) { m.bledOut = true; m.reviverIdx = -1; m.reviveProgress = 0; if (i >= 1) markCrewKia(m.id); else setMuffled(true); } }
     }
     const p = squad[0];
     if (p.downed && !p.bledOut) { heartbeatTimer -= dt; if (heartbeatTimer <= 0) { playHeartbeat(p.bleedoutSec < 10); heartbeatTimer = p.bleedoutSec < 10 ? 0.68 : 1.08; } }
@@ -161,16 +182,15 @@ export function createMedicalSystem(cb: MedicalCallbacks = {}) {
     }
     if (playerReviveTarget >= 1) {
       const t = squad[playerReviveTarget];
-      if (!t || !t.downed || t.bledOut || p.downed || getTotalMedkits() <= 0) playerReviveTarget = -1;
+      if (!t || !t.downed || t.bledOut || p.downed || getTotalMedkits() <= 0) cancelPlayerRevive();
       else { t.reviverIdx = 0; t.reviveProgress = Math.min(1, t.reviveProgress + dt / REVIVE_SEC); if (t.reviveProgress >= 1) { completeRevive(playerReviveTarget, false); playerReviveTarget = -1; } }
     }
   }
   function isTrueWipe(): boolean {
     let standingAllies = 0;
-    for (let i = 1; i < 4; i++) if (!squad[i].downed && !squad[i].bledOut && squad[i].hp > 0) standingAllies++;
+    for (let i = 1; i < 4; i++) if (!squad[i].downed && !squad[i].bledOut && !isCrewKia(squad[i].id) && squad[i].hp > 0) standingAllies++;
     const p = squad[0];
     if (!p.downed && !p.bledOut && p.hp > 0) return false;
-    // Hold the full 30s knocked + Call for Help rescue window as long as >= 1 alive crewmate remains
     if (!p.bledOut && p.bleedoutSec > 0 && standingAllies >= 1) return false;
     return standingAllies === 0 || p.bledOut;
   }
@@ -183,7 +203,7 @@ export function createMedicalSystem(cb: MedicalCallbacks = {}) {
   }
   return {
     squad, belt, locker, resetMatch, prepareDeckCarryover, restockFromBox, startBandage, cancelBandage,
-    applyDamage, completeRevive, consumeReviveMedkit, setPlayerReviveHold, update, isTrueWipe, syncToSubSquad,
+    applyDamage, completeRevive, consumeReviveMedkit, setPlayerReviveHold, cancelPlayerRevive, update, isTrueWipe, syncToSubSquad,
     forceRemoteState, syncStockFromNet: (m: number, b: number) => { locker.medkits = Math.max(0, m); locker.bandages = Math.max(0, b); notifyStock(); },
     setToast, playLatchClick, getTotalMedkits, isBandaging: () => bandaging,
     getBandage01: () => (bandaging ? Math.min(1, bandageTimer / BANDAGE_SEC) : 0),

@@ -8,6 +8,7 @@ import { POD_X_POSITIONS, POD_Z_POS, RACK_RIFLE_POSITIONS, type EscapeArmoryBay 
 import { createThirdPersonCarbine, type ThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
 import { getEquippedSkinId } from '../weapons/gunSkins.ts';
 import { applySkinToThirdPersonCarbine } from '../weapons/skinApplier.ts';
+import { isCrewIndexKia, isSpeakerKia } from './crewCasualties.ts';
 
 export interface DeployCutsceneState { active: boolean; beat: 1 | 2 | 3; progress: number; elapsed: number; }
 export interface DeployCutsceneCallbacks { onComplete: () => void; onBeatChange?: (beat: 1 | 2 | 3) => void; onSound?: (kind: string, arg?: any) => void; }
@@ -31,12 +32,7 @@ function animateCrewPose(m: any, t: number, idx: number, hasRifle: boolean, movi
   }
 }
 
-/**
- * 6.0s `GRAB GEAR & EXIT` — TRUE 1st-Person POV (3 beats, zero-cut handoff to live sdvEscape.ts):
- * 1) 0.0-2.2s: Sprint in smoky Escape Bay -> right bent hand snatches equipped skinned carbine off rack.
- * 2) 2.2-4.1s: Enter POD 01 with exact live cockpit bent hands as canopy seals (amber -> green LED).
- * 3) 4.1-6.0s: Rocket underwater (y <= -10m, exact sdvEscape fog/yaw/spawn) alongside teammates' pods.
- */
+/** 6.0s `GRAB GEAR & EXIT` — TRUE 1st-Person POV (3 beats, zero-cut handoff to live sdvEscape.ts). */
 export function createDeployCutscene(
   scene: THREE.Scene, sub: any, cb: DeployCutsceneCallbacks, lightPool?: LightPool,
   interiorScene?: THREE.Scene | null, warmup?: { acquire: (q: string) => any } | null,
@@ -69,7 +65,7 @@ export function createDeployCutscene(
     for (let i = 0; i < Math.min(3, crewList.length); i++) {
       const m = crewList[i]; if (!m?.root) continue;
       savedCrew.push({ obj: m.root, parent: m.root.parent, pos: m.root.position.clone(), rot: m.root.rotation.clone(), vis: m.root.visible });
-      intGroup.add(m.root); m.root.position.set(0.4 + i * 0.45, 0, 16.0 + i * 0.45); m.root.rotation.set(0, 0, 0); m.root.visible = true;
+      intGroup.add(m.root); m.root.position.set(0.4 + i * 0.45, 0, 16.0 + i * 0.45); m.root.rotation.set(0, 0, 0); m.root.visible = !isCrewIndexKia(i + 1);
       const carbine = createThirdPersonCarbine(0.92); applySkinToThirdPersonCarbine(carbine.root, skinId);
       carbine.root.position.set(0.04, -0.22, 0.24); carbine.root.rotation.set(0.18, Math.PI, 0); carbine.root.visible = false;
       m.joints.rightArm.elbow.add(carbine.root); attachedRifles.push({ parent: m.joints.rightArm.elbow, carbine }); realCrew.push(m);
@@ -79,18 +75,14 @@ export function createDeployCutscene(
       savedCrew.push({ obj: p4.root, parent: p4.root.parent, pos: p4.root.position.clone(), rot: p4.root.rotation.clone(), vis: p4.root.visible });
       p4.root.visible = false;
     }
-    (interiorScene || scene).add(intGroup);
-    escapeBay?.resetBay(); escapeBay?.applyRackSkin(skinId);
-
-    cockpit = createEscapePodCockpit();
-    cockpit.root.visible = false;
+    (interiorScene || scene).add(intGroup); escapeBay?.resetBay(); escapeBay?.applyRackSkin(skinId);
+    cockpit = createEscapePodCockpit(); cockpit.root.visible = false;
     cockpit.root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
-
     launchGroup = new THREE.Group(); launchGroup.name = 'deploy_capsules_launch'; extCapsules = [];
     for (let i = 0; i < 3; i++) {
       const cap = createEscapeCapsuleModel(1.0); cap.setDoorOpen(0); cap.setStatus('launch');
       cap.root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
-      launchGroup.add(cap.root); extCapsules.push(cap);
+      cap.root.visible = !isCrewIndexKia(i + 1); launchGroup.add(cap.root); extCapsules.push(cap);
     }
     bubbleSprites.length = 0;
     for (let i = 0; i < BUBBLE_N; i++) {
@@ -128,7 +120,7 @@ export function createDeployCutscene(
     const nextBeat: 1 | 2 | 3 = elapsed < B1 ? 1 : elapsed < B2 ? 2 : 3;
     if (nextBeat !== beat) {
       beat = nextBeat; cb.onBeatChange?.(beat);
-      if (beat === 2 && !didSeal) { didSeal = true; cb.onSound?.('escapeBay'); cb.onSound?.('hatch'); cb.onSound?.('voice', { speaker: 'Driver', text: 'All pods sealed — launching now!', dur: 1.8 }); }
+      if (beat === 2 && !didSeal) { didSeal = true; cb.onSound?.('escapeBay'); cb.onSound?.('hatch'); if (!isSpeakerKia('Driver')) cb.onSound?.('voice', { speaker: 'Driver', text: 'All pods sealed — launching now!', dur: 1.8 }); }
       if (beat === 3 && !didLaunchSfx) { didLaunchSfx = true; cb.onSound?.('fireStop', 120); cb.onSound?.('hatch'); cb.onSound?.('floodWhoosh'); cb.onSound?.('sdvHum'); }
     }
 
@@ -136,11 +128,17 @@ export function createDeployCutscene(
     if (beat === 1 || beat === 2) {
       intGroup.visible = true; launchGroup.visible = false;
       const u1 = Math.min(1, elapsed / B1), u2 = Math.max(0, Math.min(1, (elapsed - B1) / (B2 - B1)));
-      if (!didWeaponsVoice && elapsed > 0.10) { didWeaponsVoice = true; cb.onSound?.('voice', { speaker: 'Weapons', text: 'Grab your rifles — get to the escape pods!', dur: 2.2 }); }
+      if (!didWeaponsVoice && elapsed > 0.10) { didWeaponsVoice = true; if (!isSpeakerKia('Weapons')) cb.onSound?.('voice', { speaker: 'Weapons', text: 'Grab your rifles — get to the escape pods!', dur: 2.2 }); }
       if (!didRifle && u1 >= 0.44) { didRifle = true; cb.onSound?.('reload', 0); cb.onSound?.('boltRack'); }
       if (elapsed >= nextBootAt && beat === 1) { nextBootAt = elapsed + 0.24; cb.onSound?.('bootStep'); }
       escapeBay?.setRackRifleVisible(0, u1 < 0.44);
       for (let i = 0; i < 3; i++) {
+        if (isCrewIndexKia(i + 1)) {
+          escapeBay?.setRackRifleVisible(i + 1, true); escapeBay?.setPodDoorOpen(i + 1, 0); escapeBay?.setPodStatus(i + 1, 'standby');
+          if (realCrew[i]?.root) realCrew[i].root.visible = false;
+          if (attachedRifles[i]) attachedRifles[i].carbine.root.visible = false;
+          continue;
+        }
         const grabAt = 0.34 + i * 0.08, grabbed = u1 >= grabAt;
         escapeBay?.setRackRifleVisible(i + 1, !grabbed);
         if (attachedRifles[i]) attachedRifles[i].carbine.root.visible = grabbed;

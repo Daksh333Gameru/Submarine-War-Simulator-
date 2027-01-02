@@ -41,28 +41,28 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
   root.className = 'fixed inset-0 z-[55] hidden flex-col justify-between pointer-events-none select-none touch-control';
   root.innerHTML = `
     <div data-fs-drag class="absolute inset-0 pointer-events-auto cursor-grab active:cursor-grabbing" style="touch-action:none;"></div>
-    <header class="relative z-20 shrink-0 flex items-center justify-between gap-1.5 px-2 pt-2 pb-1 sm:px-4 sm:pt-3 pointer-events-none">
-      <div class="flex items-center gap-1 bg-[#041322]/88 border border-cyan-300/35 rounded-xl p-1 pointer-events-auto overflow-x-auto max-w-[66vw]" role="tablist" aria-label="Shop Sections">
-        ${TABS.map((t) => `<button type="button" role="tab" data-fs-tab="${t.id}" class="min-h-[30px] px-2 sm:px-3 rounded-lg border text-[9px] sm:text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap">${t.label}<span data-fs-badge="${t.id}" class="hidden ml-1 w-1.5 h-1.5 rounded-full bg-amber-300 align-middle"></span></button>`).join('')}
+    <header class="relative z-20 shrink-0 flex items-center justify-between gap-1.5 px-2 pt-1.5 pb-0.5 sm:px-4 sm:pt-2 pointer-events-none">
+      <div class="flex items-center gap-1 bg-[#041322]/88 border border-cyan-300/35 rounded-xl p-0.5 pointer-events-auto overflow-x-auto max-w-[66vw]" role="tablist" aria-label="Shop Sections">
+        ${TABS.map((t) => `<button type="button" role="tab" data-fs-tab="${t.id}" class="min-h-[28px] px-2 sm:px-3 rounded-lg border text-[9px] sm:text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap">${t.label}<span data-fs-badge="${t.id}" class="hidden ml-1 w-1.5 h-1.5 rounded-full bg-amber-300 align-middle"></span></button>`).join('')}
       </div>
       <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
-        <div class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#041322]/92 border border-amber-300/60 shadow-lg">${ICON_COIN}<span data-fs-coins class="font-telemetry text-[11px] sm:text-xs font-bold text-amber-200 tabular-nums">0</span></div>
-        <button type="button" data-fs-skins class="min-h-[32px] px-2.5 rounded-lg bg-[#061c30]/92 hover:bg-[#0b2f4d] border border-amber-300/45 text-[10px] sm:text-[11px] font-display font-bold text-amber-100 cursor-pointer whitespace-nowrap shadow-lg">Gun Skins</button>
-        <button type="button" data-fs-close aria-label="Close shop" class="min-h-[32px] min-w-[34px] rounded-lg bg-[#041322]/92 hover:bg-[#0b2842] border border-cyan-300/40 text-sm font-display font-bold text-slate-100 cursor-pointer shadow-lg">×</button>
+        <div class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#041322]/92 border border-amber-300/60 shadow-lg">${ICON_COIN}<span data-fs-coins class="font-telemetry text-[11px] sm:text-xs font-bold text-amber-200 tabular-nums">0</span></div>
+        <button type="button" data-fs-skins class="min-h-[28px] px-2 rounded-lg bg-[#061c30]/92 hover:bg-[#0b2f4d] border border-amber-300/45 text-[10px] sm:text-[11px] font-display font-bold text-amber-100 cursor-pointer whitespace-nowrap shadow-lg">Gun Skins</button>
+        <button type="button" data-fs-close aria-label="Close shop" class="min-h-[28px] min-w-[30px] rounded-lg bg-[#041322]/92 hover:bg-[#0b2842] border border-cyan-300/40 text-sm font-display font-bold text-slate-100 cursor-pointer shadow-lg">×</button>
       </div>
     </header>
-    <div data-fs-fb class="hidden pointer-events-none fixed left-1/2 top-[max(3.3rem,calc(env(safe-area-inset-top)+2.9rem))] -translate-x-1/2 z-[60] px-3 py-1 rounded-lg border text-[11px] font-medium shadow-xl whitespace-nowrap"></div>
+    <div data-fs-fb class="hidden pointer-events-none fixed left-1/2 top-[max(3rem,calc(env(safe-area-inset-top)+2.6rem))] -translate-x-1/2 z-[60] px-3 py-1 rounded-lg border text-[11px] font-medium shadow-xl whitespace-nowrap"></div>
 
-    <div data-fs-stage class="relative z-10 flex-1 flex items-center justify-end px-2 sm:px-4 py-1 pointer-events-none min-h-0 overflow-hidden">
-      <aside data-fs-side data-scrollable="true" class="w-[186px] sm:w-[228px] max-h-full overflow-y-auto rounded-xl bg-[#041322]/86 border border-cyan-200/20 p-2 sm:p-2.5 shadow-2xl pointer-events-auto" style="touch-action:pan-y;-webkit-overflow-scrolling:touch;"></aside>
+    <div data-fs-stage class="relative z-10 flex-1 flex items-center justify-end px-2 sm:px-4 py-0.5 pointer-events-none min-h-0 overflow-hidden">
+      <aside data-fs-side class="w-[192px] sm:w-[228px] max-h-full overflow-hidden rounded-xl bg-[#041322]/88 border border-cyan-200/20 p-1.5 sm:p-2 shadow-2xl pointer-events-auto"></aside>
     </div>
-    <div data-fs-bottom class="relative z-20 shrink-0 px-2 pb-2 pt-0.5 sm:px-4 sm:pb-3 pointer-events-none flex flex-col items-center gap-1">
-      <div data-fs-hint class="px-2.5 py-0.5 rounded-full bg-[#030e18]/84 border border-cyan-400/20 font-telemetry text-[9px] sm:text-[10px] text-cyan-100/85 whitespace-nowrap">Drag ocean to orbit 360° · Pinch/scroll to zoom</div>
+    <div data-fs-bottom class="relative z-20 shrink-0 px-2 pb-1 pt-0.5 sm:px-4 sm:pb-2 pointer-events-none flex flex-col items-center gap-0.5">
+      <div data-fs-hint class="px-2 py-0 rounded-full bg-[#030e18]/84 border border-cyan-400/20 font-telemetry text-[8.5px] sm:text-[9.5px] text-cyan-100/85 whitespace-nowrap">Drag ocean to orbit 360° · Pinch/scroll to zoom</div>
       <div data-fs-strip class="w-full flex justify-center pointer-events-auto"></div>
     </div>
 
-    <div data-fs-panel-wrap class="hidden relative z-20 flex-1 min-h-0 items-center justify-center p-2 sm:p-3 pointer-events-none">
-      <div data-fs-body data-scrollable="true" class="w-full max-w-[740px] max-h-full overflow-y-auto rounded-2xl bg-[#03101e]/92 border border-cyan-300/30 p-2.5 sm:p-4 pb-6 shadow-2xl pointer-events-auto" style="touch-action:pan-y;-webkit-overflow-scrolling:touch;"></div>
+    <div data-fs-panel-wrap class="hidden relative z-20 flex-1 min-h-0 items-center justify-center p-1.5 sm:p-2.5 pointer-events-none">
+      <div data-fs-body data-scrollable="true" class="w-full max-w-[740px] max-h-full overflow-y-auto rounded-2xl bg-[#03101e]/92 border border-cyan-300/30 p-2 sm:p-3 shadow-2xl pointer-events-auto" style="touch-action:pan-y;-webkit-overflow-scrolling:touch;"></div>
     </div>
   `;
   parentEl.appendChild(root);
@@ -107,8 +107,8 @@ export function createFleetShopModal(parentEl: HTMLElement, options: FleetShopOp
       const sel = b.getAttribute('data-fs-tab') === activeTab;
       b.setAttribute('aria-selected', String(sel));
       b.className = sel
-        ? 'min-h-[30px] px-2 sm:px-3 rounded-lg border text-[9px] sm:text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap bg-cyan-400/25 border-cyan-300/75 text-cyan-50'
-        : 'min-h-[30px] px-2 sm:px-3 rounded-lg border text-[9px] sm:text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap bg-transparent border-transparent text-slate-300 hover:text-white';
+        ? 'min-h-[28px] px-2 sm:px-3 rounded-lg border text-[9px] sm:text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap bg-cyan-400/25 border-cyan-300/75 text-cyan-50'
+        : 'min-h-[28px] px-2 sm:px-3 rounded-lg border text-[9px] sm:text-[11px] font-display font-bold uppercase tracking-wider cursor-pointer whitespace-nowrap bg-transparent border-transparent text-slate-300 hover:text-white';
     }
     const show3d = isShowcaseTab(), diveOn = Boolean(showcase?.isDiveView());
     stageEl.classList.toggle('hidden', !show3d); stageEl.classList.toggle('flex', show3d);

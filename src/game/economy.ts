@@ -210,8 +210,8 @@ export function showCoinToast(parentEl: HTMLElement | null, amount: number): voi
   if (!parentEl || !Number.isFinite(amount) || amount <= 0) return;
   const toast = document.createElement('div');
   toast.className =
-    'fixed top-[max(2.95rem,calc(env(safe-area-inset-top)+2.55rem))] left-1/2 -translate-x-1/2 z-[44] pointer-events-none select-none ' +
-    'px-2.5 py-0.5 rounded-[3px] bg-[#051523]/90 border border-amber-300/55 ' +
+    'fixed top-[max(3.15rem,calc(env(safe-area-inset-top)+2.75rem))] right-[max(0.75rem,env(safe-area-inset-right))] z-[44] pointer-events-none select-none ' +
+    'px-2.5 py-0.5 rounded-[3px] bg-[#051523]/92 border border-amber-300/60 ' +
     'font-telemetry text-xs font-bold tracking-wider text-amber-200 shadow-lg ' +
     'transition-all duration-300 opacity-0 translate-y-1.5 whitespace-nowrap';
   toast.textContent = `+${Math.floor(amount)}`;

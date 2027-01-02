@@ -97,7 +97,7 @@ export function evaluateIncomingAlert(
   const dx = closest.x - ship.x, dz = closest.z - ship.z;
   const ch = Math.cos(ship.heading), sh = Math.sin(ship.heading);
   // Rotate world offset into ship-local coordinates (forward = -Z, right = +X)
-  return { active: true, dirLabel, distM: Math.round(bd), relX: dx * ch - dz * sh, relZ: dx * sh + dz * ch };
+  return { active: true, dirLabel, distM: Math.max(0, Math.round(bd)), relX: dx * ch - dz * sh, relZ: dx * sh + dz * ch };
 }
 
 export function findAutoFireTarget(

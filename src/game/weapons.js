@@ -3,6 +3,7 @@ import { createTorpedoFactory } from './torpedoModel.js';
 import { createTorpedoEffects } from './torpedoEffects.js';
 import { createTorpedoTrailSystem } from './torpedoTrail.js';
 import { createTargetShipSystem } from './targetShip.js';
+import { isCrewKia } from './crewCasualties.ts';
 
 const DOOR_OPEN_SEC = 0.14, SLIDE_OUT_SEC = 0.34, CRUISE_SPEED = 68.0, MSL_SPEED = 118.0, MAX_RANGE = 820, MAX_TORP_LIFE = 18.0, ATTACK_DEPTH = -0.65;
 const HOMING_RANGE = 220, HOMING_MIN_DOT = 0.94, HOMING_MAX_TURN = 1.85;
@@ -34,7 +35,8 @@ export function createWeaponSystem(scene, particleTex, seabedY, initialQuality =
 
   function launchWeapon(subState, subParts, aimHeading = null, lockedShip = null, isMissile = false) {
     const tubeIdx = findReadyTube(); if (tubeIdx === -1) return { fired: false, ...getStatus() };
-    tubes[tubeIdx] = isMissile ? Math.max(4, reloadSec * 0.85) : reloadSec; doorTimers[tubeIdx] = 1.65;
+    const kiaMul = isCrewKia('torpedo') ? 1.35 : 1;
+    tubes[tubeIdx] = (isMissile ? Math.max(4, reloadSec * 0.85) : reloadSec) * kiaMul; doorTimers[tubeIdx] = 1.65;
     const subRoot = subParts.root, muzzle = subParts.tubeOffsets[tubeIdx]; subRoot.updateMatrixWorld();
     _worldPos.copy(muzzle).applyMatrix4(subRoot.matrixWorld);
     _fwdDir.set(0, 0, -1).applyQuaternion(subRoot.getWorldQuaternion(_quat)).normalize();

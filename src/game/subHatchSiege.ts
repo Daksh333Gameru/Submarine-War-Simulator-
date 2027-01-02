@@ -48,7 +48,7 @@ function playFilteredBang(ctx: AudioContext | null, out: AudioNode | null, hz: n
 
 export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
   let phase: SiegePhase = 'IDLE', hatchHp = 100, siegeElapsed = 0, hasRifle = false;
-  let patchProgress = 0, backupProgress = 0, bangTimer = 0.55, gunTimer = 0.35, beepTimer = 0.65, weldTimer = 0.25, ballastBlown = false;
+  let patchProgress = 0, backupProgress = 0, bangTimer = 0.55, gunTimer = 0.35, beepTimer = 0.65, weldTimer = 0.25, ballastBlown = false, breachVoiceLatched = false;
   const state: HatchSiegeState = { phase: 'IDLE', hatchHp: 100, hatchBroken: false, siegeTimeLeft: SIEGE_TOTAL_SEC, c4Armed: false, hasRifle: false, patchProgress01: 0, backupGrab01: 0, ballastBlown: false };
 
   function syncOut(): HatchSiegeState {
@@ -63,7 +63,7 @@ export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
   function startSiege(): boolean {
     if (phase !== 'IDLE') return false;
     phase = 'HATCH_SIEGE'; hatchHp = 100; siegeElapsed = 0; hasRifle = false; patchProgress = 0; backupProgress = 0;
-    bangTimer = 0.45; gunTimer = 0.8; beepTimer = 0.65; ballastBlown = false;
+    bangTimer = 0.45; gunTimer = 0.8; beepTimer = 0.65; ballastBlown = false; breachVoiceLatched = false;
     cb.onAlert?.('Enemies on top! Grab your rifle from the Gun Room — top door will break!', 3.5);
     cb.onCameraShake?.(0.32); playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 210, 0.24, 0.42);
     syncOut(); return true;
@@ -73,8 +73,9 @@ export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
     phase = 'INTERIOR_RAID'; hatchHp = 0; siegeElapsed = SIEGE_TOTAL_SEC; ballastBlown = subDepth > 1.2;
     cb.onCameraShake?.(1.0); playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 145, 0.65, 0.72);
     playTone(cb.getAudioCtx(), cb.getAudioOut(), 92, 0.42, 0.36, 'sawtooth', 32);
-    if (ballastBlown) { playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 480, 0.9, 0.35); cb.onAlert?.('Top door broken! Rising to surface automatically!', 3.5); }
-    else if (!isRemote) cb.onAlert?.('Top door broken! Enemies dropping into Control Room!', 3.5);
+    const playOnce = !breachVoiceLatched; breachVoiceLatched = true;
+    if (ballastBlown) { playFilteredBang(cb.getAudioCtx(), cb.getAudioOut(), 480, 0.9, 0.35); if (playOnce) cb.onAlert?.('Top door broken! Rising to surface automatically!', 3.5); }
+    else if (!isRemote && playOnce) cb.onAlert?.('Top door broken! Enemies dropping into Control Room!', 3.5);
     cb.onHatchBreach(ballastBlown); syncOut();
   }
   function grabRifle(fromBackup = false): boolean {
@@ -129,7 +130,7 @@ export function createSubHatchSiege(cb: HatchSiegeCallbacks) {
     }
     syncOut();
   }
-  function reset() { phase = 'IDLE'; hatchHp = 100; siegeElapsed = 0; hasRifle = false; patchProgress = 0; backupProgress = 0; ballastBlown = false; syncOut(); }
+  function reset() { phase = 'IDLE'; hatchHp = 100; siegeElapsed = 0; hasRifle = false; patchProgress = 0; backupProgress = 0; ballastBlown = false; breachVoiceLatched = false; syncOut(); }
   return {
     startSiege, triggerBreach, grabRifle, onBoardersCleared, applyRemoteHatchHp, update, reset,
     isNearArmoryRack, isNearBackupGrab, isNearPatchHatch,

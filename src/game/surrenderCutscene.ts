@@ -4,6 +4,7 @@ import { acquireCutsceneSprites } from '../cutscenes/cutsceneSprites.ts';
 import { LADDER_SPEC } from './boardingProps.js';
 import { createFpsCutsceneRig } from '../models/fpsCutsceneRig.ts';
 import type { LightPool } from './lightPool.ts';
+import { isCrewIndexKia } from './crewCasualties.ts';
 
 const B1 = 1.9, B2 = 3.9, TOTAL_DUR = 6.0, RAFT_START_OFF = 7.4, RAFT_END_OFF = 19.5, SMOKE_N = 14, FIRE_N = 8;
 const _vA = new THREE.Vector3(), _vB = new THREE.Vector3(), _look = new THREE.Vector3(), _handL = new THREE.Vector3(), _handR = new THREE.Vector3();
@@ -30,12 +31,7 @@ function setCrewPose(member: any, mode: 'seated' | 'wave' | 'climb', t: number, 
   }
 }
 
-/**
- * 6.0s 1st-Person POV Surrender Cutscene (3 beats, zero stray bow sphere):
- * 1) 0.0-1.9s: Climb 3 rungs up smoky red-lit enclosed hatch shaft onto smoking upgraded sub deck.
- * 2) 1.9-3.9s: Crewmates drop tubular Zodiac raft onto waves -> player steps down into seated anchor.
- * 3) 3.9-6.0s: Seated POV drifting away waving real fluttering white cloth flag on open waves.
- */
+/** 6.0s 1st-Person POV Surrender Cutscene (3 beats, zero stray bow sphere). */
 export function createSurrenderCutscene(
   scene: THREE.Scene, camera: THREE.PerspectiveCamera, sub: any,
   warmup: { acquire: (q: string) => any },
@@ -82,7 +78,6 @@ export function createSurrenderCutscene(
     savedSubRotX = sub.parts.root.rotation.x; savedSubRotZ = sub.parts.root.rotation.z; sub.parts.root.position.y = savedSubPosY;
     subOrigin.set(sub.state.position.x, savedSubPosY, sub.state.position.z); subH = sub.state.heading || 0;
     savedShipValid = Boolean(ship && ship.parts?.root); if (savedShipValid) { savedShipX = ship.x; savedShipZ = ship.z; }
-    // Reuse enclosed hatch shaft from boardingProps (hide RHIB)
     if (cached.props) { cached.props.hatchGroup.visible = true; cached.props.rhib.visible = false; cached.props.setHatchState(0, 0, 0.45); }
     pack.bay.reset(); pack.bay.setVisible(false); sub.parts.escapeBay?.reset?.();
     pack.boat.reset(); pack.boat.setVisible(true); pack.flags.setVisible(false); pack.wreck.reset(); fxRoot.visible = true;
@@ -91,7 +86,7 @@ export function createSurrenderCutscene(
       const m = cached.crew[i]; if (!m) continue;
       savedParents.push({ obj: m.root, parent: m.root.parent, pos: m.root.position.clone(), rot: m.root.rotation.clone(), vis: m.root.visible });
       sub.parts.root.add(m.root); m.root.position.set(0, 3.3, 6.2); m.root.rotation.set(0, Math.PI * 0.5, 0); m.root.visible = false;
-      if (i < 3) crewSlice.push(m);
+      if (i < 3) crewSlice.push(isCrewIndexKia(i + 1) ? null : m);
     }
     const rX = Math.cos(subH), rZ = -Math.sin(subH);
     _raftStart.set(subOrigin.x + rX * RAFT_START_OFF, 0, subOrigin.z + rZ * RAFT_START_OFF);
@@ -152,8 +147,8 @@ export function createSurrenderCutscene(
       }
       boat.root.updateMatrixWorld(true);
       for (let i = 0; i < crewSlice.length; i++) {
-        const m = crewSlice[i], p = THREE.MathUtils.clamp((u - 0.14 - i * 0.10) / 0.48, 0, 1);
-        m.root.visible = true;
+        const m = crewSlice[i]; if (!m) continue;
+        const p = THREE.MathUtils.clamp((u - 0.14 - i * 0.10) / 0.48, 0, 1); m.root.visible = true;
         if (m.root.parent !== boat.root) boat.root.add(m.root);
         if (p < 0.95) { m.root.position.lerpVectors(_boardStart, boat.anchors[i], p); m.root.rotation.set(0, 0, 0); setCrewPose(m, 'climb', elapsed, i); }
         else { m.root.position.copy(boat.anchors[i]); m.root.rotation.set(0, Math.PI, 0); setCrewPose(m, 'seated', elapsed, i); }
@@ -174,9 +169,10 @@ export function createSurrenderCutscene(
       const rx = THREE.MathUtils.lerp(_raftStart.x, _raftEnd.x, u), rz = THREE.MathUtils.lerp(_raftStart.z, _raftEnd.z, u);
       applyWaveBuoyancy(boat.root, rx, rz, boatYaw, elapsed); boat.root.updateMatrixWorld(true);
       for (let i = 0; i < crewSlice.length; i++) {
-        if (crewSlice[i].root.parent !== boat.root) boat.root.add(crewSlice[i].root);
-        crewSlice[i].root.position.copy(boat.anchors[i]); crewSlice[i].root.rotation.set(0, Math.PI, 0);
-        crewSlice[i].root.visible = true; setCrewPose(crewSlice[i], 'wave', elapsed, i);
+        const m = crewSlice[i]; if (!m) continue;
+        if (m.root.parent !== boat.root) boat.root.add(m.root);
+        m.root.position.copy(boat.anchors[i]); m.root.rotation.set(0, Math.PI, 0);
+        m.root.visible = true; setCrewPose(m, 'wave', elapsed, i);
       }
       _vB.copy(boat.anchors[3]).setY(boat.anchors[3].y + 0.92).applyMatrix4(boat.root.matrixWorld);
       camera.position.copy(_vB);

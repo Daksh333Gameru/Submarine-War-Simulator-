@@ -48,11 +48,11 @@ export function createPeriscopeHud(parentEl, options = {}) {
           <span data-scope-ehp-pct class="text-[11px] tabular-nums text-emerald-300">100%</span>
         </div>
       </div>
-      <div data-scope-hit class="hidden px-3 py-1 rounded-[4px] bg-emerald-950/92 border border-emerald-400/85 font-display text-xs font-bold text-emerald-200 whitespace-nowrap shadow-lg">HIT! -34%</div>
       <div data-scope-msl class="hidden px-3 py-1 rounded-[4px] bg-amber-950/92 border border-amber-400/85 font-display text-[11px] font-bold text-amber-100 whitespace-nowrap animate-pulse"></div>
       <div data-scope-rhib class="hidden px-3 py-0.5 rounded-[4px] bg-[#1a0a0d]/92 border border-red-400/75 font-display text-[10px] sm:text-[11px] font-bold text-red-100 whitespace-nowrap shadow-lg"></div>
       <div data-scope-alert class="hidden px-3 py-0.5 rounded-[4px] bg-[#041320]/92 border border-cyan-300/50 font-telemetry text-[10px] sm:text-[11px] text-cyan-50 text-center max-w-[min(86vw,400px)] shadow-lg"></div>
     </div>
+    <div data-scope-hit class="hidden pointer-events-none fixed left-1/2 top-[60%] -translate-x-1/2 px-3 py-1 rounded-[4px] bg-emerald-950/92 border border-emerald-400/85 font-display text-xs font-bold text-emerald-200 whitespace-nowrap shadow-lg z-[35]">HIT! -34%</div>
 
     <div data-scope-deep class="hidden opacity-0 pointer-events-none transition-opacity duration-300 fixed bottom-[max(1.1rem,calc(env(safe-area-inset-bottom)+0.9rem))] left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 px-2.5 py-1 tac-panel whitespace-nowrap">
       <span data-scope-deep-txt class="font-telemetry text-[11px] text-slate-100">Submerged · 14m</span>
@@ -83,13 +83,13 @@ export function createPeriscopeHud(parentEl, options = {}) {
         ${[0, 1, 2, 3].map((i) => `<span data-tube-bar="${i}" class="h-1 flex-1 rounded-[1px] bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.75)]"></span>`).join('')}
       </div>
       <button type="button" data-scope-fire class="min-h-[42px] sm:min-h-[46px] px-4 rounded-[3px] border border-red-400/70 text-white font-display text-xs font-bold uppercase tracking-[0.1em] flex items-center gap-2 cursor-pointer shadow-[0_0_14px_rgba(220,38,38,0.28)] whitespace-nowrap" style="background: linear-gradient(180deg, rgba(185,28,28,0.82) 0%, rgba(127,29,29,0.92) 100%);">
-        <span data-scope-fire-lbl>Launch</span>
+        <span data-scope-fire-lbl>Fire Torpedo</span>
         <span data-scope-ready class="font-telemetry text-[11px] text-amber-200 px-1 py-0.5 rounded-[2px] bg-black/30">4/4</span>
       </button>
     </div>
 
     <div data-scope-hints class="pointer-events-none hidden lg:block fixed bottom-[2.6rem] left-1/2 -translate-x-1/2 text-[9px] text-slate-300/65 font-telemetry uppercase tracking-wider whitespace-nowrap">
-      Drag / A·D Rotate · Z Zoom · Space Launch · Q/E Depth · F Exit
+      Drag / A·D Rotate · Z Zoom · Space Fire · Q/E Depth · F Exit
     </div>
   `;
   parentEl.appendChild(root);
@@ -113,7 +113,7 @@ export function createPeriscopeHud(parentEl, options = {}) {
     const isM = weaponMode === 'missile';
     els.torpBtn.className = `min-h-[28px] px-2 rounded-[3px] border text-[10px] font-display font-bold cursor-pointer whitespace-nowrap ${!isM ? 'bg-cyan-500/30 border-cyan-300 text-cyan-50' : 'bg-[#061826]/85 border-slate-500/50 text-slate-300'}`;
     els.mslBtn.className = `min-h-[28px] px-2 rounded-[3px] border text-[10px] font-display font-bold cursor-pointer whitespace-nowrap ${isM ? 'bg-amber-500/35 border-amber-300 text-amber-50' : 'bg-[#061826]/85 border-slate-500/50 text-slate-300'}`;
-    els.fireLbl.textContent = isM ? 'Fire Missile' : 'Launch';
+    els.fireLbl.textContent = isM ? 'Fire Missile' : 'Fire Torpedo';
   }
   function applyButtonLabels() {
     els.zoomBtn.textContent = isTouch ? `Zoom ${lastZoomed ? '6×' : '1.5×'}` : `Zoom ${lastZoomed ? '6×' : '1.5×'} [Z]`;

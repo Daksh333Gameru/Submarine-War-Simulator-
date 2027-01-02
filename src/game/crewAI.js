@@ -4,6 +4,7 @@ import { buildCrewMember } from './crewModel.js';
 import { CREW_DIFF_CFG, STATIONS, addSonarHeadset, animateCrewActors } from './crewPoses.js';
 import { getActiveHelmsman, getActiveSonar, getActiveTorpedo } from './crewRoster.ts';
 import { createCrewCallouts } from './crewCallouts.js';
+import { isCrewKia } from './crewCasualties.ts';
 import {
   MIN_SAFE_DEPTH, MAX_SAFE_DEPTH, clamp,
   normalizeAngle360, shortestAngleDiffDeg, headingRadToDeg, bearingToDeg,
@@ -116,7 +117,7 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
 
   function getProximityCrew(playerPos, station) {
     if (!active || station !== 'walk') return null;
-    if (Math.hypot(playerPos.x - STATIONS.torpedo.x, playerPos.z - STATIONS.torpedo.z) < 2.55) return 'torpedo_mate';
+    if (!isCrewKia('torpedo') && Math.hypot(playerPos.x - STATIONS.torpedo.x, playerPos.z - STATIONS.torpedo.z) < 2.55) return 'torpedo_mate';
     if (Math.hypot(playerPos.x - 1.45, playerPos.z + 3.6) < 2.15) return 'helmsman';
     return null;
   }
@@ -130,6 +131,7 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
   }
 
   function issueHelmOrder(order, input, subState, lockedTarget) {
+    if (isCrewKia('helmsman')) { emit('Captain', 'Driver KIA — Drive Manually!', 'danger'); return false; }
     const profile = getActiveHelmsman();
     if (SPEED_ORD[order]) { const [thr, reply] = SPEED_ORD[order]; targetThrottle = thr; input.setThrottle(thr); emit('Helm', reply, 'helm'); return true; }
     if (DEPTH_ORD[order]) { const [dep, reply] = DEPTH_ORD[order]; setTargetDepth(dep, input.state); emit('Helm', reply, 'helm'); return true; }
@@ -162,19 +164,19 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
   }
 
   function getHelmStatus() {
-    const profile = getActiveHelmsman();
+    const profile = getActiveHelmsman(), driverKia = isCrewKia('helmsman');
     const evadePct = Math.round(profile.evadeChance * 100);
     const hdgText = `${String(Math.round(targetHeadingDeg) % 360).padStart(3, '0')}°`;
-    const speedLabel = SPEED_LABEL(targetThrottle);
-    const depText = `${Math.round(targetDepth)}m`;
-    const orderText = helmOwner === 'PLAYER' ? 'You at Wheel'
+    const speedLabel = SPEED_LABEL(targetThrottle), depText = `${Math.round(targetDepth)}m`;
+    const orderText = driverKia ? 'Driver KIA — Drive Manually'
+      : helmOwner === 'PLAYER' ? 'You at Wheel'
       : crewOrder === 'EVADE' ? (evadeCtrl.isDodging() ? 'Dodging!' : `Dodging · ${speedLabel} · ${depText}`)
       : crewOrder === 'TARGET' ? `To Target ${hdgText} · ${speedLabel} · ${depText}`
       : `Holding ${hdgText} · ${speedLabel} · ${depText}`;
     return {
-      profile, evadePct, helmOwner, crewOrder, evadeActive,
+      profile, evadePct, helmOwner, crewOrder, evadeActive: driverKia ? false : evadeActive, driverKia,
       targetHeadingDeg, targetDepth, targetThrottle, speedLabel,
-      statusLine: `${profile.name} (${evadePct}% Dodge) · ${orderText}`,
+      statusLine: driverKia ? orderText : `${profile.name} (${evadePct}% Dodge) · ${orderText}`,
     };
   }
 
@@ -183,11 +185,8 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
     : 'Torpedo tubes status unavailable.');
 
   function updateAutopilot(dt, inputState, subState, charges, ships) {
-    // Player strictly owns Helm — do NOT touch rudder, throttle, heading, velocity, or depth
-    if (helmOwner === 'PLAYER') {
-      inputState.turnRateScale = 1.0;
-      inputState.depthRateScale = 1.0;
-      inputState.maxThrottleMult = 1.0;
+    if (helmOwner === 'PLAYER' || isCrewKia('helmsman')) {
+      inputState.turnRateScale = 1.0; inputState.depthRateScale = 1.0; inputState.maxThrottleMult = 1.0;
       return;
     }
     const profile = getActiveHelmsman();
@@ -197,9 +196,7 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
 
     if (crewOrder === 'EVADE') {
       const res = evadeCtrl.update(dt, subState, { headingDeg: targetHeadingDeg, depth: targetDepth, throttle: targetThrottle }, profile, charges, ships);
-      targetHeadingDeg = res.targetHeadingDeg;
-      targetDepth = res.targetDepth;
-      targetThrottle = res.targetThrottle;
+      targetHeadingDeg = res.targetHeadingDeg; targetDepth = res.targetDepth; targetThrottle = res.targetThrottle;
       if (res.callout) emit('Helm', res.callout.text, res.callout.tone);
     } else if (crewOrder === 'TARGET' && targetCoords) {
       targetHeadingDeg = bearingToDeg(subState.position.x, subState.position.z, targetCoords.x, targetCoords.z);
@@ -208,16 +205,10 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
     inputState.throttle = clamp(targetThrottle, -0.5, 1.0);
     inputState.depthTarget = clamp(targetDepth, MIN_SAFE_DEPTH, MAX_SAFE_DEPTH);
 
-    const currentDeg = headingRadToDeg(subState.heading);
-    const diffDeg = shortestAngleDiffDeg(targetHeadingDeg, currentDeg);
-    if (crewOrder === 'TARGET' && Math.abs(diffDeg) < 2.6) {
-      crewOrder = 'HOLD'; targetCoords = null; inputState.rudder = 0;
-    } else if (Math.abs(diffDeg) < 1.5) {
-      inputState.rudder = 0;
-    } else {
-      const maxRudder = crewOrder === 'EVADE' ? (evadeCtrl.isDodging() ? 1.0 : 0.72) : crewOrder === 'TARGET' ? 0.85 : 0.5;
-      inputState.rudder = clamp(diffDeg / 26, -maxRudder, maxRudder);
-    }
+    const currentDeg = headingRadToDeg(subState.heading), diffDeg = shortestAngleDiffDeg(targetHeadingDeg, currentDeg);
+    if (crewOrder === 'TARGET' && Math.abs(diffDeg) < 2.6) { crewOrder = 'HOLD'; targetCoords = null; inputState.rudder = 0; }
+    else if (Math.abs(diffDeg) < 1.5) inputState.rudder = 0;
+    else inputState.rudder = clamp(diffDeg / 26, -(crewOrder === 'EVADE' ? (evadeCtrl.isDodging() ? 1.0 : 0.72) : crewOrder === 'TARGET' ? 0.85 : 0.5), crewOrder === 'EVADE' ? (evadeCtrl.isDodging() ? 1.0 : 0.72) : crewOrder === 'TARGET' ? 0.85 : 0.5);
   }
 
   function update(dt, elapsed, station, inputState, subState, ships, alertLevel, weaponStatus, interiorVisible, charges = null, poseOverrides = null, muteChatter = false) {

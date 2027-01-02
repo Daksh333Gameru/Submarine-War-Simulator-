@@ -3,6 +3,7 @@ import { onWarshipSunk } from './warshipDamageState.ts';
 import { getWaveHeight } from './ocean.js';
 import { getHullSteelMat, getGunmetalMat } from '../materials/navalPbr.ts';
 import { getRelativeSide, type RelativeSide } from '../ui/plainLabels.ts';
+import { createSoldierRig, type SoldierRig } from '../models/soldierModel.ts';
 
 export type RhibPhase = 'IDLE' | 'APPROACHING' | 'SEARCHING' | 'DISENGAGED' | 'CLAMPED';
 export interface RhibStatus {
@@ -28,12 +29,12 @@ const _wakeMat = new THREE.MeshBasicMaterial({ color: 0xdff4ff, transparent: tru
 
 function buildRhibMesh() {
   const disposables: Array<{ dispose: () => void }> = [];
+  const rigs: SoldierRig[] = [];
   const trk = <T extends { dispose: () => void }>(x: T): T => { disposables.push(x); return x; };
   const root = new THREE.Group(); root.name = 'enemy_raider_rhib'; root.visible = false;
   const tubeMat = trk(new THREE.MeshStandardMaterial({ color: 0x2a3136, roughness: 0.82, metalness: 0.14 }));
   const hullMat = getHullSteelMat({ color: 0x454f56, roughness: 0.66, metalness: 0.56 });
   const gunMat = getGunmetalMat({ color: 0x20272e, roughness: 0.46, metalness: 0.78 });
-  const raiderMat = trk(new THREE.MeshStandardMaterial({ color: 0x3b443b, roughness: 0.84, metalness: 0.08 }));
   const accentMat = trk(new THREE.MeshStandardMaterial({ color: 0x9b2f2a, roughness: 0.56, metalness: 0.22 }));
   const add = (geo: THREE.BufferGeometry, mat: THREE.Material, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0) => {
     const m = new THREE.Mesh(trk(geo), mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); root.add(m); return m;
@@ -47,13 +48,21 @@ function buildRhibMesh() {
   add(new THREE.BoxGeometry(0.14, 0.22, 2.4), accentMat, 1.64, 0.48, 0.6);
   add(new THREE.BoxGeometry(0.68, 0.85, 0.68), gunMat, 0, 0.72, 3.15);
   add(new THREE.BoxGeometry(0.85, 0.92, 0.55), gunMat, 0, 0.86, 0.2);
-  for (const [sx, sz] of [[-0.56, -1.1], [0.56, -1.1], [-0.58, 1.25], [0.58, 1.25]] as const) {
-    add(new THREE.CapsuleGeometry(0.19, 0.44, 4, 7), raiderMat, sx, 0.86, sz, 0.16);
-    add(new THREE.SphereGeometry(0.14, 8, 6), gunMat, sx, 1.26, sz - 0.04);
+  for (const [sx, sz, sYaw] of [[-0.58, -1.1, -0.18], [0.58, -1.1, 0.18], [-0.58, 1.25, -0.1], [0.58, 1.25, 0.1]] as const) {
+    const r = createSoldierRig('enemy');
+    r.leftThigh.visible = false; r.rightThigh.visible = false;
+    r.torso.rotation.x = 0.12;
+    r.rightArm.rotation.set(-0.72, -0.18, 0.16); r.rightForearm.rotation.x = -0.82;
+    r.leftArm.rotation.set(-0.82, 0.34, -0.2); r.leftForearm.rotation.x = -0.74;
+    r.muzzleMat.opacity = 0;
+    r.root.scale.setScalar(0.86);
+    r.root.position.set(sx, -0.18, sz);
+    r.root.rotation.set(0, Math.PI + sYaw, 0);
+    root.add(r.root); rigs.push(r);
   }
   const wakeGeo = trk(new THREE.PlaneGeometry(3.2, 13.5)); wakeGeo.rotateX(-Math.PI / 2);
   const wake = new THREE.Mesh(wakeGeo, _wakeMat); wake.position.set(0, 0.06, 9.2); root.add(wake);
-  return { root, wake, dispose: () => disposables.forEach((d) => d.dispose()) };
+  return { root, wake, dispose: () => { rigs.forEach((r) => r.dispose()); disposables.forEach((d) => d.dispose()); } };
 }
 
 /**

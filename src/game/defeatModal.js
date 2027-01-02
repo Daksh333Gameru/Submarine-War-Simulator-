@@ -1,10 +1,10 @@
-import { buildResultUnlockHtml, syncResultUnlockBar } from '../ui/resultUnlockBar.ts';
+import { buildDoubleCoinsHtml, buildResultUnlockHtml, syncResultUnlockBar } from '../ui/resultUnlockBar.ts';
 
-const ICON_WARN = '<svg class="w-5 h-5 shrink-0 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
+const ICON_WARN = '<svg class="w-4 h-4 shrink-0 text-red-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>';
 
 /**
  * Dark-navy glass Defeat payout modal matching Main Menu aesthetics.
- * Displays match stats, partial battle rewards, animated next-unlock bar, Gold 2x Coins ad button, and Play Again / Shop / Main Menu.
+ * Compact 2-column landscape grid fitting 100% inside 360px tall viewports with zero scrolling.
  */
 export function createDefeatModal(parentEl, options = {}) {
   const { onTryAgain, onOpenCrewShop, onMainMenu, onOpenChange, onWatchDoubleCoins } = options;
@@ -14,37 +14,42 @@ export function createDefeatModal(parentEl, options = {}) {
   const root = document.createElement('div');
   root.className = 'fixed inset-0 z-40 hidden items-center justify-center p-2 bg-[#020c15]/94 touch-control';
   root.innerHTML = `
-    <div data-defeat-card data-scrollable="true" class="w-full max-w-[430px] hud-panel rounded-2xl p-2.5 sm:p-3.5 text-slate-100 shadow-2xl border border-red-500/30" style="max-height:calc(100dvh - 16px);overflow-y:auto;touch-action:pan-y;-webkit-overflow-scrolling:touch;">
-      <div class="flex items-center justify-between gap-2 border-b border-slate-700/60 pb-2 mb-2">
-        <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-8 h-8 rounded-lg bg-red-500/15 border border-red-400/40 flex items-center justify-center shrink-0">${ICON_WARN}</div>
-          <div class="min-w-0">
-            <h2 data-def-title class="font-display text-base sm:text-lg font-bold tracking-wide text-red-100 leading-tight">Hull Breached</h2>
+    <div data-defeat-card class="w-full max-w-[660px] hud-panel rounded-2xl p-2.5 sm:p-3 text-slate-100 shadow-2xl border border-red-500/30 overflow-y-auto min-[500px]:overflow-hidden" style="max-height:calc(100dvh - 12px);">
+      <div class="flex items-center justify-between gap-2 border-b border-slate-700/60 pb-1.5 mb-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-7 h-7 rounded-lg bg-red-500/15 border border-red-400/40 flex items-center justify-center shrink-0">${ICON_WARN}</div>
+          <div class="min-w-0 flex items-baseline gap-2">
+            <h2 data-def-title class="font-display text-sm sm:text-base font-bold tracking-wide text-red-100 leading-tight whitespace-nowrap">Hull Breached</h2>
             <p data-def-sub class="text-[10px] sm:text-xs text-slate-300/85 truncate">Sub lost — try again</p>
           </div>
         </div>
-        <span data-def-diff class="px-2 py-0.5 rounded-lg border text-[11px] font-display font-bold tracking-wide shrink-0">Normal</span>
+        <span data-def-diff class="px-2 py-0.5 rounded-lg border text-[10px] font-display font-bold tracking-wide shrink-0">Normal</span>
       </div>
 
-      <div class="grid grid-cols-3 gap-1.5 mb-2 text-center">
-        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div class="text-[9px] uppercase tracking-wider text-slate-400">Sunk</div><div data-def-sunk class="font-telemetry text-xs sm:text-sm font-semibold text-white">0 / 0</div></div>
-        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div class="text-[9px] uppercase tracking-wider text-slate-400">Survived</div><div data-def-time class="font-telemetry text-xs sm:text-sm font-semibold text-amber-200">00:00</div></div>
-        <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div data-def-hp-lbl class="text-[9px] uppercase tracking-wider text-slate-400 leading-tight">Sub Health Left</div><div data-def-dmg class="font-telemetry text-xs sm:text-sm font-semibold text-red-200">0%</div></div>
-      </div>
+      <div class="grid grid-cols-1 min-[500px]:grid-cols-[1.06fr_1fr] gap-2.5 items-stretch">
+        <div class="flex flex-col justify-between gap-2">
+          <div class="grid grid-cols-3 gap-1.5 text-center">
+            <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div class="text-[8.5px] uppercase tracking-wider text-slate-400">Sunk</div><div data-def-sunk class="font-telemetry text-xs sm:text-sm font-semibold text-white">0 / 0</div></div>
+            <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div class="text-[8.5px] uppercase tracking-wider text-slate-400">Survived</div><div data-def-time class="font-telemetry text-xs sm:text-sm font-semibold text-amber-200">00:00</div></div>
+            <div class="rounded-lg bg-[#051624]/85 border border-slate-700/55 py-1.5 px-1"><div data-def-hp-lbl class="text-[8.5px] uppercase tracking-wider text-slate-400 leading-tight">Sub Health Left</div><div data-def-dmg class="font-telemetry text-xs sm:text-sm font-semibold text-red-200">0%</div></div>
+          </div>
+          ${buildResultUnlockHtml('def')}
+        </div>
 
-      <div class="rounded-xl bg-[#051624]/85 border border-slate-700/60 p-2 sm:p-2.5 mb-2 space-y-1 text-[11px] sm:text-xs">
-        <div class="flex items-center justify-between text-slate-300"><span data-def-sink-label>Ships Sunk</span><span data-def-sink-coins class="font-telemetry font-semibold text-amber-200">+0</span></div>
-        <div data-def-bonus-row class="flex items-center justify-between text-slate-300"><span data-def-bonus-label>Battle Rewards</span><span data-def-bonus-coins class="font-telemetry font-semibold text-amber-200">+0</span></div>
-        <div class="flex items-center justify-between border-t border-slate-700/60 pt-1 font-semibold text-white"><span>Total Earned</span><span data-def-total class="font-telemetry text-amber-300">+0</span></div>
-        <div class="flex items-center justify-between text-[10px] sm:text-[11px] text-slate-400"><span>New Balance</span><span data-def-balance class="font-telemetry font-semibold text-slate-100">0</span></div>
-      </div>
-
-      ${buildResultUnlockHtml('def')}
-
-      <div class="grid grid-cols-3 gap-1.5">
-        <button type="button" data-def-menu class="min-h-[38px] px-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/55 text-xs font-medium text-slate-200 cursor-pointer whitespace-nowrap">Main Menu</button>
-        <button type="button" data-def-shop class="min-h-[38px] px-2 rounded-xl bg-[#0a263b] hover:bg-[#10344f] border border-cyan-400/35 text-xs font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap">Shop</button>
-        <button type="button" data-def-again class="min-h-[38px] px-2 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-xs font-bold tracking-wide cursor-pointer whitespace-nowrap">Play Again</button>
+        <div class="flex flex-col justify-between gap-1.5">
+          <div class="rounded-xl bg-[#051624]/85 border border-slate-700/60 p-2 space-y-0.5 text-[10.5px] sm:text-[11px]">
+            <div class="flex items-center justify-between text-slate-300"><span data-def-sink-label>Ships Sunk</span><span data-def-sink-coins class="font-telemetry font-semibold text-amber-200">+0</span></div>
+            <div data-def-bonus-row class="flex items-center justify-between text-slate-300"><span data-def-bonus-label>Battle Rewards</span><span data-def-bonus-coins class="font-telemetry font-semibold text-amber-200">+0</span></div>
+            <div class="flex items-center justify-between border-t border-slate-700/60 pt-1 font-semibold text-white"><span>Total Earned</span><span data-def-total class="font-telemetry text-amber-300">+0</span></div>
+            <div class="flex items-center justify-between text-[10px] text-slate-400"><span>New Balance</span><span data-def-balance class="font-telemetry font-semibold text-slate-100">0</span></div>
+          </div>
+          ${buildDoubleCoinsHtml('def')}
+          <div class="grid grid-cols-3 gap-1.5">
+            <button type="button" data-def-menu class="min-h-[34px] px-1.5 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/55 text-[11px] font-medium text-slate-200 cursor-pointer whitespace-nowrap">Main Menu</button>
+            <button type="button" data-def-shop class="min-h-[34px] px-1.5 rounded-xl bg-[#0a263b] hover:bg-[#10344f] border border-cyan-400/35 text-[11px] font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap">Shop</button>
+            <button type="button" data-def-again class="min-h-[34px] px-1.5 rounded-xl bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-display text-[11px] font-bold tracking-wide cursor-pointer whitespace-nowrap">Play Again</button>
+          </div>
+        </div>
       </div>
     </div>
   `;

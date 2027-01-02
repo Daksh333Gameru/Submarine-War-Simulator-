@@ -9,10 +9,10 @@ const _vA = new THREE.Vector3(), _s3 = new THREE.Vector3(), _zFwd = new THREE.Ve
 
 /** Strictly safe fire/smoke anchors away from boarding ladder, spawn, crew paths & breach door. */
 const DECK_ANCHORS: readonly [number, number, number][] = [
-  [-3.1, 4.15, 0.4],  // Port forward vent
-  [3.1, 4.15, 0.4],   // Starboard forward vent
-  [0.0, 4.95, 4.4],   // Smokestack base
-  [-2.5, 3.85, 9.8],  // Damaged port side crate
+  [0.0, 5.25, 4.8],   // Smokestack base
+  [-3.25, 4.45, 7.2], // Port davit flank
+  [3.25, 4.45, 7.2],  // Starboard davit flank
+  [3.15, 4.15, 13.8], // Aft starboard cargo flank
 ];
 
 const BOW_ANCHORS: readonly [number, number, number][] = [
@@ -24,6 +24,7 @@ interface Puff { p: THREE.Vector3; vx: number; vy: number; vz: number; age: numb
 
 export interface DeckDamageFx {
   update: (dt: number, elapsed: number, camQ: THREE.Quaternion) => void;
+  setBreachMode?: (on: boolean) => void;
   extinguish: () => void;
   dispose: () => void;
 }
@@ -35,7 +36,7 @@ export interface DeckDamageFx {
 export function createDeckDamageFx(parent: THREE.Object3D, damageStage: BoardedDamageStage, mode: 'deck' | 'bow' = 'deck'): DeckDamageFx {
   const anchors = mode === 'bow' ? BOW_ANCHORS : DECK_ANCHORS;
   const activeCount = damageStage === 2 ? anchors.length : damageStage === 1 ? (mode === 'bow' ? 1 : 2) : 0;
-  let extinguished = activeCount === 0;
+  let extinguished = activeCount === 0, breachMode = false;
   const disposables: Array<{ dispose: () => void }> = [];
   const trk = <T extends { dispose: () => void }>(x: T): T => { disposables.push(x); return x; };
   const cloudTex = acquireCloudSheetTex();
@@ -79,22 +80,29 @@ export function createDeckDamageFx(parent: THREE.Object3D, damageStage: BoardedD
     puffS.tileAttr.needsUpdate = true;
   }
 
+  function setBreachMode(on: boolean) {
+    breachMode = on;
+    if (on) {
+      for (let i = 0; i < MAX_PUFFS; i++) if (puffs[i].isFire) puffs[i].age = 99;
+    }
+  }
+
   function update(dt: number, _elapsed: number, camQ: THREE.Quaternion) {
     const cfg = getVfxTierConfig();
     if (!extinguished && activeCount > 0) {
-      const rate = (damageStage === 2 ? 12 : 4.5) * cfg.poolRatio;
+      const rate = (breachMode ? 1.8 : damageStage === 2 ? 12 : 4.5) * cfg.poolRatio;
       emitCarry += dt * rate;
       while (emitCarry >= 1) {
         emitCarry -= 1;
         const a = anchors[Math.floor(Math.random() * activeCount)];
-        const spawnFire = damageStage === 2 && cfg.ruinFlames && Math.random() < 0.42;
+        const spawnFire = !breachMode && damageStage === 2 && cfg.ruinFlames && Math.random() < 0.42;
         emitPuff(spawnFire, a);
       }
     }
 
     for (let i = 0; i < MAX_PUFFS; i++) {
       const pf = puffs[i];
-      if (pf.age < pf.max) {
+      if (pf.age < pf.max && !(breachMode && pf.isFire)) {
         pf.age += dt;
         const t = Math.min(1, pf.age / pf.max);
         pf.p.x += pf.vx * dt; pf.p.y += pf.vy * dt; pf.p.z += pf.vz * dt;
@@ -103,7 +111,7 @@ export function createDeckDamageFx(parent: THREE.Object3D, damageStage: BoardedD
         _s3.setScalar(pf.sz0 + (pf.sz1 - pf.sz0) * t);
         _m4.compose(pf.p, _q, _s3);
         const fade = t < 0.15 ? t / 0.15 : 1 - (t - 0.15) / 0.85;
-        puffS.alphas[i] = Math.max(0, fade * (pf.isFire ? 0.86 : damageStage === 2 ? 0.62 : 0.42));
+        puffS.alphas[i] = Math.max(0, fade * (pf.isFire ? 0.86 : breachMode ? 0.24 : damageStage === 2 ? 0.62 : 0.42));
         if (pf.isFire) {
           const boost = cfg.emissiveScale;
           puffS.colors[i * 3] = 1.0 * boost; puffS.colors[i * 3 + 1] = (0.58 - t * 0.35) * boost; puffS.colors[i * 3 + 2] = 0.12 * boost;
@@ -122,6 +130,7 @@ export function createDeckDamageFx(parent: THREE.Object3D, damageStage: BoardedD
 
   return {
     update,
+    setBreachMode,
     extinguish: () => { extinguished = true; },
     dispose: () => {
       parent.remove(scorchGroup, puffMesh);

@@ -86,7 +86,7 @@ export function renderCrewTab(balance: number, role: CrewRole): string {
   const roleBtns = (['helmsman', 'sonar', 'torpedo'] as CrewRole[]).map((r) => {
     const lbl = r === 'helmsman' ? 'Helm' : r === 'sonar' ? 'Sonar' : 'Torpedo';
     const sel = r === role;
-    return `<button type="button" data-crew-role="${r}" class="flex-1 min-h-[30px] px-2 rounded-lg border font-display text-[11px] font-bold uppercase tracking-wider cursor-pointer ${sel ? 'bg-cyan-400/20 border-cyan-300/70 text-cyan-100' : 'bg-[#051828] border-slate-700/60 text-slate-300 hover:text-white'}">${lbl}</button>`;
+    return `<button type="button" data-crew-role="${r}" class="flex-1 min-h-[26px] sm:min-h-[28px] px-2 rounded-lg border font-display text-[10px] sm:text-[11px] font-bold uppercase tracking-wider cursor-pointer ${sel ? 'bg-cyan-400/20 border-cyan-300/70 text-cyan-100' : 'bg-[#051828] border-slate-700/60 text-slate-300 hover:text-white'}">${lbl}</button>`;
   }).join('');
   const lv = getCrewTrainLevel(role);
   const maxed = lv >= MAX_LEVEL;
@@ -100,16 +100,16 @@ export function renderCrewTab(balance: number, role: CrewRole): string {
       : '+5% reload & revive speed / Lv';
   const eqId = getEquippedId(role);
   const cards = getRosterForRole(role).map((p) => renderCrewCardHtml(p, isUnlocked(p.id), p.id === eqId, balance)).join('');
-  return `<div class="space-y-2 pb-2">
+  return `<div class="space-y-1.5">
     <div class="flex gap-1.5">${roleBtns}</div>
-    <div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[#061828] border border-cyan-400/30">
+    <div class="flex items-center justify-between gap-2 px-2 py-1.5 rounded-xl bg-[#061828] border border-cyan-400/30">
       <div class="min-w-0">
-        <div class="font-display text-xs font-bold text-white">${roleName} Specialist Training · <span class="text-cyan-200 font-telemetry">Lv ${lv}/${MAX_LEVEL}</span></div>
-        <div class="text-[11px] text-slate-300">${bonusDesc}</div>
+        <div class="font-display text-[11px] sm:text-xs font-bold text-white leading-tight truncate">${roleName} Specialist Training · <span class="text-cyan-200 font-telemetry">Lv ${lv}/${MAX_LEVEL}</span></div>
+        <div class="text-[9.5px] sm:text-[10.5px] text-slate-300 leading-tight truncate">${bonusDesc}</div>
       </div>
-      <button type="button" data-crew-train="${role}" ${maxed || !afford ? 'disabled aria-disabled="true"' : ''} class="min-h-[34px] px-3 rounded-lg border font-display text-xs font-bold whitespace-nowrap ${maxed ? 'bg-emerald-500/20 border-emerald-400/65 text-emerald-200 cursor-default' : afford ? 'bg-amber-400 hover:bg-amber-300 border-amber-200 text-slate-950 cursor-pointer' : 'bg-slate-800/80 border-slate-600/50 text-slate-400 opacity-65 cursor-not-allowed'}">${maxed ? 'MAXED' : `Train · ${cost.toLocaleString()} Coins`}</button>
+      <button type="button" data-crew-train="${role}" ${maxed || !afford ? 'disabled aria-disabled="true"' : ''} class="shrink-0 min-h-[28px] sm:min-h-[30px] px-2.5 rounded-lg border font-display text-[10px] sm:text-[11px] font-bold whitespace-nowrap ${maxed ? 'bg-emerald-500/20 border-emerald-400/65 text-emerald-200 cursor-default' : afford ? 'bg-amber-400 hover:bg-amber-300 border-amber-200 text-slate-950 cursor-pointer' : 'bg-slate-800/80 border-slate-600/50 text-slate-400 opacity-65 cursor-not-allowed'}">${maxed ? 'MAXED' : `Train · ${cost.toLocaleString()} Coins`}</button>
     </div>
-    <div class="grid grid-cols-1 min-[500px]:grid-cols-3 gap-2 items-stretch">${cards}</div>
+    <div class="grid grid-cols-1 min-[480px]:grid-cols-3 gap-1.5 items-stretch">${cards}</div>
   </div>`;
 }
 

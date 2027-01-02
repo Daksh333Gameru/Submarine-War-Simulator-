@@ -160,7 +160,7 @@ export function createTacticalCarbineRig(): SmgRig {
 
   function setRecoil(kick: number, reloadT: number, bobX: number, bobY: number, flashOn = false, adsWeight = 0) {
     const a = THREE.MathUtils.clamp(adsWeight, 0, 1);
-    const bobMul = 1.0 - a * 0.78, kickMul = 1.0 - a * 0.42;
+    const bobMul = 1.0 - a, kickMul = 1.0 - a * 0.42;
     let rPosX = 0, rPosY = 0, rPosZ = 0, rRotX = 0, rRotY = 0, rRotZ = 0, boltZ = 0;
     dropMag.visible = false; stock.visible = a < 0.52;
     if (reloadT > 0 && reloadT < 1) {

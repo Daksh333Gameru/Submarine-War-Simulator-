@@ -186,7 +186,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   return {
     maybeTrigger, update, cleanup, releaseBridge, skipCurrentCutscene, startBreach,
     setSkipLabel: (label: string) => hud.setSkipLabel(label),
-    triggerCallHelp: () => deck.triggerCallHelp(), setDeckContextHold: (on: boolean) => deck.setContextHold(on),
+    triggerCallHelp: () => deck.triggerCallHelp(), setDeckContextHold: (on: boolean) => deck.setContextHold(on), setDeckReviveHold: (on: boolean) => deck.setReviveHold?.(on),
     isDeckActive: () => state === 'DECK_HIJACK',
     getBridge: () => bridge, getCrewAI: () => crewAI, getState: () => state,
     ownsInteriorScene: () => state === 'ALERT' || (state === 'EXPLOSION' && expBeat === 1) || (state === 'DEPLOY_CUTSCENE' && deploy.getBeat() <= 2),
