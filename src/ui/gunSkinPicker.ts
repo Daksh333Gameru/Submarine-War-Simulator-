@@ -14,6 +14,7 @@ import { createSkinShowcase3d, type PostFxLike } from './skinShowcase3d.ts';
 export interface GunSkinPickerOptions {
   onChange?: (coins: number, skinId: string) => void;
   onOpenChange?: (open: boolean) => void;
+  onOpenSubShop?: () => void;
   onClickSound?: (kind: 'tap' | 'confirm' | 'error') => void;
 }
 
@@ -38,7 +39,7 @@ function reticleSvg(skin: GunSkinDef): string {
  * with drag-to-rotate, Inspect Aim toggle, compact right info card & bottom strip.
  */
 export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPickerOptions = {}) {
-  const { onChange, onOpenChange, onClickSound } = options;
+  const { onChange, onOpenChange, onOpenSubShop, onClickSound } = options;
   const showcase = createSkinShowcase3d();
   let isOpen = false, selectedId = getEquippedSkinId(), feedbackTimer = 0;
 
@@ -51,9 +52,12 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
         <button type="button" data-gs-close class="min-h-[34px] px-3 rounded-lg bg-[#051423] hover:bg-[#0a2238] border border-cyan-300/45 text-xs font-display font-bold text-slate-100 cursor-pointer whitespace-nowrap shadow-lg">← Back</button>
         <h2 class="font-display text-sm sm:text-xl font-bold uppercase tracking-[0.12em] text-white drop-shadow">Gun Skins</h2>
       </div>
-      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#051423] border border-amber-300/65 shadow-lg pointer-events-auto shrink-0">
-        ${ICON_COIN}
-        <span data-gs-coins class="font-telemetry text-xs sm:text-sm font-bold text-amber-200 tabular-nums leading-none">0</span>
+      <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
+        <button type="button" data-gs-subshop class="min-h-[34px] px-2.5 rounded-lg bg-[#051423] hover:bg-[#0a2238] border border-cyan-300/50 text-[10px] sm:text-xs font-display font-bold text-cyan-100 cursor-pointer whitespace-nowrap shadow-lg">Sub Shop</button>
+        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-[#051423] border border-amber-300/65 shadow-lg shrink-0">
+          ${ICON_COIN}
+          <span data-gs-coins class="font-telemetry text-xs sm:text-sm font-bold text-amber-200 tabular-nums leading-none">0</span>
+        </div>
       </div>
     </header>
 
@@ -203,7 +207,9 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
     onOpenChange?.(false);
   }
 
-  closeBtn.addEventListener('click', close); aimBtn.addEventListener('click', onToggleAim); actBtn.addEventListener('click', onActionClick);
+  const onSubShopJump = () => { close(); onOpenSubShop?.(); };
+  const subShopBtn = q('[data-gs-subshop]');
+  closeBtn.addEventListener('click', close); subShopBtn.addEventListener('click', onSubShopJump); aimBtn.addEventListener('click', onToggleAim); actBtn.addEventListener('click', onActionClick);
   stripEl.addEventListener('click', onStripClick); stripEl.addEventListener('touchmove', onStopTouch, { passive: true });
   dragEl.addEventListener('pointerdown', onDragDown); dragEl.addEventListener('pointermove', onDragMove);
   dragEl.addEventListener('pointerup', onDragUp); dragEl.addEventListener('pointercancel', onDragUp);
@@ -217,7 +223,7 @@ export function createGunSkinPicker(parentEl: HTMLElement, options: GunSkinPicke
     render3d: (renderer: import('three').WebGLRenderer, dt: number, postFx?: PostFxLike | null) => showcase.render(renderer, dt, postFx),
     dispose() {
       window.clearTimeout(feedbackTimer); showcase.dispose();
-      closeBtn.removeEventListener('click', close); aimBtn.removeEventListener('click', onToggleAim); actBtn.removeEventListener('click', onActionClick);
+      closeBtn.removeEventListener('click', close); subShopBtn.removeEventListener('click', onSubShopJump); aimBtn.removeEventListener('click', onToggleAim); actBtn.removeEventListener('click', onActionClick);
       stripEl.removeEventListener('click', onStripClick); stripEl.removeEventListener('touchmove', onStopTouch);
       dragEl.removeEventListener('pointerdown', onDragDown); dragEl.removeEventListener('pointermove', onDragMove);
       dragEl.removeEventListener('pointerup', onDragUp); dragEl.removeEventListener('pointercancel', onDragUp);

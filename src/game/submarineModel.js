@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { attachBowTorpedoTubes } from './bowTubes.js';
 import { attachUnderwaterCaustics } from './hullCaustics.js';
 import { getDeckMetalMat, getGunmetalMat, getHullSteelMat } from '../materials/navalPbr.ts';
+import { createSubVisualUpgrades } from '../models/subVisualUpgrades.ts';
 
 /**
  * Builds a 48-meter modern stealth attack submarine with LatheGeometry teardrop hull,
@@ -240,5 +241,6 @@ export function buildSubmarineModel(hullTextures) {
     if (typeof theme.metalness === 'number') hullMat.metalness = theme.metalness;
   }
 
-  return { root, propeller, bowPlanes, rudderGroup, sternPlanes, propOrigin, tubeDoors, tubeOffsets, escapeBay, applySubTheme };
+  const visualUpgrades = createSubVisualUpgrades(root);
+  return { root, propeller, bowPlanes, rudderGroup, sternPlanes, propOrigin, tubeDoors, tubeOffsets, escapeBay, applySubTheme, visualUpgrades };
 }
