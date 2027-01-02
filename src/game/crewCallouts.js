@@ -21,7 +21,7 @@ export function createCrewCallouts(emit) {
     if (weaponStatus && weaponStatus.tubeTimers) {
       for (let i = 0; i < 4; i++) {
         const readyNow = weaponStatus.tubeTimers[i] <= 0;
-        if (readyNow && !lastTubeReady[i] && !isCrewKia('torpedo')) emit('Torpedo', `Tube ${i + 1} loaded.`, 'torp');
+        if (readyNow && !lastTubeReady[i] && !isCrewKia('torpedo')) emit('Weapons', `Tube ${i + 1} loaded.`, 'torp');
         lastTubeReady[i] = readyNow;
       }
     }

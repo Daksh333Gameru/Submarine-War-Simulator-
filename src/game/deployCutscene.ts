@@ -36,8 +36,9 @@ function animateCrewPose(m: any, t: number, idx: number, hasRifle: boolean, movi
 export function createDeployCutscene(
   scene: THREE.Scene, sub: any, cb: DeployCutsceneCallbacks, lightPool?: LightPool,
   interiorScene?: THREE.Scene | null, warmup?: { acquire: (q: string) => any } | null,
-  getQuality: () => string = () => 'high', escapeBay?: EscapeArmoryBay | null
+  getQuality: () => string = () => 'high', getEscapeBay?: (() => EscapeArmoryBay | null) | EscapeArmoryBay | null
 ) {
+  const resolveBay = (): EscapeArmoryBay | null => typeof getEscapeBay === 'function' ? getEscapeBay() : (getEscapeBay || null);
   const sprites = acquireCutsceneSprites();
   const fpsRig = createFpsCutsceneRig();
   let active = false, transitioned = false, elapsed = 0, beat: 1 | 2 | 3 = 1;
@@ -65,7 +66,7 @@ export function createDeployCutscene(
     for (let i = 0; i < Math.min(3, crewList.length); i++) {
       const m = crewList[i]; if (!m?.root) continue;
       savedCrew.push({ obj: m.root, parent: m.root.parent, pos: m.root.position.clone(), rot: m.root.rotation.clone(), vis: m.root.visible });
-      intGroup.add(m.root); m.root.position.set(0.4 + i * 0.45, 0, 16.0 + i * 0.45); m.root.rotation.set(0, 0, 0); m.root.visible = !isCrewIndexKia(i + 1);
+      intGroup.add(m.root); m.root.position.set(-0.25 + i * 0.42, 0, 16.35 + i * 0.48); m.root.rotation.set(0, -Math.PI * 0.35, 0); m.root.visible = !isCrewIndexKia(i + 1);
       const carbine = createThirdPersonCarbine(0.92); applySkinToThirdPersonCarbine(carbine.root, skinId);
       carbine.root.position.set(0.04, -0.22, 0.24); carbine.root.rotation.set(0.18, Math.PI, 0); carbine.root.visible = false;
       m.joints.rightArm.elbow.add(carbine.root); attachedRifles.push({ parent: m.joints.rightArm.elbow, carbine }); realCrew.push(m);
@@ -75,7 +76,7 @@ export function createDeployCutscene(
       savedCrew.push({ obj: p4.root, parent: p4.root.parent, pos: p4.root.position.clone(), rot: p4.root.rotation.clone(), vis: p4.root.visible });
       p4.root.visible = false;
     }
-    (interiorScene || scene).add(intGroup); escapeBay?.resetBay(); escapeBay?.applyRackSkin(skinId);
+    (interiorScene || scene).add(intGroup); resolveBay()?.resetBay(); resolveBay()?.applyRackSkin(skinId);
     cockpit = createEscapePodCockpit(); cockpit.root.visible = false;
     cockpit.root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; });
     launchGroup = new THREE.Group(); launchGroup.name = 'deploy_capsules_launch'; extCapsules = [];
@@ -124,7 +125,7 @@ export function createDeployCutscene(
       if (beat === 3 && !didLaunchSfx) { didLaunchSfx = true; cb.onSound?.('fireStop', 120); cb.onSound?.('hatch'); cb.onSound?.('floodWhoosh'); cb.onSound?.('sdvHum'); }
     }
 
-    const intCam = interiorCam || camera;
+    const intCam = interiorCam || camera, escapeBay = resolveBay();
     if (beat === 1 || beat === 2) {
       intGroup.visible = true; launchGroup.visible = false;
       const u1 = Math.min(1, elapsed / B1), u2 = Math.max(0, Math.min(1, (elapsed - B1) / (B2 - B1)));
@@ -147,11 +148,11 @@ export function createDeployCutscene(
         const c = realCrew[i]; if (!c?.root) continue;
         const [, , rz] = RACK_RIFLE_POSITIONS[i + 1], px = POD_X_POSITIONS[i + 1];
         if (u1 < grabAt) {
-          const p = u1 / grabAt; c.root.position.set(THREE.MathUtils.lerp(0.35 + i * 0.3, -1.56, p), 0, THREE.MathUtils.lerp(15.6 + i * 0.35, rz, p));
+          const p = u1 / grabAt; c.root.position.set(THREE.MathUtils.lerp(-0.25 + i * 0.42, -1.52, p), 0, THREE.MathUtils.lerp(16.35 + i * 0.48, rz, p));
           c.root.rotation.y = -Math.PI * 0.45; c.root.visible = true; animateCrewPose(c, elapsed, i, false, true);
         } else if (beat === 1) {
-          const p = (u1 - grabAt) / (1 - grabAt); c.root.position.set(THREE.MathUtils.lerp(-1.56, px, p), 0, THREE.MathUtils.lerp(rz, POD_Z_POS - 0.55, p));
-          c.root.rotation.y = Math.atan2(px + 1.56, POD_Z_POS - 0.55 - rz); c.root.visible = true; animateCrewPose(c, elapsed, i, true, true);
+          const p = (u1 - grabAt) / (1 - grabAt); c.root.position.set(THREE.MathUtils.lerp(-1.52, px, p), 0, THREE.MathUtils.lerp(rz, POD_Z_POS - 0.55, p));
+          c.root.rotation.y = Math.atan2(px + 1.52, POD_Z_POS - 0.55 - rz); c.root.visible = true; animateCrewPose(c, elapsed, i, true, true);
         } else {
           c.root.position.set(px, 0, POD_Z_POS - 0.05); c.root.rotation.y = Math.PI; c.root.visible = closeU < 0.72; animateCrewPose(c, elapsed, i, true, false);
         }
@@ -160,21 +161,21 @@ export function createDeployCutscene(
       if (savedIntNear === 0.5 && intCam.near !== 0.04) savedIntNear = intCam.near;
       if (beat === 1) {
         fpsRig.attach(intCam, 0.04); if (cockpit) cockpit.root.visible = false;
-        const bob = Math.abs(Math.sin(elapsed * 12)) * 0.04;
+        const bob = Math.abs(Math.sin(elapsed * 12)) * 0.032;
         if (u1 < 0.52) {
           const k = THREE.MathUtils.smoothstep(u1 / 0.52, 0, 1);
-          intCam.position.set(THREE.MathUtils.lerp(0.50, -1.24, k), 1.52 + bob, THREE.MathUtils.lerp(14.75, 16.05, k));
-          intCam.lookAt(THREE.MathUtils.lerp(-1.4, -2.14, k), 1.38, THREE.MathUtils.lerp(16.6, 16.05, k));
-          intCam.fov = 58; intCam.updateProjectionMatrix();
+          intCam.position.set(THREE.MathUtils.lerp(0.18, -1.18, k), 1.48 + bob, THREE.MathUtils.lerp(15.22, 16.08, k));
+          intCam.lookAt(THREE.MathUtils.lerp(-1.52, -2.06, k), 1.36, THREE.MathUtils.lerp(17.15, 16.12, k));
+          intCam.near = 0.04; intCam.fov = 60; intCam.updateProjectionMatrix();
           if (u1 >= 0.30 && u1 < 0.48) {
             _handW.set(-2.06, 1.38, 16.05);
             fpsRig.placeHandWorld(1, _handW, intCam, 'GRIP_RUNG', 0.9); fpsRig.setCarbineVisible(false); fpsRig.setArmsVisible(false, true);
           } else { fpsRig.setCarbineVisible(false); fpsRig.setArmsVisible(false, false); }
         } else {
           const k = THREE.MathUtils.smoothstep((u1 - 0.52) / 0.48, 0, 1);
-          intCam.position.set(THREE.MathUtils.lerp(-1.24, -1.52, k), 1.50 + bob * 0.7, THREE.MathUtils.lerp(16.05, 18.75, k));
-          intCam.lookAt(THREE.MathUtils.lerp(-2.14, -1.62, k), 1.34, THREE.MathUtils.lerp(16.05, 20.15, k));
-          intCam.fov = 58; intCam.updateProjectionMatrix();
+          intCam.position.set(THREE.MathUtils.lerp(-1.18, -1.52, k), 1.48 + bob * 0.7, THREE.MathUtils.lerp(16.08, 18.75, k));
+          intCam.lookAt(THREE.MathUtils.lerp(-2.06, -1.62, k), 1.34, THREE.MathUtils.lerp(16.12, 20.15, k));
+          intCam.near = 0.04; intCam.fov = 60; intCam.updateProjectionMatrix();
           fpsRig.setArmsVisible(false, false); fpsRig.setCarbineVisible(true);
           fpsRig.setCarbinePose(THREE.MathUtils.smoothstep(u1, 0.52, 0.72), Math.cos(elapsed * 6) * 0.008, bob * 0.15);
         }
@@ -182,7 +183,7 @@ export function createDeployCutscene(
         fpsRig.setCarbineVisible(false); fpsRig.detach(savedIntNear);
         escapeBay?.setPodDoorOpen(0, 1 - THREE.MathUtils.clamp(u2 / 0.62, 0, 1));
         escapeBay?.setPodStatus(0, u2 > 0.55 ? 'armed' : 'standby');
-        intCam.position.set(THREE.MathUtils.lerp(-1.52, POD_X_POSITIONS[0], THREE.MathUtils.smoothstep(u2, 0, 0.4)), THREE.MathUtils.lerp(1.50, 1.24, THREE.MathUtils.smoothstep(u2, 0, 0.4)), THREE.MathUtils.lerp(18.75, 19.95, THREE.MathUtils.smoothstep(u2, 0, 0.4)));
+        intCam.position.set(THREE.MathUtils.lerp(-1.52, POD_X_POSITIONS[0], THREE.MathUtils.smoothstep(u2, 0, 0.4)), THREE.MathUtils.lerp(1.48, 1.24, THREE.MathUtils.smoothstep(u2, 0, 0.4)), THREE.MathUtils.lerp(18.75, 19.95, THREE.MathUtils.smoothstep(u2, 0, 0.4)));
         intCam.lookAt(-0.15, 1.22, 16.2); intCam.near = 0.04; intCam.fov = 56; intCam.updateProjectionMatrix();
         if (cockpit) { mountCockpit(intCam); cockpit.root.visible = true; cockpit.setControls(0, 0.1 * u2, u2 > 0.8); cockpit.updateDial(0, 128, 100, elapsed); }
       }
@@ -218,7 +219,7 @@ export function createDeployCutscene(
   }
 
   function cleanup(): void {
-    active = false; elapsed = 0; beat = 1; targetShip = null; escapeBay?.resetBay(); fpsRig.detach(savedIntNear);
+    active = false; elapsed = 0; beat = 1; targetShip = null; resolveBay()?.resetBay(); fpsRig.detach(savedIntNear);
     if (cockpit) {
       if (cockpitParent) { cockpitParent.remove(cockpit.root); cockpitParent.near = savedWorldNear || savedIntNear; cockpitParent.fov = 52; cockpitParent.updateProjectionMatrix(); }
       cockpitParent = null; cockpit.dispose(); cockpit = null;

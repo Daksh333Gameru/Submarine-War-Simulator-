@@ -25,7 +25,7 @@ export function createCrewHud(parentEl, callbacks = {}) {
     <div data-helm-menu class="hidden pointer-events-auto fixed bottom-[max(4.1rem,calc(env(safe-area-inset-bottom)+3.7rem))] left-1/2 -translate-x-1/2 z-[45] w-[min(95vw,420px)] p-2.5 rounded-2xl bg-[#051422]/94 border border-slate-300/25 shadow-2xl flex flex-col gap-1.5">
       <div class="flex flex-col items-center border-b border-slate-600/40 pb-1">
         <span class="text-[11px] font-display font-bold text-slate-100 leading-tight">Driver Orders</span>
-        <span data-helm-status class="font-telemetry text-[11px] text-slate-300 truncate max-w-full leading-tight">Rookie Driver (Dodge 25%) · 000° · Half · 0m</span>
+        <span data-helm-status class="font-telemetry text-[11px] text-slate-300 truncate max-w-full leading-tight">Rookie Driver (Dodge 25%) · Direction 000° · Half Speed · Surface</span>
       </div>
 
       <div class="grid grid-cols-4 gap-1">

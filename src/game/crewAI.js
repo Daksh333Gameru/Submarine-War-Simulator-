@@ -5,13 +5,14 @@ import { CREW_DIFF_CFG, STATIONS, addSonarHeadset, animateCrewActors } from './c
 import { getActiveHelmsman, getActiveSonar, getActiveTorpedo } from './crewRoster.ts';
 import { createCrewCallouts } from './crewCallouts.js';
 import { isCrewKia } from './crewCasualties.ts';
+import { formatCompassDir, formatDepthPlain, formatSpeedPlain } from '../ui/plainLabels.ts';
 import {
   MIN_SAFE_DEPTH, MAX_SAFE_DEPTH, clamp,
   normalizeAngle360, shortestAngleDiffDeg, headingRadToDeg, bearingToDeg,
   createHelmEvadeController,
 } from './helmEvade.js';
 
-const SPEED_LABEL = (t) => (t <= 0.05 && t >= -0.05 ? 'Stop' : t < -0.05 ? 'Reverse' : t >= 0.95 ? 'Max Speed' : t >= 0.65 ? 'Fast' : 'Half');
+const SPEED_LABEL = formatSpeedPlain;
 
 /**
  * Manages the 3 permanent battle-station AI crewmates inside the submarine:
@@ -133,13 +134,13 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
   function issueHelmOrder(order, input, subState, lockedTarget) {
     if (isCrewKia('helmsman')) { emit('Captain', 'Driver KIA — Drive Manually!', 'danger'); return false; }
     const profile = getActiveHelmsman();
-    if (SPEED_ORD[order]) { const [thr, reply] = SPEED_ORD[order]; targetThrottle = thr; input.setThrottle(thr); emit('Helm', reply, 'helm'); return true; }
-    if (DEPTH_ORD[order]) { const [dep, reply] = DEPTH_ORD[order]; setTargetDepth(dep, input.state); emit('Helm', reply, 'helm'); return true; }
+    if (SPEED_ORD[order]) { const [thr, reply] = SPEED_ORD[order]; targetThrottle = thr; input.setThrottle(thr); emit('Driver', reply, 'helm'); return true; }
+    if (DEPTH_ORD[order]) { const [dep, reply] = DEPTH_ORD[order]; setTargetDepth(dep, input.state); emit('Driver', reply, 'helm'); return true; }
     if (order === 'turn_target') {
-      if (!lockedTarget) { emit('Helm', 'No ship locked yet. Check the periscope.', 'warn'); return false; }
+      if (!lockedTarget) { emit('Driver', 'No ship locked yet. Check the periscope.', 'warn'); return false; }
       evadeActive = false; crewOrder = 'TARGET'; targetCoords = { x: lockedTarget.x, z: lockedTarget.z };
       if (subState) targetHeadingDeg = bearingToDeg(subState.position.x, subState.position.z, lockedTarget.x, lockedTarget.z);
-      emit('Helm', 'Turning toward target.', 'helm'); return true;
+      emit('Driver', 'Turning toward target.', 'helm'); return true;
     }
     if (order === 'evade_toggle') {
       evadeActive = !evadeActive;
@@ -147,10 +148,10 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
         crewOrder = 'EVADE'; targetCoords = null;
         if (targetThrottle < 0.8) { targetThrottle = 0.8; input.setThrottle(0.8); }
         evadeCtrl.reset(subState ? headingRadToDeg(subState.heading) : targetHeadingDeg);
-        emit('Helm', `Dodge on (${Math.round(profile.evadeChance * 100)}%).`, 'helm');
+        emit('Driver', `Dodge on (${Math.round(profile.evadeChance * 100)}%).`, 'helm');
       } else {
         crewOrder = 'HOLD'; if (subState) targetHeadingDeg = normalizeAngle360(headingRadToDeg(subState.heading));
-        emit('Helm', 'Dodge off. Holding course.', 'helm');
+        emit('Driver', 'Dodge off. Going straight.', 'helm');
       }
       return true;
     }
@@ -158,7 +159,7 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
       evadeActive = false; crewOrder = 'HOLD'; targetCoords = null;
       if (subState) targetHeadingDeg = normalizeAngle360(headingRadToDeg(subState.heading));
       evadeCtrl.reset(targetHeadingDeg);
-      emit('Helm', `Holding ${String(Math.round(targetHeadingDeg) % 360).padStart(3, '0')}.`, 'helm'); return true;
+      emit('Driver', `Going straight — Direction ${String(Math.round(targetHeadingDeg) % 360).padStart(3, '0')}°.`, 'helm'); return true;
     }
     return false;
   }
@@ -166,13 +167,13 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
   function getHelmStatus() {
     const profile = getActiveHelmsman(), driverKia = isCrewKia('helmsman');
     const evadePct = Math.round(profile.evadeChance * 100);
-    const hdgText = `${String(Math.round(targetHeadingDeg) % 360).padStart(3, '0')}°`;
-    const speedLabel = SPEED_LABEL(targetThrottle), depText = `${Math.round(targetDepth)}m`;
+    const dirText = formatCompassDir(targetHeadingDeg);
+    const speedLabel = SPEED_LABEL(targetThrottle), depText = formatDepthPlain(targetDepth);
     const orderText = driverKia ? 'Driver KIA — Drive Manually'
       : helmOwner === 'PLAYER' ? 'You at Wheel'
-      : crewOrder === 'EVADE' ? (evadeCtrl.isDodging() ? 'Dodging!' : `Dodging · ${speedLabel} · ${depText}`)
-      : crewOrder === 'TARGET' ? `To Target ${hdgText} · ${speedLabel} · ${depText}`
-      : `Holding ${hdgText} · ${speedLabel} · ${depText}`;
+      : crewOrder === 'EVADE' ? (evadeCtrl.isDodging() ? 'Dodging Shots!' : `Dodging Shots · ${speedLabel} · ${depText}`)
+      : crewOrder === 'TARGET' ? `Aimed at Ship · Auto-Turn On · ${speedLabel} · ${depText}`
+      : `${dirText} · ${speedLabel} · ${depText}`;
     return {
       profile, evadePct, helmOwner, crewOrder, evadeActive: driverKia ? false : evadeActive, driverKia,
       targetHeadingDeg, targetDepth, targetThrottle, speedLabel,
@@ -197,7 +198,7 @@ export function createCrewAI(interiorScene, maxAniso = 4, callbacks = {}) {
     if (crewOrder === 'EVADE') {
       const res = evadeCtrl.update(dt, subState, { headingDeg: targetHeadingDeg, depth: targetDepth, throttle: targetThrottle }, profile, charges, ships);
       targetHeadingDeg = res.targetHeadingDeg; targetDepth = res.targetDepth; targetThrottle = res.targetThrottle;
-      if (res.callout) emit('Helm', res.callout.text, res.callout.tone);
+      if (res.callout) emit('Driver', res.callout.text, res.callout.tone);
     } else if (crewOrder === 'TARGET' && targetCoords) {
       targetHeadingDeg = bearingToDeg(subState.position.x, subState.position.z, targetCoords.x, targetCoords.z);
     }

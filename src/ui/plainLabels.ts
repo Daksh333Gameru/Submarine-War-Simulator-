@@ -53,6 +53,19 @@ export function formatCompassDir(deg: number): string {
   return `Direction ${String(n).padStart(3, '0')}°`;
 }
 
+export function formatDepthPlain(depthM: number): string {
+  const d = Math.max(0, Math.round(Number.isFinite(depthM) ? depthM : 0));
+  return d <= 0 ? 'Surface' : `${d}m Deep`;
+}
+
+export function formatSpeedPlain(throttle: number): string {
+  if (throttle <= -0.05) return 'Reverse';
+  if (throttle <= 0.05) return 'Stopped';
+  if (throttle < 0.65) return 'Half Speed';
+  if (throttle < 0.92) return 'Fast Speed';
+  return 'Max Speed';
+}
+
 export function formatMissileWarning(side: RelativeSide, distM: number): string {
   const safeD = Math.max(0, Math.round(Number.isFinite(distM) ? distM : 0));
   if (side === 'Behind') return `Missile Behind You! · ${safeD}m`;

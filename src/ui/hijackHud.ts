@@ -43,18 +43,20 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
       </div>
     </div>
 
-    <!-- Stage 2: SDV Underwater Escape -->
+    <!-- Stage 2: SDV Underwater Escape (non-overlapping upper visor stack + lower Board Ship) -->
     <div data-ab-sdv class="pointer-events-none fixed inset-0 hidden">
-      <div data-sdv-marker class="fixed -translate-x-1/2 -translate-y-1/2 flex flex-col items-center gap-0.5">
-        <div class="w-5 h-5 border-2 border-cyan-300 rotate-45 rounded-[2px] shadow-[0_0_12px_rgba(56,189,248,0.6)]"></div>
-        <span data-sdv-dist class="px-1.5 py-0.5 rounded-[2px] bg-[#041320]/85 border border-cyan-300/45 font-telemetry text-[10px] font-bold text-cyan-100">120m</span>
+      <div data-sdv-marker class="fixed -translate-x-1/2 -translate-y-1/2 flex flex-col items-center">
+        <div class="w-4 h-4 border-2 border-cyan-300/90 rotate-45 rounded-[2px] shadow-[0_0_10px_rgba(56,189,248,0.55)]"></div>
       </div>
-      <div class="fixed top-[max(0.65rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-3 px-3 py-1.5 tac-panel text-[11px] font-telemetry">
-        <div class="flex items-center gap-1.5"><span class="text-cyan-200 font-bold">O2</span><div class="w-20 h-2 bg-slate-900/90 rounded-[2px] overflow-hidden border border-cyan-300/25"><div data-sdv-o2 class="h-full bg-cyan-300" style="width:100%"></div></div></div>
-        <div class="flex items-center gap-1.5"><span class="text-emerald-200 font-bold">HP</span><div class="w-14 h-2 bg-slate-900/90 rounded-[2px] overflow-hidden border border-emerald-300/25"><div data-sdv-hp class="h-full bg-emerald-400" style="width:100%"></div></div></div>
+      <div class="fixed top-[max(0.55rem,env(safe-area-inset-top))] left-1/2 -translate-x-1/2 flex items-center gap-2.5 px-3 py-1 tac-panel text-[11px] font-telemetry whitespace-nowrap">
+        <div class="flex items-center gap-1.5"><span class="text-cyan-200 font-bold">O2</span><div class="w-16 h-2 bg-slate-900/90 rounded-[2px] overflow-hidden border border-cyan-300/25"><div data-sdv-o2 class="h-full bg-cyan-300" style="width:100%"></div></div></div>
+        <div class="flex items-center gap-1.5"><span class="text-emerald-200 font-bold">HP</span><div class="w-12 h-2 bg-slate-900/90 rounded-[2px] overflow-hidden border border-emerald-300/25"><div data-sdv-hp class="h-full bg-emerald-400" style="width:100%"></div></div></div>
         <span data-sdv-depth class="text-slate-200">10m</span>
       </div>
-      <button type="button" data-sdv-board class="pointer-events-auto hidden fixed left-1/2 bottom-[max(4.6rem,calc(env(safe-area-inset-bottom)+4.2rem))] -translate-x-1/2 min-h-[42px] px-5 rounded-[3px] bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-xs font-bold uppercase tracking-[0.1em] shadow-xl cursor-pointer">Board Ship</button>
+      <div class="fixed top-[max(2.75rem,calc(env(safe-area-inset-top)+2.2rem))] left-1/2 -translate-x-1/2 pointer-events-none">
+        <span data-sdv-dist class="inline-block px-2.5 py-0.5 rounded-full bg-[#041320]/90 border border-cyan-300/55 font-telemetry text-[11px] font-bold text-cyan-100 tabular-nums shadow">120m</span>
+      </div>
+      <button type="button" data-sdv-board class="pointer-events-auto hidden fixed left-1/2 bottom-[max(1.6rem,calc(env(safe-area-inset-bottom)+1.2rem))] -translate-x-1/2 min-h-[40px] px-5 rounded-[3px] bg-amber-400 hover:bg-amber-300 text-slate-950 font-display text-xs font-bold uppercase tracking-[0.1em] shadow-xl cursor-pointer whitespace-nowrap">Board Ship</button>
       <div data-sdv-pad class="pointer-events-auto fixed left-[max(0.9rem,env(safe-area-inset-left))] bottom-[max(0.9rem,env(safe-area-inset-bottom))] w-24 h-24 rounded-full bg-[#041320]/62 border border-cyan-300/35 flex items-center justify-center touch-control">
         <div data-sdv-knob class="w-10 h-10 rounded-full bg-cyan-300/45 border border-cyan-100/75 pointer-events-none"></div>
       </div>
@@ -176,9 +178,9 @@ export function createHijackHud(parentEl: HTMLElement, cb: HijackHudCallbacks) {
     if (mode !== 'ALERT') redEl.style.opacity = '0';
     if (mode === 'SDV_ESCAPE') {
       calloutEl.classList.remove('top-[max(3.4rem,calc(env(safe-area-inset-top)+2.7rem))]');
-      calloutEl.classList.add('bottom-[max(7.6rem,calc(env(safe-area-inset-bottom)+7.1rem))]');
+      calloutEl.classList.add('top-[max(4.65rem,calc(env(safe-area-inset-top)+4.1rem))]');
     } else {
-      calloutEl.classList.remove('bottom-[max(7.6rem,calc(env(safe-area-inset-bottom)+7.1rem))]');
+      calloutEl.classList.remove('top-[max(4.65rem,calc(env(safe-area-inset-top)+4.1rem))]');
       calloutEl.classList.add('top-[max(3.4rem,calc(env(safe-area-inset-top)+2.7rem))]');
     }
     if (mode !== 'SURRENDER') { surrSub.classList.add('hidden'); flashEl.style.opacity = '0'; }

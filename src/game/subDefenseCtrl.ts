@@ -28,7 +28,7 @@ const _dirArrows = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'] as c
 /** Orchestrator for Part 3 (Raider Boat -> Top Door Siege -> Sub FPS) + Part 4 Medical/First Aid Box. */
 export function createSubDefenseCtrl(deps: SubDefenseDeps) {
   const { container, worldScene, interior, audio, domElement, medical, reviveAi, squadHud } = deps;
-  const firstAidBox = interior.escapeBay?.firstAidBox;
+  const getFirstAidBox = () => interior.escapeBay?.firstAidBox;
   let alertText = '', alertTimer = 0, repelledTimer = 0, holdInteract = false, keyEHeld = false, reviveHold = false, eStartedOnRevive = false;
   let touchMoveX = 0, touchMoveY = 0, breachWarnShown = false, difficulty = 'normal', onCrewLostFired = false;
   let ballastBlowRequest = false, lastActionPos = { x: 0, z: 0 }, peekTimer = 0;
@@ -70,15 +70,16 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
     if (siege.isActive() && nd >= 0) { const sealed = combat.toggleDoor(nd); syncNet.sendDoor?.(nd, sealed); }
   };
   const triggerFirstAidBox = () => {
-    if (!firstAidBox || !medical) return;
-    if (!firstAidBox.isOpen()) firstAidBox.setOpen(true);
+    const box = getFirstAidBox();
+    if (!box || !medical) return;
+    if (!box.isOpen()) box.setOpen(true);
     medical.restockFromBox();
   };
   const triggerContextAction = () => {
     const px = lastActionPos.x, pz = lastActionPos.z;
     if (medical?.squad[0].downed) { triggerCallHelp(); return; }
     if (reviveAi && medical && reviveAi.findNearbyDownedAlly(px, pz) >= 1) return;
-    if (firstAidBox?.isNear(px, pz)) { triggerFirstAidBox(); return; }
+    if (getFirstAidBox()?.isNear(px, pz)) { triggerFirstAidBox(); return; }
     if (siege.isNearArmoryRack(px, pz)) { siege.grabRifle(false); return; }
     triggerDoorToggle();
   };
@@ -128,9 +129,10 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
     const pPos = interior.getPlayerPos(); lastActionPos = pPos;
     const sStat = siege.update(dt, opts.subState.depth || 0, holdInteract || keyEHeld, pPos.x, pPos.z, isHost);
 
-    if (firstAidBox) {
-      firstAidBox.update(dt);
-      if (firstAidBox.isOpen() && Math.hypot(pPos.x - FIRST_AID_WORLD_POS.x, pPos.z - FIRST_AID_WORLD_POS.z) > 5.0) firstAidBox.setOpen(false);
+    const box = getFirstAidBox();
+    if (box) {
+      box.update(dt);
+      if (box.isOpen() && Math.hypot(pPos.x - FIRST_AID_WORLD_POS.x, pPos.z - FIRST_AID_WORLD_POS.z) > 5.0) box.setOpen(false);
     }
     if (ballastBlowRequest) { ballastBlowRequest = false; opts.inputState.depthTarget = 0; opts.subState.depthTarget = 0; opts.subState.position.y = Math.min(-0.8, opts.subState.position.y + 4.5); }
     if (sStat.hatchBroken && opts.inputState.depthTarget > 0.5) {
@@ -176,7 +178,7 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
         const tm = medical.squad[nearDownIdx]; isRevPrompt = true;
         ctxMain = medical.getTotalMedkits() > 0 ? `[E] Revive ${tm.label} (Hold)` : `Need Medkit to Revive ${tm.label}`;
         if (tm.reviveProgress > 0) { rev01 = tm.reviveProgress; revLbl = `Reviving ${tm.label}...`; }
-      } else if (firstAidBox?.isNear(pPos.x, pPos.z) && !opts.inPeriscope && !promptText) {
+      } else if (getFirstAidBox()?.isNear(pPos.x, pPos.z) && !opts.inPeriscope && !promptText) {
         ctxMain = '[E] First Aid Box'; ctxSub = `Medkits: ${medical.locker.medkits} · Bandages: ${medical.locker.bandages}`;
       }
       if (medical.squad[0].downed && !medical.squad[0].bledOut) {
@@ -220,7 +222,7 @@ export function createSubDefenseCtrl(deps: SubDefenseDeps) {
   function reset() {
     alertText = ''; alertTimer = 0; repelledTimer = 0; holdInteract = false; keyEHeld = false; reviveHold = false; eStartedOnRevive = false; peekTimer = 0;
     touchMoveX = 0; touchMoveY = 0; breachWarnShown = false; ballastBlowRequest = false; onCrewLostFired = false;
-    rhib.reset(); siege.reset(); combat.reset(); hud.reset(); interior.escapeBay?.setRackRifleVisible(0, true); firstAidBox?.reset();
+    rhib.reset(); siege.reset(); combat.reset(); hud.reset(); interior.escapeBay?.setRackRifleVisible(0, true); getFirstAidBox()?.reset();
   }
   function dispose() { window.removeEventListener('keydown', onKeyDown); window.removeEventListener('keyup', onKeyUp); rhib.dispose(); combat.dispose(); hud.dispose(); }
   return {

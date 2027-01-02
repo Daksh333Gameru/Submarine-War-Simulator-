@@ -99,9 +99,11 @@ export function createHullTextures(maxAnisotropy = 4, quality = 'low') {
   sailDecal.anisotropy = maxAnisotropy;
 
   // Naval warship weathered steel hull plating texture (for target destroyers)
+  const sw = isMobile ? 256 : 512, sh = isMobile ? 128 : 256, sk = sw / 512;
   const shipCanvas = document.createElement('canvas');
-  shipCanvas.width = 512; shipCanvas.height = 256;
+  shipCanvas.width = sw; shipCanvas.height = sh;
   const sctx = shipCanvas.getContext('2d');
+  sctx.scale(sk, sk);
   sctx.fillStyle = '#5c6e7e';
   sctx.fillRect(0, 0, 512, 256);
   for (let y = 0; y < 256; y += 32) {
@@ -129,9 +131,11 @@ export function createHullTextures(maxAnisotropy = 4, quality = 'low') {
   shipHullMap.anisotropy = maxAnisotropy;
 
   // Stern Helipad "H" landing deck decal for destroyers
+  const hs = isMobile ? 128 : 256;
   const heliCanvas = document.createElement('canvas');
-  heliCanvas.width = 256; heliCanvas.height = 256;
+  heliCanvas.width = hs; heliCanvas.height = hs;
   const hctx = heliCanvas.getContext('2d');
+  hctx.scale(hs / 256, hs / 256);
   hctx.fillStyle = '#2b353e';
   hctx.fillRect(0, 0, 256, 256);
   hctx.strokeStyle = '#facc15';

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createEscapeCapsuleModel, type EscapeCapsuleModel } from '../models/escapeCapsuleModel.ts';
+import { isCrewKia } from './crewCasualties.ts';
 import { acquireSoftParticleTex, releaseSoftParticleTex } from '../fx/softParticleTex.ts';
 
 interface CrewUnit {
@@ -118,7 +119,7 @@ export function createSdvCrewAi(scene: THREE.Scene, options: SdvCrewAiOptions = 
           u.pod.setStatus('armed');
           if (!announcedLadder) {
             announcedLadder = true;
-            options.onFirstAtLadder?.('Helm: At the hull ladder — holding position for you, Captain!');
+            if (!isCrewKia('helmsman')) options.onFirstAtLadder?.('Driver: At the hull ladder — holding position for you, Captain!');
           }
         }
       } else if (playerDistToTarget < HOLD_DIST + 3) {

@@ -30,65 +30,82 @@ export function createBoardingProps(scene, subRoot, quality) {
   const trimMat = track(new THREE.MeshStandardMaterial({ color: 0x5c6975, roughness: 0.58, metalness: 0.34 }));
   const benchMat = track(new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.68, metalness: 0.25 }));
   const shaftMat = track(new THREE.MeshBasicMaterial({ color: 0x160e07 }));
-  const warmGlowMat = track(new THREE.MeshBasicMaterial({ color: 0xffb85c }));
 
-  // 1. Armored Open Boarding Hatch Assembly mounted over submarine aft deck hatch (0, 3.42, 6.2)
+  // 1. Recessed Chamfered Naval Boarding Hatch Assembly mounted flush on submarine spine (0, 3.42, 6.2)
   const hatchGroup = new THREE.Group();
   hatchGroup.position.set(0, 3.42, 6.2);
   subRoot.add(hatchGroup);
 
-  const coaming = shadowize(new THREE.Mesh(track(new THREE.CylinderGeometry(0.68, 0.74, 0.46, 22, 1, true)), darkSteel));
-  coaming.position.y = 0.23;
-  const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.69, 0.055, 8, 24)), brightSteel);
-  rim.rotation.x = Math.PI / 2; rim.position.y = 0.46;
-  const shaftInteriorMat = track(new THREE.MeshStandardMaterial({ color: 0x16202a, roughness: 0.78, metalness: 0.45, side: THREE.BackSide }));
-  const shaftInner = new THREE.Mesh(track(new THREE.CylinderGeometry(0.64, 0.64, 3.10, 20, 1, true)), shaftInteriorMat);
-  shaftInner.position.y = -1.09; // spans local y=+0.46 (rim) down to y=-2.64 (world y=0.78 inside sub)
-  const shaftFloor = new THREE.Mesh(track(new THREE.CircleGeometry(0.65, 20)), shaftMat);
+  const coamPts = [
+    new THREE.Vector2(0.84, 0.0), new THREE.Vector2(0.80, 0.06),
+    new THREE.Vector2(0.73, 0.14), new THREE.Vector2(0.71, 0.38),
+    new THREE.Vector2(0.68, 0.45), new THREE.Vector2(0.63, 0.44),
+    new THREE.Vector2(0.63, 0.0),
+  ];
+  const coaming = shadowize(new THREE.Mesh(track(new THREE.LatheGeometry(coamPts, 28)), darkSteel));
+  const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.68, 0.028, 10, 28)), brightSteel);
+  rim.rotation.x = Math.PI / 2; rim.position.y = 0.445;
+  const shaftInteriorMat = track(new THREE.MeshStandardMaterial({ color: 0x1b242d, roughness: 0.72, metalness: 0.56, side: THREE.BackSide }));
+  const shaftInner = new THREE.Mesh(track(new THREE.CylinderGeometry(0.63, 0.63, 3.08, 24, 1, true)), shaftInteriorMat);
+  shaftInner.position.y = -1.10; // spans local y=+0.44 (rim) down to y=-2.64 (inside hull)
+  const shaftFloor = new THREE.Mesh(track(new THREE.CircleGeometry(0.63, 24)), shaftMat);
   shaftFloor.rotation.x = -Math.PI / 2; shaftFloor.position.y = -2.62;
-  const glowRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.56, 0.032, 6, 20)), warmGlowMat);
-  glowRing.rotation.x = Math.PI / 2; glowRing.position.y = -1.85;
-  const hatchRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.58, 0.022, 6, 20)), warmGlowMat);
-  hatchRing.rotation.x = Math.PI / 2; hatchRing.position.y = 0.08;
-  hatchGroup.add(coaming, rim, shaftInner, shaftFloor, glowRing, hatchRing);
+  const weldRingMat = track(new THREE.MeshStandardMaterial({ color: 0x2f3b47, roughness: 0.58, metalness: 0.72 }));
+  for (const ry of [-0.22, -0.88, -1.54, -2.18]) {
+    const wr = new THREE.Mesh(track(new THREE.TorusGeometry(0.618, 0.016, 6, 24)), weldRingMat);
+    wr.rotation.x = Math.PI / 2; wr.position.y = ry; hatchGroup.add(wr);
+  }
+  hatchGroup.add(coaming, rim, shaftInner, shaftFloor);
 
-  // Vertical steel ladder side rails + rungs descending into the enclosed shaft
+  // Vertical steel ladder side rails + clean evenly spaced rungs inside the shaft
   const railGeo = track(new THREE.CylinderGeometry(0.018, 0.018, 2.55, 8));
   for (const sx of [-LADDER_SPEC.rungHalfWidth, LADDER_SPEC.rungHalfWidth]) {
     const rail = new THREE.Mesh(railGeo, brightSteel);
     rail.position.set(sx, -0.82, LADDER_SPEC.rungLocalZ);
     hatchGroup.add(rail);
   }
+  const rungGeo = track(new THREE.CylinderGeometry(0.018, 0.018, LADDER_SPEC.rungHalfWidth * 2, 8));
   for (let i = 0; i < LADDER_SPEC.rungYs.length; i++) {
-    const rung = new THREE.Mesh(track(new THREE.CylinderGeometry(0.018, 0.018, LADDER_SPEC.rungHalfWidth * 2, 8)), brightSteel);
+    const rung = new THREE.Mesh(rungGeo, brightSteel);
     rung.rotation.z = Math.PI / 2;
     rung.position.set(0, LADDER_SPEC.rungYs[i] - LADDER_SPEC.hatchY, LADDER_SPEC.rungLocalZ);
     hatchGroup.add(rung);
   }
 
-  // Warm cabin spill light illuminating crew faces as they descend into the hatch
-  const hatchLight = new THREE.PointLight(0xffb454, detailed ? 4.8 : 2.6, 8.5, 1.8);
-  hatchLight.position.set(0, 0.62, 0);
+  // Subtle warm cabin spill light (fades off cleanly as lid closes)
+  const hatchLight = new THREE.PointLight(0xffcb88, detailed ? 3.0 : 1.8, 7.2, 1.9);
+  hatchLight.position.set(0, 0.52, 0);
   hatchGroup.add(hatchLight);
 
-  // Hinged Steel Hatch Lid + Spinning Brass Locking Handwheel
+  // Beveled Dark Gunmetal Circular Hatch Lid + Centered Brushed-Brass Spoked Handwheel
   const lidPivot = new THREE.Group();
-  lidPivot.position.set(0, 0.46, -0.68); // Hinged on forward edge (opens toward sail!)
+  lidPivot.position.set(0, 0.45, -0.68); // Hinged on forward edge (opens toward sail)
   hatchGroup.add(lidPivot);
-  const lidDisc = shadowize(new THREE.Mesh(track(new THREE.CylinderGeometry(0.70, 0.72, 0.10, 22)), darkSteel));
-  lidDisc.position.set(0, 0.05, 0.68);
+  const lidPts = [
+    new THREE.Vector2(0.0, 0.0), new THREE.Vector2(0.62, 0.0),
+    new THREE.Vector2(0.71, 0.025), new THREE.Vector2(0.72, 0.095),
+    new THREE.Vector2(0.66, 0.145), new THREE.Vector2(0.24, 0.165),
+    new THREE.Vector2(0.0, 0.168),
+  ];
+  const lidDisc = shadowize(new THREE.Mesh(track(new THREE.LatheGeometry(lidPts, 28)), getGunmetalMat({ color: 0x26313c, roughness: 0.42, metalness: 0.80 })));
+  lidDisc.position.set(0, 0.0, 0.68);
+  const gasket = new THREE.Mesh(track(new THREE.TorusGeometry(0.65, 0.022, 8, 24)), rubberMat);
+  gasket.rotation.x = Math.PI / 2; gasket.position.set(0, 0.008, 0.68);
   const wheelGroup = new THREE.Group();
-  wheelGroup.position.set(0, 0.17, 0.68);
-  const wheelRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.24, 0.026, 8, 18)), brassMat);
+  wheelGroup.position.set(0, 0.23, 0.68);
+  const spindle = new THREE.Mesh(track(new THREE.CylinderGeometry(0.032, 0.044, 0.14, 12)), brassMat);
+  spindle.position.y = -0.04;
+  const wheelRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.23, 0.024, 10, 24)), brassMat);
   wheelRing.rotation.x = Math.PI / 2;
-  const wheelHub = new THREE.Mesh(track(new THREE.CylinderGeometry(0.045, 0.045, 0.12, 10)), brassMat);
-  wheelGroup.add(wheelRing, wheelHub);
+  const wheelHub = new THREE.Mesh(track(new THREE.CylinderGeometry(0.056, 0.062, 0.065, 14)), brassMat);
+  wheelGroup.add(spindle, wheelRing, wheelHub);
+  const spokeGeo = track(new THREE.CylinderGeometry(0.014, 0.014, 0.45, 8));
   for (let s = 0; s < 4; s++) {
-    const sp = new THREE.Mesh(track(new THREE.CylinderGeometry(0.014, 0.014, 0.46, 6)), brassMat);
+    const sp = new THREE.Mesh(spokeGeo, brassMat);
     sp.rotation.z = Math.PI / 2; sp.rotation.y = (s / 4) * Math.PI;
     wheelGroup.add(sp);
   }
-  lidPivot.add(lidDisc, wheelGroup);
+  lidPivot.add(lidDisc, gasket, wheelGroup);
 
   // 2. Curved Tactical Naval RHIB Boarding Boat floating on real ocean waves (clean low-poly deck & benches)
   const rhib = new THREE.Group();
@@ -124,9 +141,7 @@ export function createBoardingProps(scene, subRoot, quality) {
   function setHatchState(openAngleRad, wheelAngleRad, glowIntensity) {
     lidPivot.rotation.x = -openAngleRad;
     wheelGroup.rotation.y = wheelAngleRad;
-    hatchLight.intensity = glowIntensity * (detailed ? 4.8 : 2.6);
-    glowRing.visible = glowIntensity > 0.05;
-    hatchRing.visible = glowIntensity > 0.05;
+    hatchLight.intensity = Math.max(0, glowIntensity) * (detailed ? 3.0 : 1.8);
   }
 
   function updateRhib(time, subState, peelProgress, stepBounce = 0, onSplash = null) {

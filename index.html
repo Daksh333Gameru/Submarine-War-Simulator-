@@ -40,7 +40,7 @@
       (function(){
         var loader = document.getElementById('sws-boot-loader'), root = document.getElementById('root'), done = false;
         function hide(){ if(done||!loader) return; done=true; loader.style.opacity='0'; loader.style.pointerEvents='none'; setTimeout(function(){ loader.remove(); }, 450); }
-        var obs = new MutationObserver(function(){ if(root && root.children.length > 0){ obs.disconnect(); setTimeout(hide, 220); } });
+        var obs = new MutationObserver(function(){ if(root && root.children.length > 0){ obs.disconnect(); setTimeout(hide, 60); } });
         if(root) obs.observe(root, { childList: true, subtree: true });
         setTimeout(hide, 9000);
       })();

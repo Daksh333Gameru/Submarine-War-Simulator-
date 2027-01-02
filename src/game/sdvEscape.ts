@@ -6,7 +6,7 @@ import { createSoftLightShafts, type SoftLightShafts } from '../graphics/underwa
 import type { LightPool } from './lightPool.ts';
 import { getMouseSensitivity, isTypingTarget } from '../input/inputMode.ts';
 import { getFleetPerks } from '../shop/shopState.ts';
-import { getAliveCrewCount } from './crewCasualties.ts';
+import { getAliveCrewCount, isCrewKia } from './crewCasualties.ts';
 
 const O2_BY_DIFF: Record<string, number> = { easy: 34, normal: 28, hard: 23 };
 const BOARD_DIST_M = 14.5, BUBBLE_COUNT = 54, DEBRIS_COUNT = 3, STREAK_COUNT = 36;
@@ -105,7 +105,7 @@ export function createSdvEscape(
     window.addEventListener('keydown', onKeyDown); window.addEventListener('keyup', onKeyUp); window.addEventListener('blur', onBlur);
     domEl.addEventListener('pointerdown', onPtrDown, { passive: false }); window.addEventListener('pointermove', onPtrMove, { passive: false }); window.addEventListener('mousemove', onMouseMoveLock);
     window.addEventListener('pointerup', onPtrUp); window.addEventListener('pointercancel', onPtrUp);
-    if (onCallout) onCallout('Helm: Flanking you — stay sharp, Captain!');
+    if (onCallout && !isCrewKia('helmsman')) onCallout('Driver: Flanking you — stay sharp, Captain!');
     if (onSound) onSound('hatch');
   }
 
@@ -195,8 +195,8 @@ export function createSdvEscape(
 
     warningPulse = Math.max(0, warningPulse - dt * 2.2);
     const distM = targetShip ? Math.max(0, Math.hypot(targetShip.x - pos.x, targetShip.z - pos.z) - 8) : 0;
-    if (onCallout && calloutStage === 0 && distM <= 42) { calloutStage = 1; onCallout('Torpedo: Hull ladder dead ahead!'); }
-    else if (onCallout && calloutStage === 1 && distM <= BOARD_DIST_M) { calloutStage = 2; onCallout('Sonar: Boarding ladder in reach!'); }
+    if (onCallout && calloutStage === 0 && distM <= 42) { calloutStage = 1; if (!isCrewKia('torpedo')) onCallout('Weapons: Hull ladder dead ahead!'); }
+    else if (onCallout && calloutStage === 1 && distM <= BOARD_DIST_M) { calloutStage = 2; if (!isCrewKia('sonar')) onCallout('Sonar: Boarding ladder in reach!'); }
     const o2Pct = (o2 / maxO2) * 100;
     if (cockpit) {
       cockpit.setControls(moveX, moveY, boosting);

@@ -12,26 +12,31 @@ const _raftStart = new THREE.Vector3(), _raftEnd = new THREE.Vector3(), _boardSt
 
 function setCrewPose(member: any, mode: 'seated' | 'wave' | 'climb', t: number, idx: number) {
   if (!member?.joints) return;
-  const j = member.joints, sway = Math.sin(t * 2.4 + idx * 1.35);
-  j.hips.position.y = mode === 'climb' ? 0.80 : 0.36;
-  j.hips.rotation.set(0, 0, sway * 0.04);
-  j.spine.rotation.set(mode === 'climb' ? 0.12 : 0.16, sway * 0.06, sway * 0.04);
-  j.head.rotation.set(mode === 'climb' ? -0.10 : -0.12, Math.sin(t * 1.4 + idx * 0.9) * 0.12, 0);
+  const j = member.joints, sway = Math.sin(t * 2.2 + idx * 1.35);
+  j.hips.position.y = mode === 'climb' ? 0.78 : 0.22;
+  j.hips.rotation.set(0, 0, sway * 0.03);
+  j.spine.rotation.set(mode === 'climb' ? 0.14 : 0.20, sway * 0.05, sway * 0.03);
+  j.head.rotation.set(mode === 'climb' ? -0.10 : -0.14, Math.sin(t * 1.3 + idx * 0.9) * 0.10, 0);
   if (mode === 'climb') {
     const s = Math.sin(t * 11 + idx * 1.4);
-    j.leftLeg.hip.rotation.x = s * 0.50; j.leftLeg.knee.rotation.x = Math.max(0, -s) * 0.55;
-    j.rightLeg.hip.rotation.x = -s * 0.50; j.rightLeg.knee.rotation.x = Math.max(0, s) * 0.55;
+    j.leftLeg.hip.rotation.set(s * 0.50, 0, 0); j.leftLeg.knee.rotation.x = Math.max(0, -s) * 0.55;
+    j.rightLeg.hip.rotation.set(-s * 0.50, 0, 0); j.rightLeg.knee.rotation.x = Math.max(0, s) * 0.55;
     j.leftArm.shoulder.rotation.set(-0.9 + s * 0.35, 0, -0.14); j.rightArm.shoulder.rotation.set(-0.9 - s * 0.35, 0, 0.14);
   } else {
-    j.leftLeg.hip.rotation.x = -0.92; j.leftLeg.knee.rotation.x = 1.25;
-    j.rightLeg.hip.rotation.x = -0.92; j.rightLeg.knee.rotation.x = 1.25;
-    const w = mode === 'wave' ? Math.sin(t * 4.2 + idx * 1.2) * 0.16 : 0;
-    j.leftArm.shoulder.rotation.set(-2.35 + w, 0.15, -0.18);
-    j.rightArm.shoulder.rotation.set(-2.35 - w, -0.15, 0.18);
+    j.leftLeg.hip.rotation.set(-1.28, 0.14, -0.12); j.leftLeg.knee.rotation.x = 1.44;
+    j.rightLeg.hip.rotation.set(-1.28, -0.14, 0.12); j.rightLeg.knee.rotation.x = 1.44;
+    if (mode === 'seated') {
+      j.leftArm.shoulder.rotation.set(-0.76, 0.18, -0.28); j.leftArm.elbow.rotation.x = -0.82;
+      j.rightArm.shoulder.rotation.set(-0.76, -0.18, 0.28); j.rightArm.elbow.rotation.x = -0.82;
+    } else {
+      const w = Math.sin(t * 4.0 + idx * 1.2) * 0.12;
+      j.leftArm.shoulder.rotation.set(-2.15 + w, 0.22, -0.24); j.leftArm.elbow.rotation.x = -0.46;
+      j.rightArm.shoulder.rotation.set(-0.72, -0.16, 0.28); j.rightArm.elbow.rotation.x = -0.86;
+    }
   }
 }
 
-/** 6.0s 1st-Person POV Surrender Cutscene (3 beats, zero stray bow sphere). */
+/** 6.0s 1st-Person POV Surrender Cutscene (3 beats, zero stray bow sphere/wheel/duplicate flags). */
 export function createSurrenderCutscene(
   scene: THREE.Scene, camera: THREE.PerspectiveCamera, sub: any,
   warmup: { acquire: (q: string) => any },
@@ -47,7 +52,7 @@ export function createSurrenderCutscene(
     return { sp, mat, phase: i / SMOKE_N, offZ: (i % 5 - 2) * 3.1 };
   });
   const fireList = Array.from({ length: FIRE_N }, (_, i) => {
-    const mat = new THREE.SpriteMaterial({ map: sprites.flame, color: 0xffa63a, transparent: true, opacity: 0.80, blending: THREE.AdditiveBlending, depthWrite: false });
+    const mat = new THREE.SpriteMaterial({ map: sprites.foam, color: 0xff922b, transparent: true, opacity: 0.54, blending: THREE.AdditiveBlending, depthWrite: false });
     const sp = new THREE.Sprite(mat); sp.frustumCulled = false; fxRoot.add(sp);
     return { sp, mat, phase: i * 1.6, offZ: (i % 4 - 1.5) * 3.4 };
   });
@@ -78,7 +83,7 @@ export function createSurrenderCutscene(
     savedSubRotX = sub.parts.root.rotation.x; savedSubRotZ = sub.parts.root.rotation.z; sub.parts.root.position.y = savedSubPosY;
     subOrigin.set(sub.state.position.x, savedSubPosY, sub.state.position.z); subH = sub.state.heading || 0;
     savedShipValid = Boolean(ship && ship.parts?.root); if (savedShipValid) { savedShipX = ship.x; savedShipZ = ship.z; }
-    if (cached.props) { cached.props.hatchGroup.visible = true; cached.props.rhib.visible = false; cached.props.setHatchState(0, 0, 0.45); }
+    if (cached.props) { cached.props.hatchGroup.visible = true; cached.props.rhib.visible = false; cached.props.setHatchState(1.82, 0, 0.35); }
     pack.bay.reset(); pack.bay.setVisible(false); sub.parts.escapeBay?.reset?.();
     pack.boat.reset(); pack.boat.setVisible(true); pack.flags.setVisible(false); pack.wreck.reset(); fxRoot.visible = true;
     crewSlice.length = 0; savedParents.length = 0;
@@ -103,7 +108,7 @@ export function createSurrenderCutscene(
     if (!active || transitioned || !cached?.surrenderPack) return { active: false, beat: 0, radioText: '', fade: 0 };
     time += dt; if (time >= TOTAL_DUR) { finish(); return { active: false, beat: 3, radioText: '', fade: 0 }; }
     const pack = cached.surrenderPack, boat = pack.boat, mw = sub.parts.root.matrixWorld;
-    boat.propL.rotation.z += dt * 8; boat.propR.rotation.z -= dt * 8; pack.flags.update(elapsed);
+    boat.propL.rotation.z += dt * 8; boat.propR.rotation.z -= dt * 8;
     const listU = THREE.MathUtils.smoothstep(time / TOTAL_DUR, 0, 1);
     sub.state.roll = THREE.MathUtils.lerp(0.06, 0.20, listU); sub.state.pitch = THREE.MathUtils.lerp(-0.03, -0.10, listU);
     sub.parts.root.position.y = savedSubPosY - listU * 0.78; sub.parts.root.rotation.order = 'YXZ';
@@ -118,13 +123,12 @@ export function createSurrenderCutscene(
     for (let i = 0; i < FIRE_N; i++) {
       const f = fireList[i], flick = 0.8 + Math.sin(elapsed * 18 + f.phase) * 0.2;
       f.sp.position.set(subOrigin.x + fwdX * f.offZ, 3.0 + Math.sin(elapsed * 11 + f.phase) * 0.18, subOrigin.z + fwdZ * f.offZ);
-      f.sp.scale.set(1.6 * flick, 3.0 * flick, 1); f.mat.opacity = 0.70 * flick;
+      f.sp.scale.set(2.0 * flick, 2.0 * flick, 1); f.mat.opacity = 0.52 * flick;
     }
 
     let beat = 1, fade = 0;
     if (time < B1) {
-      const wU = THREE.MathUtils.clamp(time / 0.48, 0, 1), lU = THREE.MathUtils.smoothstep(time, 0.22, 0.82);
-      cached.props?.setHatchState(lU * 1.88, wU * Math.PI * 2.5, 0.55);
+      cached.props?.setHatchState(1.82, 0, 0.42);
       if (!didHatch && time > 0.16) { didHatch = true; opts.onSound?.('hatch'); opts.onSound?.('escapeBay'); }
       if (!didCapVoice && time > 0.22) { didCapVoice = true; opts.onSound?.('voice', { speaker: 'Captain', text: "We're taking water — drop the rescue raft!", dur: 2.3 }); }
       const cu = THREE.MathUtils.smoothstep(time, 0.42, B1), ri = Math.min(2, Math.floor(cu * 3.0));
@@ -137,6 +141,7 @@ export function createSurrenderCutscene(
       _handR.set(0.17, LADDER_SPEC.rungYs[rIdxR], LADDER_SPEC.rungWorldZ).applyMatrix4(mw);
       fpsRig.placeHandWorld(-1, _handL, camera, 'GRIP_RUNG'); fpsRig.placeHandWorld(1, _handR, camera, 'GRIP_RUNG'); fpsRig.setFlagPole(false, elapsed);
     } else if (time < B2) {
+      if (cached.props) cached.props.hatchGroup.visible = false;
       beat = 2; const u = (time - B1) / (B2 - B1), dropU = THREE.MathUtils.clamp(u / 0.44, 0, 1);
       if (dropU < 1) {
         boat.root.position.set(THREE.MathUtils.lerp(subOrigin.x + rX * 3.1, _raftStart.x, dropU), THREE.MathUtils.lerp(savedSubPosY + 2.5, 0.06, dropU * dropU) + Math.sin(dropU * Math.PI) * 1.4, THREE.MathUtils.lerp(subOrigin.z + rZ * 3.1, _raftStart.z, dropU));
@@ -163,9 +168,10 @@ export function createSurrenderCutscene(
       fpsRig.setHandLocal(1, 0.26, -0.28 - Math.sin(elapsed * 5) * 0.02, -0.38, 0.2, 0.3, 0.15, 'SWIM_OPEN');
       fpsRig.setFlagPole(false, elapsed);
     } else {
+      if (cached.props) cached.props.hatchGroup.visible = false;
       beat = 3; const u = THREE.MathUtils.smoothstep((time - B2) / (TOTAL_DUR - B2), 0, 1);
       if (!didHorn) { didHorn = true; opts.onSound?.('surrender'); opts.onSound?.('voice', { speaker: 'Enemy', text: 'White flag spotted — hold fire!', dur: 2.2 }); }
-      pack.flags.setVisible(true);
+      pack.flags.setVisible(false);
       const rx = THREE.MathUtils.lerp(_raftStart.x, _raftEnd.x, u), rz = THREE.MathUtils.lerp(_raftStart.z, _raftEnd.z, u);
       applyWaveBuoyancy(boat.root, rx, rz, boatYaw, elapsed); boat.root.updateMatrixWorld(true);
       for (let i = 0; i < crewSlice.length; i++) {

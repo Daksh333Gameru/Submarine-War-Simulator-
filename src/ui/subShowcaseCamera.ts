@@ -13,7 +13,7 @@ interface PresetCfg {
 const PRESETS: Record<ShowcasePresetKey, PresetCfg> = {
   wide:        { target: [0, 1.5, -1.0],   theta: 0.72,  phi: 1.24, radius: 46 },
   sub_armor:   { target: [0, 1.1, -3.5],   theta: 1.45,  phi: 1.32, radius: 20 },
-  torpedo_bay: { target: [0, 2.0, -14.0],  theta: 0.72,  phi: 1.18, radius: 20 },
+  torpedo_bay: { target: [0, 1.8, -14.8],  theta: 2.42,  phi: 1.24, radius: 21 },
   sonar_decoys:{ target: [0, 3.6, -10.0],  theta: -0.66, phi: 1.25, radius: 24 },
   escape_pods: { target: [0, 3.4, 3.0],    theta: 2.38,  phi: 1.12, radius: 17 },
   tower:       { target: [0, 4.6, -4.8],   theta: 0.92,  phi: 1.22, radius: 22 },

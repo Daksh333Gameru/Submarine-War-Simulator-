@@ -1,21 +1,21 @@
 import * as THREE from 'three';
 import { acquireCutsceneSprites } from './cutsceneSprites.ts';
+import { getVfxTierConfig } from '../fx/vfxQuality.ts';
 
-const FLAME_COUNT = 22;
-const SMOKE_COUNT = 18;
+const FLAME_COUNT = 18;
+const SMOKE_COUNT = 16;
 const SPARK_COUNT = 24;
 
-// Anchored tightly on top of Control Room consoles & overhead pipes (never floating in mid-air)
+// Strictly anchored on Control Room side consoles & lower pipes (ZERO ceiling/periscope clipping)
 const FLAME_ANCHORS: ReadonlyArray<[number, number, number]> = [
-  [-1.62, 1.02, -4.85], [1.56, 1.04, -4.85], [-2.35, 1.02, -1.95], [-2.35, 1.02, -0.65],
-  [2.35, 0.98, -1.85], [2.35, 0.98, -0.75], [-2.35, 3.12, -2.6], [2.35, 3.12, -2.1],
-  [-2.18, 3.28, -0.4], [2.18, 3.28, 0.2], [-2.35, 3.12, 1.2], [2.35, 3.12, 1.4],
+  [-1.62, 1.04, -4.75], [1.56, 1.04, -4.75], [-2.22, 1.08, -2.05], [-2.22, 1.08, -0.75],
+  [2.22, 1.04, -1.95], [2.22, 1.04, -0.80], [-2.28, 1.62, -3.15], [2.28, 1.62, -2.65],
 ];
 
 /**
  * Live 0%-hull Emergency Fire-Spread Crisis inside the REAL Submarine Control Room.
- * Uses pre-allocated soft feathered flame/smoke/spark sprites and animates existing
- * scene lights (zero runtime scene.add/remove(light), zero per-frame allocations).
+ * Uses pre-allocated soft feathered puff/smoke/spark sprites respecting vfxQuality budgets
+ * (zero pointed almond stickers, zero runtime scene.add/remove(light), zero per-frame allocs).
  */
 export function createFireCrisisCutscene(
   interiorScene: THREE.Scene,
@@ -27,12 +27,12 @@ export function createFireCrisisCutscene(
   root.visible = false;
 
   const flames: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; anchor: number; phase: number; baseScale: number }> = [];
-  const smokes: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; anchor: number; phase: number }> = [];
+  const smokes: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; anchor: number; phase: number; side: number }> = [];
   const sparks: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; life: number; vx: number; vy: number; vz: number; origin: number }> = [];
 
   for (let i = 0; i < FLAME_COUNT; i++) {
     const mat = new THREE.SpriteMaterial({
-      map: sprites.flame, color: 0xffaa44, transparent: true, opacity: 0.85,
+      map: sprites.foam, color: i % 3 === 0 ? 0xffd07a : 0xff7722, transparent: true, opacity: 0.62,
       blending: THREE.AdditiveBlending, depthWrite: false, fog: false,
     });
     const sp = new THREE.Sprite(mat);
@@ -40,18 +40,20 @@ export function createFireCrisisCutscene(
     sp.position.set(a[0], a[1], a[2]);
     sp.frustumCulled = false;
     root.add(sp);
-    flames.push({ sp, mat, anchor: i % FLAME_ANCHORS.length, phase: i * 1.73, baseScale: 0.72 + (i % 4) * 0.24 });
+    flames.push({ sp, mat, anchor: i % FLAME_ANCHORS.length, phase: i * 1.73, baseScale: 0.42 + (i % 4) * 0.14 });
   }
 
   for (let i = 0; i < SMOKE_COUNT; i++) {
+    const isSteam = i % 3 === 0;
     const mat = new THREE.SpriteMaterial({
-      map: sprites.smoke, color: 0x202226, transparent: true, opacity: 0.42,
+      map: isSteam ? sprites.foam : sprites.smoke, color: isSteam ? 0xdbeafe : 0x202226, transparent: true, opacity: 0.34,
       depthWrite: false, fog: false,
     });
     const sp = new THREE.Sprite(mat);
     sp.frustumCulled = false;
     root.add(sp);
-    smokes.push({ sp, mat, anchor: i % FLAME_ANCHORS.length, phase: i / SMOKE_COUNT });
+    const a = FLAME_ANCHORS[i % FLAME_ANCHORS.length];
+    smokes.push({ sp, mat, anchor: i % FLAME_ANCHORS.length, phase: i / SMOKE_COUNT, side: a[0] < 0 ? 1 : -1 });
   }
 
   for (let i = 0; i < SPARK_COUNT; i++) {
@@ -68,11 +70,11 @@ export function createFireCrisisCutscene(
 
   // Subtle crimson emergency wash plane (emissive additive, zero extra Light nodes)
   const glowMat = new THREE.MeshBasicMaterial({
-    color: 0xff2b1a, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+    color: 0xff3b1f, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
     depthWrite: false, side: THREE.DoubleSide, fog: false,
   });
   const glowPlane = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 4.6), glowMat);
-  glowPlane.position.set(0, 2.3, -2.1);
+  glowPlane.position.set(0, 2.1, -2.2);
   glowPlane.frustumCulled = false;
   root.add(glowPlane);
 
@@ -105,13 +107,14 @@ export function createFireCrisisCutscene(
 
   function burstSparks(idxBase: number) {
     const a = FLAME_ANCHORS[idxBase % FLAME_ANCHORS.length];
+    const dirX = a[0] > 0 ? -1 : 1;
     for (let k = 0; k < 6; k++) {
       const s = sparks[(idxBase * 6 + k) % SPARK_COUNT];
       s.sp.position.set(a[0] * 0.92, a[1], a[2]);
-      s.vx = (Math.random() - 0.5) * 3.2 * (a[0] > 0 ? -0.6 : 0.6);
-      s.vy = Math.random() * 1.8 - 0.4;
-      s.vz = (Math.random() - 0.5) * 2.4;
-      s.life = 0.42 + Math.random() * 0.35;
+      s.vx = dirX * (0.9 + Math.random() * 2.1);
+      s.vy = Math.random() * 1.4 - 0.35;
+      s.vz = (Math.random() - 0.5) * 1.8;
+      s.life = 0.38 + Math.random() * 0.32;
       s.mat.opacity = 1;
     }
     onSound('sparkZap');
@@ -131,10 +134,10 @@ export function createFireCrisisCutscene(
   function update(dt: number, elapsed: number, secLeft: number, camera: THREE.PerspectiveCamera | null, subState: any) {
     if (!active) return;
     time += dt;
+    const cfg = getVfxTierConfig();
     const spread = Math.min(1, 0.32 + time * 0.16);
     const pulse = 0.5 + 0.5 * Math.sin(elapsed * (secLeft < 2 ? 11.5 : 6.8));
 
-    // Urgent countdown beep ticks each integer second (5, 4, 3, 2, 1)
     const tickSec = Math.ceil(secLeft);
     if (tickSec < lastTickSec && tickSec >= 1 && tickSec <= 5) {
       lastTickSec = tickSec;
@@ -142,7 +145,7 @@ export function createFireCrisisCutscene(
     }
 
     if (time >= nextSparkAt) {
-      nextSparkAt = time + 0.65 + Math.random() * 0.7;
+      nextSparkAt = time + 0.62 + Math.random() * 0.65;
       burstSparks(Math.floor(Math.random() * FLAME_ANCHORS.length));
     }
     if (time >= nextCreakAt) {
@@ -150,7 +153,6 @@ export function createFireCrisisCutscene(
       onSound('hullCreak');
     }
 
-    // Pulse existing interior lights crimson + warm fire flicker (zero add/remove)
     for (let i = 0; i < cachedLights.length; i++) {
       const l = cachedLights[i];
       const base = savedLights[i]?.intensity ?? 1;
@@ -162,34 +164,33 @@ export function createFireCrisisCutscene(
         l.intensity = base * (0.48 + pulse * 0.52 + Math.sin(elapsed * 21 + i) * 0.08);
       }
     }
-    glowMat.opacity = 0.07 + pulse * 0.11;
+    glowMat.opacity = 0.05 + pulse * 0.08;
 
-    // Compact low layered flickering flames anchored tightly to consoles & pipes (zero pointy icicles!)
+    const maxFlames = Math.max(4, Math.round(flames.length * cfg.poolRatio * spread));
     for (let i = 0; i < flames.length; i++) {
-      const f = flames[i], visible = i < Math.ceil(flames.length * spread);
+      const f = flames[i], visible = i < maxFlames;
       f.sp.visible = visible; if (!visible) continue;
-      const a = FLAME_ANCHORS[f.anchor], flick = 0.78 + Math.sin(elapsed * (15 + (i % 5) * 2.4) + f.phase) * 0.22;
-      f.mat.rotation = Math.sin(elapsed * 6.5 + f.phase) * 0.14;
-      f.mat.color.setHex(i % 3 === 0 ? 0xffd27a : i % 3 === 1 ? 0xff8c2b : 0xe85a1c);
-      f.sp.position.set(a[0] + Math.sin(elapsed * 7 + f.phase) * 0.05, a[1] + 0.08 + flick * 0.08, a[2] + Math.cos(elapsed * 8 + f.phase) * 0.05);
-      const w = f.baseScale * (0.58 + (i % 3) * 0.10) * flick;
-      const h = f.baseScale * (0.54 + (i % 3) * 0.12) * (0.88 + flick * 0.18);
-      f.sp.scale.set(w, h, 1);
-      f.mat.opacity = 0.48 + flick * 0.24;
+      const a = FLAME_ANCHORS[f.anchor], p = (elapsed * 1.4 + f.phase) % 1;
+      const flick = 0.78 + Math.sin(elapsed * (14 + (i % 4) * 2.2) + f.phase) * 0.22;
+      f.mat.color.setHex(p < 0.28 ? 0xffd27a : p < 0.65 ? 0xff7b22 : 0xb83610);
+      f.sp.position.set(a[0] + Math.sin(elapsed * 6 + f.phase) * 0.06, a[1] + 0.06 + p * 0.46, a[2] + Math.cos(elapsed * 7 + f.phase) * 0.06);
+      const sz = f.baseScale * (0.65 + p * 0.85) * flick;
+      f.sp.scale.set(sz, sz, 1);
+      f.mat.opacity = Math.sin(p * Math.PI) * 0.52 * cfg.emissiveScale;
     }
 
-    // Soft wispy dark feathered smoke rising gently to the ceiling
+    const maxSmokes = Math.max(4, Math.round(smokes.length * cfg.poolRatio));
     for (let i = 0; i < smokes.length; i++) {
-      const sm = smokes[i];
-      const p = (elapsed * 0.34 + sm.phase) % 1;
+      const sm = smokes[i], vis = i < maxSmokes;
+      sm.sp.visible = vis; if (!vis) continue;
+      const isSteam = i % 3 === 0, p = (elapsed * (isSteam ? 0.92 : 0.36) + sm.phase) % 1;
       const a = FLAME_ANCHORS[sm.anchor];
-      sm.sp.position.set(a[0] + Math.sin(elapsed * 1.2 + i) * 0.28, a[1] + 0.16 + p * 1.65, a[2] + Math.cos(i * 2.3) * 0.22);
-      const sc = 0.90 + p * 1.45;
+      sm.sp.position.set(a[0] + (isSteam ? sm.side * p * 1.35 : Math.sin(elapsed * 1.2 + i) * 0.24), a[1] + 0.14 + p * (isSteam ? 0.55 : 1.25), a[2] + Math.cos(i * 2.3) * 0.18);
+      const sc = (isSteam ? 0.45 : 0.80) + p * (isSteam ? 0.95 : 1.15);
       sm.sp.scale.set(sc, sc, 1);
-      sm.mat.opacity = Math.sin(p * Math.PI) * 0.38 * spread;
+      sm.mat.opacity = Math.sin(p * Math.PI) * (isSteam ? 0.24 : 0.34) * spread;
     }
 
-    // Bursting electrical sparks
     for (let i = 0; i < sparks.length; i++) {
       const s = sparks[i];
       if (s.life <= 0) { s.sp.visible = false; continue; }

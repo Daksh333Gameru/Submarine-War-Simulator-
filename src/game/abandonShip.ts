@@ -49,7 +49,7 @@ export function createAbandonShip(deps: AbandonShipDeps) {
   const board = createBoardingShipCutscene(deps.scene, deps.camera, deps.onSound, deps.onSplash, say);
   const deck = createDeckHijack(deps.scene, deps.camera, deps.domElement, bridge, crewAI, deps.onSound, say, deps.lightPool, deps.medical, deps.reviveAi, deps.squadHud, deps.onCallForHelp);
   const breach = createBridgeBreachCutscene(deps.scene, deps.camera, bridge, crewAI, { onSound: deps.onSound, onCallout: say, onComplete: () => completeBreach(), lightPool: deps.lightPool });
-  const deploy = createDeployCutscene(deps.scene, deps.submarine, { onComplete: () => startSdv(), onSound: deps.onSound }, deps.lightPool, intScene, deps.warmup, deps.getQuality, deps.interior?.escapeBay);
+  const deploy = createDeployCutscene(deps.scene, deps.submarine, { onComplete: () => startSdv(), onSound: deps.onSound }, deps.lightPool, intScene, deps.warmup, deps.getQuality, () => deps.interior?.escapeBay ?? null);
   const surrender = createSurrenderCutscene(deps.scene, deps.camera, deps.submarine, deps.warmup, { lightPool: deps.lightPool, onSound: deps.onSound, onSplash: deps.onSplash, onComplete: () => { state = 'SURRENDERED'; hud.reset(); deps.onSurrendered(); } });
   const explosion = createSubExplosionCutscene(deps.scene, deps.camera, deps.submarine, { interiorScene: intScene, lightPool: deps.lightPool, onSound: deps.onSound, onSplash: deps.onSplash, onComplete: () => { state = 'FAILED'; hud.reset(); if (deps.onExplosionLost) deps.onExplosionLost(); else deps.onFailed(); } });
 

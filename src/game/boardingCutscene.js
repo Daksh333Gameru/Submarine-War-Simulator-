@@ -51,7 +51,7 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
   const overlay = document.createElement('div');
   overlay.className = 'fixed inset-0 z-40 pointer-events-none hidden transition-opacity duration-200';
   overlay.innerHTML = `
-    <div data-cut-fade class="fixed inset-0 bg-[#020a12] transition-opacity duration-[250ms] pointer-events-none" style="opacity:0;"></div>
+    <div data-cut-fade class="fixed inset-0 bg-[#020a12] pointer-events-none" style="opacity:0;"></div>
     <div class="fixed inset-x-0 top-0 h-[5.5%] bg-black/85"></div>
     <div class="fixed inset-x-0 bottom-0 h-[5.5%] bg-black/85"></div>
     <button type="button" data-btn-skip
@@ -60,8 +60,12 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
     </button>
   `;
   container.appendChild(overlay);
-  const skipBtn = overlay.querySelector('[data-btn-skip]');
-  const fadeEl = overlay.querySelector('[data-cut-fade]');
+  const handoverEl = document.createElement('div');
+  handoverEl.className = 'fixed inset-0 z-[48] bg-[#020a12] pointer-events-none hidden transition-opacity duration-200';
+  handoverEl.style.opacity = '0';
+  container.appendChild(handoverEl);
+  const skipBtn = overlay.querySelector('[data-btn-skip]'), fadeEl = overlay.querySelector('[data-cut-fade]');
+  let handoverTimer = 0;
 
   function hideActors() {
     for (const c of crew) c.root.visible = false;
@@ -71,13 +75,21 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
 
   function finish(skipped = false) {
     if (fadeRafId) { cancelAnimationFrame(fadeRafId); fadeRafId = 0; }
+    if (handoverTimer) { clearTimeout(handoverTimer); handoverTimer = 0; }
     if (!active || transitioned) return;
     transitioned = true; active = false;
+    handoverEl.style.transition = 'none'; handoverEl.style.opacity = '1'; handoverEl.classList.remove('hidden');
     fpsRig.detach();
     if (attachedCam) { attachedCam.fov = savedFov; attachedCam.updateProjectionMatrix(); attachedCam = null; }
     overlay.classList.add('hidden'); fadeEl.style.opacity = '0'; hideActors();
     onSound?.('stopAllCutscene');
     onComplete?.(skipped);
+    fadeRafId = requestAnimationFrame(() => {
+      fadeRafId = requestAnimationFrame(() => {
+        fadeRafId = 0; handoverEl.style.transition = 'opacity 200ms ease-out'; handoverEl.style.opacity = '0';
+        handoverTimer = window.setTimeout(() => { handoverTimer = 0; handoverEl.classList.add('hidden'); }, 220);
+      });
+    });
   }
 
   const requestSkip = () => { if (onSkipRequest) onSkipRequest(() => finish(true)); else finish(true); };
@@ -97,9 +109,11 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
     active = true; transitioned = false; time = 0; playedSlam = false; playedWheel = false;
     voiced = [false, false, false, false]; lastStepMark = [-1, -1, -1]; strideDist = [0, 0, 0];
     lastStepSnd = -1; lastLadderSnd = -1; lastPlayerRung = -1; lastWalkStep = -1;
+    if (handoverTimer) { clearTimeout(handoverTimer); handoverTimer = 0; }
+    handoverEl.classList.add('hidden'); handoverEl.style.opacity = '0';
     fadeEl.style.opacity = '1'; overlay.classList.remove('hidden');
     if (fadeRafId) cancelAnimationFrame(fadeRafId);
-    fadeRafId = requestAnimationFrame(() => { fadeRafId = 0; fadeEl.style.opacity = '0'; });
+    fadeRafId = requestAnimationFrame(() => { fadeRafId = 0; fadeEl.style.transition = 'opacity 200ms ease-out'; fadeEl.style.opacity = '0'; });
     onSound?.('swell');
   }
 
@@ -224,20 +238,11 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
     }
     props.setHatchState(openAng, wheelAng, glow);
     props.updateRhib(elapsed, submarine.state, THREE.MathUtils.clamp((time - 2.6) / 2.2, 0, 1), rhibBounce, onSplash);
-    if (time > DURATION - 0.25) fadeEl.style.opacity = String(THREE.MathUtils.smoothstep(time, DURATION - 0.25, DURATION));
-    if (time < B1 || time >= B2) {
-      _tmpA.copy(_camPos).applyMatrix4(subRoot.matrixWorld); _tmpB.copy(_camLook).applyMatrix4(subRoot.matrixWorld);
-      camera.position.copy(_tmpA); camera.lookAt(_tmpB);
-    }
+    if (time > DURATION - 0.36) { fadeEl.style.transition = 'none'; fadeEl.style.opacity = String(THREE.MathUtils.smoothstep(time, DURATION - 0.36, DURATION - 0.12)); }
+    if (time < B1 || time >= B2) { _tmpA.copy(_camPos).applyMatrix4(subRoot.matrixWorld); _tmpB.copy(_camLook).applyMatrix4(subRoot.matrixWorld); camera.position.copy(_tmpA); camera.lookAt(_tmpB); }
     if (Math.abs(camera.fov - targetFov) > 0.05) { camera.fov = targetFov; camera.updateProjectionMatrix(); }
     return true;
   }
-
-  return {
-    start, update, finish, getWarmup: () => warmup,
-    warmupIdle: (q) => warmup.scheduleIdleWarmup(q || quality),
-    setQuality: (q) => { quality = q; warmup.scheduleIdleWarmup(q); },
-    isActive: () => active,
-    dispose() { if (fadeRafId) { cancelAnimationFrame(fadeRafId); fadeRafId = 0; } fpsRig.dispose(); skipBtn.removeEventListener('click', onSkipClick); window.removeEventListener('keydown', onKeyDown); warmup.dispose(); overlay.remove(); },
-  };
+  const dispose = () => { if (fadeRafId) { cancelAnimationFrame(fadeRafId); fadeRafId = 0; } if (handoverTimer) { clearTimeout(handoverTimer); handoverTimer = 0; } fpsRig.dispose(); skipBtn.removeEventListener('click', onSkipClick); window.removeEventListener('keydown', onKeyDown); warmup.dispose(); overlay.remove(); handoverEl.remove(); };
+  return { start, update, finish, getWarmup: () => warmup, warmupIdle: (q) => warmup.scheduleIdleWarmup(q || quality), setQuality: (q) => { quality = q; warmup.scheduleIdleWarmup(q); }, isActive: () => active, dispose };
 }

@@ -76,7 +76,7 @@ export function createDeckCrewAI(
       stackTimer[i] = 0; stuckTimer[i] = 0; lastPos[i].x = slot.x; lastPos[i].z = slot.z;
     }
     bridgeMode = false; calloutTimer = 1.6; announcedLeft = -1;
-    if (onCallout && !isCrewKia('Helm')) onCallout('Helm: Squad flanking — covering your push!');
+    if (onCallout && !isCrewKia('Helm')) onCallout('Driver: Squad flanking — covering your push!');
   }
 
   function poseCrew(m: any, crouchBlend: number, recoil: number, t: number, phase: number) {
@@ -163,7 +163,7 @@ export function createDeckCrewAI(
     if (aliveGuards.length > 0 && aliveGuards.length !== announcedLeft && calloutTimer <= 0) {
       announcedLeft = aliveGuards.length; calloutTimer = 4.2;
       if (!isCrewKia('Sonar') && aliveGuards.length <= 2) onCallout?.(aliveGuards.length === 1 ? 'Sonar: One guard left — finish it!' : 'Sonar: Two guards left!');
-      else if (!isCrewKia('Helm')) onCallout?.('Helm: Suppressing from flanks!');
+      else if (!isCrewKia('Helm')) onCallout?.('Driver: Suppressing from flanks!');
     }
     for (let ai = 0; ai < actors.length; ai++) {
       const a = actors[ai];

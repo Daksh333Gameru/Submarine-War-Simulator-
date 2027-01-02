@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { acquireCutsceneSprites } from './cutsceneSprites.ts';
 import { createSubWreckSplit } from '../models/subWreckSplit.ts';
+import { getVfxTierConfig } from '../fx/vfxQuality.ts';
 import type { LightPool } from '../game/lightPool.ts';
 
 const BEAT_1_END = 1.8;
@@ -13,15 +14,7 @@ const DEBRIS_N = 24;
 const _v = new THREE.Vector3(), _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3();
 const _origin = new THREE.Vector3();
 
-/**
- * Violent 6.2s Time's Up (0.0s) Submarine Destruction Cutscene:
- * - Beat 1 (0.0-1.8s): Violent camera shake inside Control Room as ruptured pipes
- *   blast steam & flames across consoles, blinding orange-white detonation flash.
- * - Beat 2 (1.8-6.2s): Wide exterior detonation swaps intact sub for split-in-two
- *   scorched wreck (`subWreckSplit.ts`), launches 24 tumbling debris chunks + towering
- *   fireball, smoke & foaming water plumes, and plunges both broken halves 40°-50°
- *   completely beneath the ocean waves until gone underwater.
- */
+/** Violent 6.2s Submarine Destruction Cutscene using soft radial puffs & vfxQuality budgets. */
 export function createSubExplosionCutscene(
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera,
@@ -39,32 +32,15 @@ export function createSubExplosionCutscene(
   const wreckSplit = createSubWreckSplit();
   scene.add(wreckSplit.root);
 
-  // Beat 1: Interior pipe rupture flame/steam FX
-  const intRoot = new THREE.Group(); intRoot.name = 'sub_explosion_interior_fx'; intRoot.visible = false;
-  const intFlames: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; x: number; y: number; z: number; ph: number }> = [];
-  const intSteam: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; x: number; y: number; z: number; ph: number }> = [];
-  for (let i = 0; i < 12; i++) {
-    const fMat = new THREE.SpriteMaterial({ map: sprites.flame, color: i % 2 === 0 ? 0xffd268 : 0xff7b1c, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
-    const f = new THREE.Sprite(fMat); f.frustumCulled = false; intRoot.add(f);
-    intFlames.push({ sp: f, mat: fMat, x: (i % 2 === 0 ? -1.45 : 1.45), y: 1.1 + (i % 3) * 0.65, z: -3.2 + (i % 6) * 0.85, ph: i * 1.3 });
-    const sMat = new THREE.SpriteMaterial({ map: sprites.foam, color: 0xffe4c4, transparent: true, opacity: 0.48, depthWrite: false, fog: false });
-    const s = new THREE.Sprite(sMat); s.frustumCulled = false; intRoot.add(s);
-    intSteam.push({ sp: s, mat: sMat, x: (i % 2 === 0 ? -1.2 : 1.2), y: 1.8 + (i % 3) * 0.4, z: -2.8 + (i % 4) * 1.1, ph: i / 12 });
-  }
-  const intWashMat = new THREE.MeshBasicMaterial({ color: 0xff6b24, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
-  const intWash = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 5.2), intWashMat);
-  intWash.position.set(0, 2.2, -2.0); intWash.frustumCulled = false; intRoot.add(intWash);
-  (opts.interiorScene || scene).add(intRoot);
-
   const makeSoftFireballTex = () => {
     const cv = document.createElement('canvas'); cv.width = 128; cv.height = 128;
     const cx = cv.getContext('2d');
     if (cx) {
       const g = cx.createRadialGradient(64, 64, 2, 64, 64, 54);
-      g.addColorStop(0.0, 'rgba(255,252,225,0.95)');
-      g.addColorStop(0.26, 'rgba(255,190,74,0.82)');
-      g.addColorStop(0.58, 'rgba(235,78,16,0.38)');
-      g.addColorStop(0.84, 'rgba(120,20,0,0.06)');
+      g.addColorStop(0.0, 'rgba(255,250,218,0.92)');
+      g.addColorStop(0.28, 'rgba(255,182,64,0.76)');
+      g.addColorStop(0.60, 'rgba(225,74,16,0.34)');
+      g.addColorStop(0.84, 'rgba(110,18,0,0.05)');
       g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
       cx.fillStyle = g; cx.fillRect(0, 0, 128, 128);
     }
@@ -72,11 +48,33 @@ export function createSubExplosionCutscene(
   };
   const fireballTex = makeSoftFireballTex();
 
-  // Beat 2: Towering soft radial fireball, thick dark smoke & foaming water-eruption sprites
+  // Beat 1: Feathered console fire puffs, horizontal pipe steam jets & electrical sparks (zero ceiling stickers!)
+  const intRoot = new THREE.Group(); intRoot.name = 'sub_explosion_interior_fx'; intRoot.visible = false;
+  const intFlames: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; x: number; y: number; z: number; ph: number }> = [];
+  const intSteam: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; x: number; y: number; z: number; ph: number; side: number }> = [];
+  const intSparks: Array<{ sp: THREE.Sprite; mat: THREE.SpriteMaterial; x: number; y: number; z: number; vx: number; vy: number; ph: number }> = [];
+  for (let i = 0; i < 12; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const fMat = new THREE.SpriteMaterial({ map: fireballTex, color: i % 2 === 0 ? 0xffcf72 : 0xff7b22, transparent: true, opacity: 0.72, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const f = new THREE.Sprite(fMat); f.frustumCulled = false; intRoot.add(f);
+    intFlames.push({ sp: f, mat: fMat, x: side * 1.92, y: 1.02 + (i % 3) * 0.24, z: -3.2 + (i % 6) * 0.78, ph: i * 1.3 });
+    const sMat = new THREE.SpriteMaterial({ map: sprites.foam, color: 0xe6f2ff, transparent: true, opacity: 0.36, depthWrite: false, fog: false });
+    const s = new THREE.Sprite(sMat); s.frustumCulled = false; intRoot.add(s);
+    intSteam.push({ sp: s, mat: sMat, x: side * 1.98, y: 1.35 + (i % 3) * 0.26, z: -2.8 + (i % 4) * 1.05, ph: i / 12, side: -side });
+    const spMat = new THREE.SpriteMaterial({ map: sprites.spark, color: 0xffe49e, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const spk = new THREE.Sprite(spMat); spk.scale.set(0.14, 0.14, 1); spk.frustumCulled = false; intRoot.add(spk);
+    intSparks.push({ sp: spk, mat: spMat, x: side * 1.95, y: 1.25 + (i % 3) * 0.22, z: -2.9 + (i % 5) * 0.72, vx: -side * (1.8 + (i % 3) * 0.9), vy: 0.8 - (i % 3) * 0.6, ph: i * 0.45 });
+  }
+  const intWashMat = new THREE.MeshBasicMaterial({ color: 0xff6b24, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
+  const intWash = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 5.2), intWashMat);
+  intWash.position.set(0, 2.2, -2.0); intWash.frustumCulled = false; intRoot.add(intWash);
+  (opts.interiorScene || scene).add(intRoot);
+
+  // Beat 2: Soft radial fireball, thick dark smoke & foaming water-eruption sprites
   const fireSprites = Array.from({ length: FIRE_N }, (_, i) => {
     const mat = new THREE.SpriteMaterial({ map: fireballTex, color: i % 3 === 0 ? 0xfff3c4 : 0xff7418, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     const sp = new THREE.Sprite(mat); sp.frustumCulled = false; root.add(sp);
-    return { sp, mat, ang: (i / FIRE_N) * Math.PI * 2 + (i % 3) * 0.4, spd: 2.5 + (i % 5) * 1.65, up: 4.5 + (i % 4) * 2.6, base: 5.2 + (i % 4) * 2.4 };
+    return { sp, mat, ang: (i / FIRE_N) * Math.PI * 2 + (i % 3) * 0.4, spd: 2.5 + (i % 5) * 1.65, up: 4.5 + (i % 4) * 2.6, base: 5.0 + (i % 4) * 2.2 };
   });
   const smokeSprites = Array.from({ length: SMOKE_N }, (_, i) => {
     const mat = new THREE.SpriteMaterial({ map: sprites.smoke, color: 0x1e2228, transparent: true, opacity: 0, depthWrite: false });
@@ -113,9 +111,7 @@ export function createSubExplosionCutscene(
     _origin.set(originX, originY, originZ);
     savedSubPosY = sub.parts.root.position.y; savedSubRotX = sub.parts.root.rotation.x;
     savedSubRotZ = sub.parts.root.rotation.z; savedSubVis = sub.parts.root.visible;
-    sub.parts.root.visible = true;
-    wreckSplit.hide();
-    root.visible = true; intRoot.visible = true;
+    sub.parts.root.visible = true; wreckSplit.hide(); root.visible = true; intRoot.visible = true;
     opts.onSound('fireStart', 0.42); opts.onSound('hullCreak'); opts.onSound('klaxon');
     opts.onSound('voice', { speaker: 'Driver', text: 'Pressure hull rupturing — brace!', dur: 1.7 });
   }
@@ -124,67 +120,62 @@ export function createSubExplosionCutscene(
     if (!active || transitioned) return { active: false, beat: 1, flash: 0, fade: 0 };
     time += Math.min(0.05, Math.max(0.001, dt));
     if (time >= TOTAL_DUR) { finish(); return { active: false, beat: 2, flash: 0, fade: 1 }; }
+    const cfg = getVfxTierConfig();
 
     if (time < BEAT_1_END) {
-      const u = time / BEAT_1_END;
-      intRoot.visible = true;
-      intWashMat.opacity = 0.25 + u * 0.58 + Math.sin(time * 52) * 0.08;
+      const u = time / BEAT_1_END; intRoot.visible = true;
+      intWashMat.opacity = 0.16 + u * 0.42 + Math.sin(time * 48) * 0.06;
+      const maxInt = Math.max(4, Math.round(intFlames.length * cfg.poolRatio));
       for (let i = 0; i < intFlames.length; i++) {
-        const f = intFlames[i], sc = (1.0 + u * 1.8) * (0.85 + Math.sin(time * 30 + f.ph) * 0.2);
-        f.sp.position.set(f.x * (1 - u * 0.3), f.y + u * 0.4, f.z);
-        f.sp.scale.set(sc * 0.78, sc * 1.75, 1);
+        const f = intFlames[i], vis = i < maxInt; f.sp.visible = vis; if (!vis) continue;
+        const p = (time * 1.9 + f.ph) % 1, sc = (0.55 + p * 0.85 + u * 0.35) * (0.86 + Math.sin(time * 24 + f.ph) * 0.14);
+        f.sp.position.set(f.x * (1 - p * 0.18), f.y + p * 0.58, f.z); f.sp.scale.set(sc, sc, 1);
+        f.mat.opacity = Math.sin(p * Math.PI) * 0.68 * cfg.emissiveScale;
       }
       for (let i = 0; i < intSteam.length; i++) {
-        const s = intSteam[i], p = (time * 1.7 + s.ph) % 1;
-        s.sp.position.set(s.x * (1 - p * 0.4), s.y + p * 1.45, s.z);
-        const sc = 1.7 + p * 3.0; s.sp.scale.set(sc, sc, 1); s.mat.opacity = (1 - p * 0.35) * 0.45;
+        const s = intSteam[i], p = (time * 1.9 + s.ph) % 1;
+        s.sp.visible = i < maxInt; if (!s.sp.visible) continue;
+        s.sp.position.set(s.x + s.side * p * 1.9, s.y + p * 0.45, s.z);
+        const sc = 0.72 + p * 1.45; s.sp.scale.set(sc, sc, 1); s.mat.opacity = Math.sin(p * Math.PI) * 0.34;
       }
-      const shake = 0.07 + u * u * 0.34;
+      for (let i = 0; i < intSparks.length; i++) {
+        const k = intSparks[i], p = (time * 2.6 + k.ph) % 1;
+        k.sp.position.set(k.x + k.vx * p * 0.65, k.y + k.vy * p * 0.65 - p * p * 0.9, k.z);
+        k.mat.opacity = (1 - p) * 0.95; k.sp.scale.setScalar(0.09 + (1 - p) * 0.09);
+      }
+      const shake = 0.07 + u * u * 0.32;
       if (interiorCam) {
         interiorCam.position.set(Math.sin(time * 74) * shake * 0.9, 1.62 + Math.cos(time * 66) * shake * 0.75, 1.42 + Math.sin(time * 59) * shake * 0.65);
         interiorCam.lookAt(Math.sin(time * 19) * 0.4, 1.48, -3.2);
-        interiorCam.rotation.z = 0.16 + u * 0.24 + Math.sin(time * 47) * shake * 0.38;
+        interiorCam.rotation.z = 0.16 + u * 0.22 + Math.sin(time * 47) * shake * 0.36;
       }
-      flashAlpha = u > 0.58 ? Math.min(1, (u - 0.58) / 0.38) : 0;
+      flashAlpha = u > 0.62 ? Math.min(1, (u - 0.62) / 0.34) : 0;
       return { active: true, beat: 1, flash: flashAlpha, fade: 0 };
     }
 
-    // Beat 2: Keep upgraded sub visible until detonation flash peak (tb=0.08), then swap to split wreck
     intRoot.visible = false;
-    const tb = time - BEAT_1_END;
-    const u = Math.min(1, tb / (TOTAL_DUR - BEAT_1_END));
+    const tb = time - BEAT_1_END, u = Math.min(1, tb / (TOTAL_DUR - BEAT_1_END));
     if (!didDetonate && tb >= 0.08) {
-      didDetonate = true;
-      sub.parts.root.visible = false;
-      wreckSplit.show(_origin, heading);
-      opts.onSound('subExplosion');
-      opts.onSound('wreckBlast');
-      opts.onSplash?.(originX, originZ, 22.0, 2.0);
+      didDetonate = true; sub.parts.root.visible = false; wreckSplit.show(_origin, heading);
+      opts.onSound('subExplosion'); opts.onSound('wreckBlast'); opts.onSplash?.(originX, originZ, 22.0, 2.0);
     }
     if (didDetonate) wreckSplit.update(tb - 0.08, time);
     flashAlpha = tb < 0.08 ? 0.95 : Math.max(0, 1 - (tb - 0.08) / 0.42) * 0.95;
 
     const rightX = Math.cos(heading), rightZ = -Math.sin(heading), fwdX = -Math.sin(heading), fwdZ = -Math.cos(heading);
-    const camShake = Math.max(0, 1 - tb / 1.2) * 0.75;
-    const dist = 42 + u * 22;
-    camera.position.set(
-      originX + rightX * dist - fwdX * (10 + u * 8) + Math.sin(time * 49) * camShake,
-      Math.max(6.2, 13.0 + u * 6.5) + Math.cos(time * 43) * camShake * 0.5,
-      originZ + rightZ * dist - fwdZ * (10 + u * 8)
-    );
+    const camShake = Math.max(0, 1 - tb / 1.2) * 0.75, dist = 42 + u * 22;
+    camera.position.set(originX + rightX * dist - fwdX * (10 + u * 8) + Math.sin(time * 49) * camShake, Math.max(6.2, 13.0 + u * 6.5) + Math.cos(time * 43) * camShake * 0.5, originZ + rightZ * dist - fwdZ * (10 + u * 8));
     camera.lookAt(originX, Math.max(-2.5, originY + 3.0 - u * 3.8), originZ);
     camera.fov = 54; camera.updateProjectionMatrix();
 
-    if (opts.lightPool) {
-      opts.lightPool.alarmGlow.color.setHex(0xff7a1e);
-      opts.lightPool.alarmGlow.position.set(originX, Math.max(3.5, originY + 6.5), originZ);
-      opts.lightPool.alarmGlow.intensity = Math.max(0, (1 - u * 1.15) * 22.0);
-    }
+    if (opts.lightPool) { opts.lightPool.alarmGlow.color.setHex(0xff7a1e); opts.lightPool.alarmGlow.position.set(originX, Math.max(3.5, originY + 6.5), originZ); opts.lightPool.alarmGlow.intensity = Math.max(0, (1 - u * 1.15) * 22.0); }
 
+    const maxF = Math.max(6, Math.round(FIRE_N * cfg.poolRatio));
     for (let i = 0; i < FIRE_N; i++) {
-      const f = fireSprites[i], life = Math.max(0, 1 - tb / (1.65 + (i % 4) * 0.28)), sp = Math.pow(tb, 0.6);
+      const f = fireSprites[i]; f.sp.visible = i < maxF; if (!f.sp.visible) continue;
+      const life = Math.max(0, 1 - tb / (1.65 + (i % 4) * 0.28)), sp = Math.pow(tb, 0.6);
       f.sp.position.set(originX + Math.cos(f.ang) * f.spd * sp, Math.max(0.5, originY + 2.2 + f.up * sp - tb * tb * 0.45), originZ + Math.sin(f.ang) * f.spd * sp);
-      const sc = f.base * (0.7 + sp * 1.9); f.sp.scale.set(sc * 0.78, sc * 1.55, 1); f.mat.opacity = life * 0.90;
+      const sc = f.base * (0.72 + sp * 1.7); f.sp.scale.set(sc * 1.08, sc * 1.08, 1); f.mat.opacity = life * 0.85 * cfg.emissiveScale;
     }
     for (let i = 0; i < SMOKE_N; i++) {
       const s = smokeSprites[i], p = Math.min(1, tb * 0.44 + s.phase * 0.45);
@@ -224,7 +215,7 @@ export function createSubExplosionCutscene(
   function dispose() {
     cleanup(); scene.remove(root); (intRoot.parent || scene).remove(intRoot);
     wreckSplit.dispose();
-    intFlames.forEach((f) => f.mat.dispose()); intSteam.forEach((s) => s.mat.dispose()); intWash.geometry.dispose(); intWashMat.dispose();
+    intFlames.forEach((f) => f.mat.dispose()); intSteam.forEach((s) => s.mat.dispose()); intSparks.forEach((k) => k.mat.dispose()); intWash.geometry.dispose(); intWashMat.dispose();
     fireSprites.forEach((f) => f.mat.dispose()); smokeSprites.forEach((s) => s.mat.dispose()); foamSprites.forEach((f) => f.mat.dispose());
     debrisGeo.dispose(); debrisMat.dispose(); debris.dispose(); fireballTex.dispose(); sprites.dispose();
   }
