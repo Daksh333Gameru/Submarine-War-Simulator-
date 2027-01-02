@@ -5,15 +5,14 @@ import type { CrewActor, createDeckCrewAI } from './deckCrewAI.ts';
 import type { LightPool } from './lightPool.ts';
 import { createSoldierRig, type SoldierRig } from '../models/soldierModel.ts';
 import { updateSoldierAnim, type SoldierAnimState } from '../models/soldierAnim.ts';
-import { createThirdPersonCarbine, type ThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
-import { getEquippedSkinId } from '../weapons/gunSkins.ts';
-import { applySkinToThirdPersonCarbine } from '../weapons/skinApplier.ts';
+import { createFpsCutsceneRig } from '../models/fpsCutsceneRig.ts';
 import { acquireSoftParticleTex, releaseSoftParticleTex } from '../fx/softParticleTex.ts';
 
 const B1 = 1.5, B2 = 2.7, B3 = 4.9, DUR = 6.2;
 const SHOTS = [3.05, 3.22, 3.39, 3.68, 3.85, 4.02];
 const PT_N = 22, OFF_X = 0.52, OFF_Z = -6.55;
-const B2_TGT = [{ x: -0.78, z: -3.55 }, { x: 0.16, z: -3.95 }, { x: -0.34, z: -4.45 }];
+const B2_TGT = [{ x: -0.82, z: -3.55 }, { x: -0.14, z: -3.95 }, { x: -0.48, z: -4.55 }];
+const STACK_CLR = [{ x: -1.08, z: BRIDGE_Z_AFT + 0.62, yaw: 2.1 }, { x: 1.08, z: BRIDGE_Z_AFT + 0.62, yaw: -2.1 }, { x: -1.26, z: BRIDGE_Z_AFT + 1.52, yaw: 2.45 }];
 const _camL = new THREE.Vector3(), _lookL = new THREE.Vector3(), _camW = new THREE.Vector3(), _lookW = new THREE.Vector3();
 const _vA = new THREE.Vector3(), _vB = new THREE.Vector3(), _dir = new THREE.Vector3(), _upY = new THREE.Vector3(0, 1, 0);
 const _q = new THREE.Quaternion(), _m4 = new THREE.Matrix4(), _invM4 = new THREE.Matrix4();
@@ -25,27 +24,25 @@ interface Pt { spr: THREE.Sprite; mat: THREE.SpriteMaterial; vx: number; vy: num
 interface Tracer { mesh: THREE.Mesh; mat: THREE.MeshBasicMaterial; age: number; active: boolean; }
 
 /**
- * 6.2s 4-beat grounded 3rd-person Bridge Door Breach (ZERO detached leg/boot!):
- * 1) 0.0-1.5s: Over-shoulder 3rd-person full player soldier kicks hinged solid steel door ~110° inward.
- * 2) 1.5-2.7s: Player steps aside as all 3 allies rush through doorway (clear of lens).
- * 3) 2.7-4.9s: Wide rear-corner Bridge shot -> 2 lead allies fire 3-round bursts knocking Officer down.
- * 4) 4.9-6.2s: Allies jog cleanly to Helm & side consoles -> Driver voice -> Stage 4 Bridge handoff.
+ * 6.2s 4-Beat Bridge Door Breach — TRUE 1st-Person POV:
+ * 1) 0.0-1.5s: 1.38m back; connected thigh->knee->shin->boot kicks solid steel door ~110° inward.
+ * 2) 1.5-2.7s: Step right raising equipped skinned carbine as 3 allies rush left (>= 0.94m clear).
+ * 3) 2.7-4.9s: Glide into doorway threshold; 2 lead allies fire 3-round bursts dropping Officer.
+ * 4) 4.9-6.2s: Allies jog to Helm/consoles -> Driver voice -> seamless Stage 4 Bridge handoff.
  */
 export function createBridgeBreachCutscene(
   _scene: THREE.Scene, camera: THREE.PerspectiveCamera,
   bridge: ReturnType<typeof createWarshipBridge>, crewAI: ReturnType<typeof createDeckCrewAI>, opts: BridgeBreachOpts
 ) {
   const rt = createResourceTracker();
+  const fpsRig = createFpsCutsceneRig();
   let active = false, transitioned = false, t = 0, ship: any = null, bGroup: THREE.Group | null = null;
-  let kicked = false, beat2 = false, beat3 = false, beat4 = false, shotIdx = 0, shakeT = 0, savedFov = 52, savedNear = 0.5;
+  let kicked = false, voiced1 = false, beat2 = false, beat3 = false, beat4 = false, shotIdx = 0, shakeT = 0, savedFov = 52, savedNear = 0.5;
   let fxRoot: THREE.Group | null = null, doorPivot: THREE.Group | null = null, jambGrp: THREE.Group | null = null;
-  let breacher: SoldierRig | null = null, breacherGun: ThirdPersonCarbine | null = null;
   let officer: SoldierRig | null = null, officerMats: THREE.MeshStandardMaterial[] = [], pTex: THREE.CanvasTexture | null = null;
   const savedParents: Array<{ obj: THREE.Object3D; parent: THREE.Object3D | null }> = [];
-  const startPos = [{ x: -1.18, z: -0.78, yaw: 2.2 }, { x: 1.18, z: -0.78, yaw: -2.2 }, { x: -1.32, z: 0.35, yaw: 2.55 }];
   const crewRec = [0, 0, 0], pts: Pt[] = [], tracers: Tracer[] = [];
   const offAnim: SoldierAnimState = { crouchBlend: 0, moveSpeed: 0, peekLean: 0, recoil: 0, flinch: 0, defeatT: 0, phase: 0.4 };
-  const brAnim: SoldierAnimState = { crouchBlend: 0, moveSpeed: 0, peekLean: 0, recoil: 0, flinch: 0, defeatT: 0, phase: 0 };
 
   function buildStageAssets(root: THREE.Group) {
     fxRoot = new THREE.Group(); fxRoot.name = 'bridge_breach_fx'; root.add(fxRoot);
@@ -61,13 +58,6 @@ export function createBridgeBreachCutscene(
     const barMesh = new THREE.Mesh(rt.track(new THREE.BoxGeometry(1.6, 0.12, 0.13)), rt.track(new THREE.MeshBasicMaterial({ color: 0xd99b26 }))); barMesh.position.set(0.94, -0.05, 0);
     const latch = new THREE.Mesh(rt.track(new THREE.BoxGeometry(0.14, 0.34, 0.15)), trimMat); latch.position.set(1.74, -0.05, 0.02);
     doorPivot.add(doorMesh, barMesh, latch); fxRoot.add(doorPivot);
-
-    // Grounded full-body player breacher soldier carrying equipped gunSkins.ts carbine (ZERO detached leg!)
-    breacher = createSoldierRig('allied'); breacher.weaponGroup.visible = false;
-    breacherGun = createThirdPersonCarbine(0.98); applySkinToThirdPersonCarbine(breacherGun.root, getEquippedSkinId());
-    breacherGun.root.position.set(0.20, 1.04, 0.28); breacher.root.add(breacherGun.root);
-    breacher.root.position.set(0.26, BRIDGE_DECK_Y, BRIDGE_Z_AFT + 1.25); breacher.root.rotation.set(0, Math.PI, 0);
-    breacher.root.traverse((o) => { if ((o as any).isMesh) o.frustumCulled = false; }); fxRoot.add(breacher.root);
 
     officer = createSoldierRig('enemy');
     const capMat = rt.track(new THREE.MeshStandardMaterial({ color: 0x1f2826, roughness: 0.65, metalness: 0.2, transparent: true, opacity: 1 }));
@@ -98,7 +88,7 @@ export function createBridgeBreachCutscene(
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i]; if (p.active) continue;
       p.active = true; p.age = 0; p.life = life; p.vx = vx; p.vy = vy; p.vz = vz; p.s0 = s0; p.s1 = s1; p.grav = grav;
-      p.mat.color.setHex(col); p.mat.opacity = add ? 0.88 : 0.38; p.mat.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
+      p.mat.color.setHex(col); p.mat.opacity = add ? 0.85 : 0.36; p.mat.blending = add ? THREE.AdditiveBlending : THREE.NormalBlending;
       p.spr.position.set(x, y, z); p.spr.scale.setScalar(s0); p.spr.visible = true; return;
     }
   }
@@ -115,7 +105,7 @@ export function createBridgeBreachCutscene(
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i]; if (!p.active) continue; p.age += dt; if (p.age >= p.life) { p.active = false; p.spr.visible = false; continue; }
       const u = p.age / p.life; p.vy -= p.grav * dt; p.spr.position.x += p.vx * dt; p.spr.position.y += p.vy * dt; p.spr.position.z += p.vz * dt;
-      p.spr.scale.setScalar(p.s0 + (p.s1 - p.s0) * u); p.mat.opacity = (1 - u) * (1 - u) * 0.44;
+      p.spr.scale.setScalar(p.s0 + (p.s1 - p.s0) * u); p.mat.opacity = (1 - u) * (1 - u) * 0.42;
     }
     for (let i = 0; i < tracers.length; i++) {
       const tr = tracers[i]; if (!tr.active) continue; tr.age += dt; if (tr.age >= 0.11) { tr.active = false; tr.mesh.visible = false; continue; }
@@ -124,19 +114,18 @@ export function createBridgeBreachCutscene(
   }
 
   function start(targetShip: any) {
-    cleanup(); active = true; transitioned = false; t = 0; ship = targetShip; kicked = false; beat2 = false; beat3 = false; beat4 = false; shotIdx = 0; shakeT = 0;
+    cleanup(); active = true; transitioned = false; t = 0; ship = targetShip;
+    kicked = false; voiced1 = false; beat2 = false; beat3 = false; beat4 = false; shotIdx = 0; shakeT = 0;
     crewRec[0] = crewRec[1] = crewRec[2] = 0;
-    savedFov = camera.fov || 52; savedNear = camera.near || 0.5; camera.fov = 56; camera.near = 0.08; camera.updateProjectionMatrix();
+    savedFov = camera.fov || 52; savedNear = camera.near || 0.5; camera.fov = 56; fpsRig.attach(camera, 0.04); camera.updateProjectionMatrix();
     bGroup = bridge.getGroup(); if (!bGroup) { finish(); return; }
     const model = bridge.getModel(); if (model) model.doorLeaf.visible = false;
     bridge.setRingsVisible?.(false); bridge.setDoorOpen(false); buildStageAssets(bGroup); savedParents.length = 0;
     const actors = crewAI.getActors();
     for (let i = 0; i < actors.length; i++) {
       const a = actors[i]; savedParents.push({ obj: a.member.root, parent: a.member.root.parent });
-      startPos[i].x = a.member.root.position.x; startPos[i].z = a.member.root.position.z; startPos[i].yaw = a.member.root.rotation.y;
       bGroup.add(a.member.root); a.member.root.visible = true; a.gunGroup.visible = true; a.muzzleMat.opacity = 0;
     }
-    opts.onSound?.('voice', { speaker: 'Captain', text: 'Breaching — MOVE IN!', dur: 1.6 });
   }
   function finish() {
     if (!active || transitioned) return; transitioned = true;
@@ -152,45 +141,48 @@ export function createBridgeBreachCutscene(
     if (opts.lightPool && opts.lightPool.muzzleFlash.intensity > 0) opts.lightPool.muzzleFlash.intensity = Math.max(0, opts.lightPool.muzzleFlash.intensity - dt * 26);
 
     if (t < B1) {
-      const wind = sm(t / 0.55), strike = t >= 0.55 && t < 0.90 ? sm((t - 0.55) / 0.16) - sm((t - 0.78) / 0.20) : 0;
-      if (breacher) {
-        breacher.root.position.set(0.26, BRIDGE_DECK_Y, BRIDGE_Z_AFT + 1.25 - strike * 0.20);
-        brAnim.crouchBlend = 0.08 * wind; brAnim.moveSpeed = 0; updateSoldierAnim(breacher, brAnim, dt, t);
-        breacher.rightThigh.rotation.x = THREE.MathUtils.lerp(0.32 * wind, -1.45, Math.max(0, strike));
-        breacher.rightShin.rotation.x = THREE.MathUtils.lerp(0.85 * wind, 0.14, Math.max(0, strike));
-        breacher.torso.rotation.x = THREE.MathUtils.lerp(-0.08 * wind, -0.22, Math.max(0, strike));
+      if (!voiced1 && t >= 0.14) { voiced1 = true; opts.onSound?.('voice', { speaker: 'Captain', text: 'Breaching — MOVE IN!', dur: 1.6 }); }
+      const wind = sm(t / 0.50), strike = t >= 0.50 && t < 0.94 ? sm((t - 0.50) / 0.17) - sm((t - 0.74) / 0.20) : 0;
+      const leanBack = wind * 0.14 - Math.max(0, strike) * 0.16;
+      _camL.set(0.0, BRIDGE_DECK_Y + 1.54 - wind * 0.04, BRIDGE_Z_AFT + 1.38 + leanBack);
+      _lookL.set(0.0, BRIDGE_DECK_Y + 1.18 + wind * 0.06, BRIDGE_Z_AFT);
+      fpsRig.setCarbineVisible(false);
+      fpsRig.setKickLeg(Math.max(0, strike), wind, t < 1.05);
+      fpsRig.setHandLocal(-1, -0.28, -0.34 + wind * 0.04, -0.36, 0.24, -0.30, -0.18, 'HOLD_STICK');
+      fpsRig.setHandLocal(1, 0.28, -0.38, -0.36, 0.24, 0.30, 0.18, 'SWIM_OPEN');
+      if (!kicked && t >= 0.68) {
+        kicked = true; shakeT = 0.36; opts.onSound?.('hatch'); opts.onSound?.('steelHit'); opts.onSound?.('bootStep');
+        for (let i = 0; i < 6; i++) spawnPt(0.55 + (Math.random() - 0.5) * 0.45, BRIDGE_DECK_Y + 0.9 + Math.random() * 0.4, BRIDGE_Z_AFT + 0.12, (Math.random() - 0.5) * 1.1, 0.2 + Math.random() * 0.6, 0.6 + Math.random() * 0.7, i < 3 ? 0xffb84d : 0x5c6874, 0.14, 0.58, i < 3 ? 0.26 : 0.46, 0.7, i < 3);
       }
-      if (!kicked && t >= 0.70) {
-        kicked = true; shakeT = 0.34; opts.onSound?.('hatch'); opts.onSound?.('steelHit'); opts.onSound?.('bootStep');
-        for (let i = 0; i < 7; i++) spawnPt((Math.random() - 0.5) * 0.7, BRIDGE_DECK_Y + 0.6 + Math.random() * 0.5, BRIDGE_Z_AFT + 0.14, (Math.random() - 0.5) * 1.1, 0.25 + Math.random() * 0.7, 0.7 + Math.random() * 0.8, i < 3 ? 0xffc86b : 0x5c6874, 0.18, 0.72, 0.45, 0.7, i < 3);
-      }
-      if (doorPivot && t >= 0.70) doorPivot.rotation.y = sm((t - 0.70) / 0.48) * 1.92;
-      _camL.set(1.55, BRIDGE_DECK_Y + 1.56, BRIDGE_Z_AFT + 3.05);
-      _lookL.set(0.10, BRIDGE_DECK_Y + 1.08, BRIDGE_Z_AFT + 0.15);
+      if (doorPivot && t >= 0.68) doorPivot.rotation.y = sm((t - 0.68) / 0.48) * 1.92;
       for (let i = 0; i < actors.length; i++) {
-        const a = actors[i], sp = startPos[i]; a.member.root.position.set(sp.x, BRIDGE_DECK_Y, sp.z); a.member.root.rotation.y = sp.yaw;
+        const a = actors[i], sp = STACK_CLR[i] || STACK_CLR[0];
+        a.member.root.position.set(sp.x, BRIDGE_DECK_Y, sp.z); a.member.root.rotation.y = sp.yaw;
         crewAI.poseForBreach(a, 0.14, 0, 0, t, i);
       }
     } else if (t < B2) {
-      if (!beat2) { beat2 = true; }
-      const u = (t - B1) / (B2 - B1);
-      if (breacher) { breacher.root.position.set(THREE.MathUtils.lerp(0.26, 1.38, sm(u)), BRIDGE_DECK_Y, BRIDGE_Z_AFT + 1.15); breacher.root.rotation.y = lerpA(Math.PI, -2.1, sm(u)); }
+      if (!beat2) { beat2 = true; opts.onSound?.('safetyClick'); }
+      const u = (t - B1) / (B2 - B1), mvCam = sm(u * 0.95);
       if (doorPivot) doorPivot.rotation.y = 1.92;
-      _camL.set(1.92, BRIDGE_DECK_Y + 1.62, BRIDGE_Z_AFT + 2.55); _lookL.set(-0.08, BRIDGE_DECK_Y + 1.16, BRIDGE_Z_AFT - 1.2);
+      _camL.set(THREE.MathUtils.lerp(0.0, 0.96, mvCam), BRIDGE_DECK_Y + 1.56, THREE.MathUtils.lerp(BRIDGE_Z_AFT + 1.38, BRIDGE_Z_AFT + 1.50, mvCam));
+      _lookL.set(THREE.MathUtils.lerp(0.0, -0.22, mvCam), BRIDGE_DECK_Y + 1.24, THREE.MathUtils.lerp(BRIDGE_Z_AFT, -4.4, mvCam));
+      fpsRig.setKickLeg(0, 0, false); fpsRig.setArmsVisible(false, false);
+      fpsRig.setCarbineVisible(true); fpsRig.setCarbinePose(sm(u / 0.55), Math.sin(t * 5) * 0.008, Math.cos(t * 4) * 0.006);
       for (let i = 0; i < actors.length; i++) {
-        const a = actors[i], sp = startPos[i], mv = sm((u - i * 0.12) / 0.65);
-        a.member.root.position.set(THREE.MathUtils.lerp(sp.x, i === 0 ? -0.52 : i === 1 ? 0.24 : -0.34, mv), BRIDGE_DECK_Y, THREE.MathUtils.lerp(sp.z, -2.45 + i * 0.45, mv));
+        const a = actors[i], sp = STACK_CLR[i] || STACK_CLR[0], mv = sm((u - i * 0.12) / 0.62);
+        a.member.root.position.set(THREE.MathUtils.lerp(sp.x, i === 0 ? -0.34 : i === 1 ? -0.02 : -0.24, mv), BRIDGE_DECK_Y, THREE.MathUtils.lerp(sp.z, -2.55 + i * 0.45, mv));
         a.member.root.rotation.y = lerpA(sp.yaw, Math.PI, mv); crewAI.poseForBreach(a, 0.14, 0, mv > 0.05 && mv < 0.96 ? 4.4 : 0, t, i);
       }
     } else if (t < B3) {
-      if (!beat3) { beat3 = true; if (breacher) breacher.root.visible = false; if (doorPivot) doorPivot.visible = false; if (jambGrp) jambGrp.visible = false; const m = bridge.getModel(); if (m) m.doorLeaf.visible = true; bridge.snapDoorOpen(); if (officer) officer.root.visible = true; opts.onSound?.('voice', { speaker: 'Weapons', text: 'Enemy at the wheel — clear!', dur: 1.9 }); }
-      const u = (t - B2) / (B3 - B2);
-      _camL.set(THREE.MathUtils.lerp(2.12, 1.92, u), BRIDGE_DECK_Y + THREE.MathUtils.lerp(1.68, 1.60, u), THREE.MathUtils.lerp(-2.28, -2.85, u));
-      _lookL.set(-0.18, BRIDGE_DECK_Y + 1.18, -6.45);
+      if (!beat3) { beat3 = true; if (doorPivot) doorPivot.visible = false; if (jambGrp) jambGrp.visible = false; const m = bridge.getModel(); if (m) m.doorLeaf.visible = true; bridge.snapDoorOpen(); if (officer) officer.root.visible = true; opts.onSound?.('voice', { speaker: 'Weapons', text: 'Enemy at the wheel — clear!', dur: 1.9 }); }
+      const u = (t - B2) / (B3 - B2), gl = sm(u / 0.55);
+      _camL.set(THREE.MathUtils.lerp(0.96, 0.38, gl), BRIDGE_DECK_Y + 1.56, THREE.MathUtils.lerp(BRIDGE_Z_AFT + 1.50, -2.25, gl));
+      _lookL.set(THREE.MathUtils.lerp(-0.22, 0.08, gl), BRIDGE_DECK_Y + 1.22, -6.55);
+      fpsRig.setCarbineVisible(true); fpsRig.setCarbinePose(1, Math.sin(t * 4) * 0.005, Math.cos(t * 3.5) * 0.004);
       ship.parts.root.updateMatrixWorld(true); _invM4.copy(bGroup.matrixWorld).invert();
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i], trg = B2_TGT[i], mv = sm(u / 0.24);
-        const ax = THREE.MathUtils.lerp(i === 0 ? -0.52 : i === 1 ? 0.24 : -0.34, trg.x, mv), az = THREE.MathUtils.lerp(-2.25, trg.z, mv);
+        const ax = THREE.MathUtils.lerp(i === 0 ? -0.34 : i === 1 ? -0.02 : -0.24, trg.x, mv), az = THREE.MathUtils.lerp(-2.25, trg.z, mv);
         a.member.root.position.set(ax, BRIDGE_DECK_Y, az); a.member.root.rotation.y = Math.atan2(OFF_X - ax, OFF_Z - az);
         a.muzzleMat.opacity = crewRec[i] > 0.25 ? 1.0 : 0; crewAI.poseForBreach(a, 0.14, crewRec[i], mv < 0.95 ? 4.5 : 0, t, i);
       }
@@ -215,8 +207,9 @@ export function createBridgeBreachCutscene(
     } else {
       if (!beat4) { beat4 = true; if (officer) officer.root.visible = false; opts.onSound?.('voice', { speaker: 'Driver', text: 'Bridge is ours, Captain!', dur: 1.5 }); for (const a of actors) { a.gunGroup.visible = false; a.muzzleMat.opacity = 0; } }
       const u = c01((t - B3) / (DUR - B3)), gl = sm(u);
-      _camL.set(THREE.MathUtils.lerp(1.92, 0, gl), THREE.MathUtils.lerp(BRIDGE_DECK_Y + 1.60, BRIDGE_DECK_Y + 1.66, gl), THREE.MathUtils.lerp(-2.85, -5.63, gl));
-      _lookL.set(THREE.MathUtils.lerp(-0.18, 0, gl), THREE.MathUtils.lerp(BRIDGE_DECK_Y + 1.18, BRIDGE_DECK_Y + 1.52, gl), THREE.MathUtils.lerp(-6.45, -10.5, gl));
+      _camL.set(THREE.MathUtils.lerp(0.38, 0, gl), THREE.MathUtils.lerp(BRIDGE_DECK_Y + 1.56, BRIDGE_DECK_Y + 1.66, gl), THREE.MathUtils.lerp(-2.25, -5.63, gl));
+      _lookL.set(THREE.MathUtils.lerp(0.08, 0, gl), THREE.MathUtils.lerp(BRIDGE_DECK_Y + 1.22, BRIDGE_DECK_Y + 1.52, gl), THREE.MathUtils.lerp(-6.55, -10.5, gl));
+      fpsRig.setCarbinePose(1 - sm(u * 1.4), 0, 0);
       for (let i = 0; i < actors.length; i++) {
         const a = actors[i], slot = slots.find((s) => s.role === a.role) || slots[i], from = B2_TGT[i], mv = sm(u / 0.65);
         a.member.root.position.set(THREE.MathUtils.lerp(from.x, slot.x, mv), BRIDGE_DECK_Y, THREE.MathUtils.lerp(from.z, slot.z, mv));
@@ -234,8 +227,7 @@ export function createBridgeBreachCutscene(
 
   function cleanup() {
     if (opts.lightPool) opts.lightPool.muzzleFlash.intensity = 0;
-    if (breacherGun) { breacherGun.dispose(); breacherGun = null; }
-    if (breacher) { breacher.dispose(); breacher = null; }
+    fpsRig.detach(savedNear);
     if (active) { camera.fov = savedFov; camera.near = savedNear; camera.updateProjectionMatrix(); }
     const model = bridge.getModel(); if (model) model.doorLeaf.visible = true;
     if (!transitioned) for (const s of savedParents) if (s.parent) s.parent.add(s.obj);
@@ -244,5 +236,5 @@ export function createBridgeBreachCutscene(
     fxRoot = null; doorPivot = null; jambGrp = null; pts.length = 0; tracers.length = 0;
     if (pTex) { releaseSoftParticleTex(); pTex = null; } rt.disposeAll(); active = false; ship = null; bGroup = null;
   }
-  return { start, update, finish, cleanup, isActive: () => active, dispose: cleanup };
+  return { start, update, finish, cleanup, isActive: () => active, dispose: () => { cleanup(); fpsRig.dispose(); } };
 }

@@ -41,13 +41,24 @@ export function createBoardingProps(scene, subRoot, quality) {
   coaming.position.y = 0.23;
   const rim = new THREE.Mesh(track(new THREE.TorusGeometry(0.69, 0.055, 8, 24)), brightSteel);
   rim.rotation.x = Math.PI / 2; rim.position.y = 0.46;
-  const shaftHole = new THREE.Mesh(track(new THREE.CylinderGeometry(0.62, 0.62, 0.36, 18)), shaftMat);
-  shaftHole.position.y = 0.22;
+  const shaftInteriorMat = track(new THREE.MeshStandardMaterial({ color: 0x16202a, roughness: 0.78, metalness: 0.45, side: THREE.BackSide }));
+  const shaftInner = new THREE.Mesh(track(new THREE.CylinderGeometry(0.64, 0.64, 3.10, 20, 1, true)), shaftInteriorMat);
+  shaftInner.position.y = -1.09; // spans local y=+0.46 (rim) down to y=-2.64 (world y=0.78 inside sub)
+  const shaftFloor = new THREE.Mesh(track(new THREE.CircleGeometry(0.65, 20)), shaftMat);
+  shaftFloor.rotation.x = -Math.PI / 2; shaftFloor.position.y = -2.62;
   const glowRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.56, 0.032, 6, 20)), warmGlowMat);
-  glowRing.rotation.x = Math.PI / 2; glowRing.position.y = 0.14;
-  hatchGroup.add(coaming, rim, shaftHole, glowRing);
+  glowRing.rotation.x = Math.PI / 2; glowRing.position.y = -1.85;
+  const hatchRing = new THREE.Mesh(track(new THREE.TorusGeometry(0.58, 0.022, 6, 20)), warmGlowMat);
+  hatchRing.rotation.x = Math.PI / 2; hatchRing.position.y = 0.08;
+  hatchGroup.add(coaming, rim, shaftInner, shaftFloor, glowRing, hatchRing);
 
-  // Vertical steel ladder rungs descending into the submarine interior (matches LADDER_SPEC exactly)
+  // Vertical steel ladder side rails + rungs descending into the enclosed shaft
+  const railGeo = track(new THREE.CylinderGeometry(0.018, 0.018, 2.55, 8));
+  for (const sx of [-LADDER_SPEC.rungHalfWidth, LADDER_SPEC.rungHalfWidth]) {
+    const rail = new THREE.Mesh(railGeo, brightSteel);
+    rail.position.set(sx, -0.82, LADDER_SPEC.rungLocalZ);
+    hatchGroup.add(rail);
+  }
   for (let i = 0; i < LADDER_SPEC.rungYs.length; i++) {
     const rung = new THREE.Mesh(track(new THREE.CylinderGeometry(0.018, 0.018, LADDER_SPEC.rungHalfWidth * 2, 8)), brightSteel);
     rung.rotation.z = Math.PI / 2;
@@ -115,6 +126,7 @@ export function createBoardingProps(scene, subRoot, quality) {
     wheelGroup.rotation.y = wheelAngleRad;
     hatchLight.intensity = glowIntensity * (detailed ? 4.8 : 2.6);
     glowRing.visible = glowIntensity > 0.05;
+    hatchRing.visible = glowIntensity > 0.05;
   }
 
   function updateRhib(time, subState, peelProgress, stepBounce = 0, onSplash = null) {

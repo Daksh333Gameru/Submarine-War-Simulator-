@@ -1,29 +1,27 @@
 import * as THREE from 'three';
 import { LADDER_SPEC } from './boardingProps.js';
 import { createCutsceneWarmup } from './cutsceneWarmup.ts';
-import { createThirdPersonCarbine } from '../weapons/thirdPersonCarbine.ts';
-import { getEquippedSkinId } from '../weapons/gunSkins.ts';
-import { applySkinToThirdPersonCarbine } from '../weapons/skinApplier.ts';
+import { createFpsCutsceneRig } from '../models/fpsCutsceneRig.ts';
 
-const DURATION = 6.5, STEP_LEN_M = 0.72, CLIMB_SAILOR_Z = LADDER_SPEC.rungWorldZ + 0.39;
+const B1 = 2.3, B2 = 4.7, DURATION = 6.2, STEP_LEN_M = 0.72, CLIMB_SAILOR_Z = LADDER_SPEC.rungWorldZ + 0.39;
 const _camPos = new THREE.Vector3(), _camLook = new THREE.Vector3(), _tmpA = new THREE.Vector3(), _tmpB = new THREE.Vector3();
+const _handL = new THREE.Vector3(), _handR = new THREE.Vector3();
 
-// Staggered 3-beat plan (~6.5s): 0.0-2.4s deck walk -> 2.4-5.0s climb hatch -> 5.0-6.5s hatch slam & wheel seal
+// 3 NPC crewmates lead player down into the open circular hatch (player is #4 in 1st-person POV)
 const CREW_PLAN = [
-  { startS: 0.62, walkEnd: 1.50, blendEnd: 1.85, climbEnd: 2.95, phaseOff: 0.4 },
-  { startS: 0.46, walkEnd: 1.95, blendEnd: 2.30, climbEnd: 3.55, phaseOff: 1.9 },
-  { startS: 0.30, walkEnd: 2.40, blendEnd: 2.75, climbEnd: 4.15, phaseOff: 3.3 },
-  { startS: 0.14, walkEnd: 2.95, blendEnd: 3.30, climbEnd: 4.92, phaseOff: 0.0 },
+  { startS: 0.70, walkEnd: 1.05, blendEnd: 1.28, climbEnd: 1.98, phaseOff: 0.4 },
+  { startS: 0.56, walkEnd: 1.42, blendEnd: 1.66, climbEnd: 2.38, phaseOff: 1.9 },
+  { startS: 0.40, walkEnd: 1.82, blendEnd: 2.06, climbEnd: 2.74, phaseOff: 3.3 },
 ];
 
 function sampleDeckPath(s, outPos) {
   if (s < 0.45) {
     const u = s / 0.45;
-    outPos.set(THREE.MathUtils.lerp(0.28, 0.08, u), 3.42, THREE.MathUtils.lerp(11.4, 8.95, u));
+    outPos.set(THREE.MathUtils.lerp(0.28, 0.08, u), 3.42, THREE.MathUtils.lerp(11.1, 8.85, u));
     return -Math.PI;
   }
   const u = Math.min(1, (s - 0.45) / 0.55);
-  outPos.set(THREE.MathUtils.lerp(0.08, 0.0, u), 3.42, THREE.MathUtils.lerp(8.95, 6.46, u));
+  outPos.set(THREE.MathUtils.lerp(0.08, 0.0, u), 3.42, THREE.MathUtils.lerp(8.85, 6.46, u));
   return -Math.PI;
 }
 
@@ -36,18 +34,19 @@ function solveLimb2D(dFwd, dUp, L1, L2, minR, flipSign) {
 }
 
 /**
- * 6.5s Match-Start Submarine Boarding Cutscene (3 beats, zero hollow-hull clip):
- * 1) 0.0-2.4s: Wide arrival shot of crew + player (equipped gunSkins carbine) walking deck beside curved RHIB.
- * 2) 2.4-5.0s: Exterior close-up climbing one-by-one into open circular hatch with rung clanks & voices.
- * 3) 5.0-6.5s: Exterior top-down shot of hatch slam + spinning brass wheel lock + crisp 0.3s fade.
+ * 6.2s Match-Start Submarine Boarding — TRUE 1st-Person POV (3 beats):
+ * 1) 0.0-2.3s: Step off clean naval RHIB onto actual upgraded & painted sub deck behind 3 crewmates.
+ * 2) 2.3-4.7s: Pitch down over open hatch rim; bent gloved hands grip 3 rungs descending enclosed shaft.
+ * 3) 4.7-6.2s: Look up as hatch slams shut & brass wheel locks tight -> crisp 0.25s fade to Control Room.
  */
 export function createBoardingCutscene(container, scene, submarine, opts) {
-  const { maxAniso = 4, renderer = null, cameraRef = null, lightPool = null, onSound, onSplash, onShake, onComplete } = opts;
+  const { maxAniso = 4, renderer = null, cameraRef = null, lightPool = null, onSound, onSplash, onShake, onSkipRequest, onComplete } = opts;
   const warmup = createCutsceneWarmup(scene, submarine.parts.root, renderer, cameraRef, maxAniso, lightPool ? lightPool.surrenderSpot : null);
-  let active = false, time = 0, fadeRafId = 0, quality = opts.initialQuality || 'high';
-  let crew = [], props = null, playerRifle = null, playedSlam = false, playedWheel = false;
-  let voiced = [false, false, false, false], lastStepMark = [-1, -1, -1, -1], strideDist = [0, 0, 0, 0], prevCrewPos = [];
-  let lastStepSnd = -1, lastLadderSnd = -1;
+  const fpsRig = createFpsCutsceneRig();
+  let active = false, transitioned = false, time = 0, fadeRafId = 0, quality = opts.initialQuality || 'high';
+  let crew = [], props = null, playedSlam = false, playedWheel = false, attachedCam = null, savedFov = 52;
+  let voiced = [false, false, false, false], lastStepMark = [-1, -1, -1], strideDist = [0, 0, 0], prevCrewPos = [];
+  let lastStepSnd = -1, lastLadderSnd = -1, lastPlayerRung = -1, lastWalkStep = -1;
 
   const overlay = document.createElement('div');
   overlay.className = 'fixed inset-0 z-40 pointer-events-none hidden transition-opacity duration-200';
@@ -64,49 +63,44 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
   const skipBtn = overlay.querySelector('[data-btn-skip]');
   const fadeEl = overlay.querySelector('[data-cut-fade]');
 
-  function detachRifle() {
-    if (playerRifle) {
-      if (playerRifle.root.parent) playerRifle.root.parent.remove(playerRifle.root);
-      playerRifle.dispose(); playerRifle = null;
-    }
+  function hideActors() {
+    for (const c of crew) c.root.visible = false;
+    if (props) props.setVisible(false);
+    prevCrewPos = [];
   }
-  function hideActors() { detachRifle(); for (const c of crew) c.root.visible = false; if (props) props.setVisible(false); prevCrewPos = []; }
 
   function finish(skipped = false) {
     if (fadeRafId) { cancelAnimationFrame(fadeRafId); fadeRafId = 0; }
-    if (!active) return;
-    active = false; overlay.classList.add('hidden'); fadeEl.style.opacity = '0'; hideActors();
-    if (onSound) onSound('stopAllCutscene');
-    if (onComplete) onComplete(skipped);
+    if (!active || transitioned) return;
+    transitioned = true; active = false;
+    fpsRig.detach();
+    if (attachedCam) { attachedCam.fov = savedFov; attachedCam.updateProjectionMatrix(); attachedCam = null; }
+    overlay.classList.add('hidden'); fadeEl.style.opacity = '0'; hideActors();
+    onSound?.('stopAllCutscene');
+    onComplete?.(skipped);
   }
 
-  const onSkipClick = (e) => { e.stopPropagation(); finish(true); };
-  const onKeyDown = (e) => { if (active && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); finish(true); } };
+  const requestSkip = () => { if (onSkipRequest) onSkipRequest(() => finish(true)); else finish(true); };
+  const onSkipClick = (e) => { e.stopPropagation(); requestSkip(); };
+  const onKeyDown = (e) => { if (active && (e.code === 'Escape' || e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); requestSkip(); } };
   skipBtn.addEventListener('click', onSkipClick); window.addEventListener('keydown', onKeyDown);
 
   function start(nextQuality) {
     if (nextQuality) quality = nextQuality;
     const cached = warmup.acquire(quality);
     crew = cached.crew; props = cached.props; props.setVisible(true); props.setHatchState(1.82, 0, 1.0);
-    detachRifle();
-    if (crew[3]?.joints?.spine) {
-      // Sling player's equipped gunSkins.ts carbine cleanly across back during walk & hatch descent
-      playerRifle = createThirdPersonCarbine(0.96);
-      applySkinToThirdPersonCarbine(playerRifle.root, getEquippedSkinId());
-      playerRifle.root.position.set(0.06, 0.24, -0.18);
-      playerRifle.root.rotation.set(0.25, Math.PI * 0.5, -0.68);
-      crew[3].joints.spine.add(playerRifle.root);
-    }
     prevCrewPos = [];
-    for (let i = 0; i < crew.length; i++) {
+    for (let i = 0; i < Math.min(3, crew.length); i++) {
       sampleDeckPath(CREW_PLAN[i].startS, _tmpA); crew[i].root.position.copy(_tmpA); crew[i].root.visible = true; prevCrewPos.push(_tmpA.clone());
     }
-    active = true; time = 0; playedSlam = false; playedWheel = false; voiced = [false, false, false, false];
-    lastStepMark = [-1, -1, -1, -1]; strideDist = [0, 0, 0, 0]; lastStepSnd = -1; lastLadderSnd = -1;
+    if (crew[3]) crew[3].root.visible = false; // player is 1st-person POV
+    active = true; transitioned = false; time = 0; playedSlam = false; playedWheel = false;
+    voiced = [false, false, false, false]; lastStepMark = [-1, -1, -1]; strideDist = [0, 0, 0];
+    lastStepSnd = -1; lastLadderSnd = -1; lastPlayerRung = -1; lastWalkStep = -1;
     fadeEl.style.opacity = '1'; overlay.classList.remove('hidden');
     if (fadeRafId) cancelAnimationFrame(fadeRafId);
     fadeRafId = requestAnimationFrame(() => { fadeRafId = 0; fadeEl.style.opacity = '0'; });
-    if (onSound) onSound('swell');
+    onSound?.('swell');
   }
 
   function applyPose(member, phase, climbMix, climbStep, sailorY, sailorZ, lookYaw, subRoll, elapsed) {
@@ -139,19 +133,20 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
   }
 
   function update(dt, elapsed, camera) {
-    if (!active) return false;
+    if (!active || transitioned) return false;
+    if (!attachedCam) { attachedCam = camera; savedFov = camera.fov || 52; fpsRig.attach(camera, 0.04); }
     time += dt;
     if (time >= DURATION) { finish(false); return false; }
-    if (!voiced[0] && time >= 0.25) { voiced[0] = true; onSound?.('voice', { speaker: 'Captain', text: 'All hands on deck — board the submarine!', dur: 2.3 }); }
-    if (!voiced[1] && time >= 2.85) { voiced[1] = true; onSound?.('voice', { speaker: 'Driver', text: 'Inside and clear!', dur: 1.5 }); }
-    if (!voiced[2] && time >= 4.05) { voiced[2] = true; onSound?.('voice', { speaker: 'Sonar', text: 'Dive stations ready!', dur: 1.5 }); }
-    if (!voiced[3] && time >= 5.20) { voiced[3] = true; onSound?.('voice', { speaker: 'Captain', text: 'Hatch sealed — take us out!', dur: 1.6 }); }
+    if (!voiced[0] && time >= 0.22) { voiced[0] = true; onSound?.('voice', { speaker: 'Captain', text: 'All hands on deck — board the submarine!', dur: 2.3 }); }
+    if (!voiced[1] && time >= 2.55) { voiced[1] = true; onSound?.('voice', { speaker: 'Driver', text: 'Inside and clear!', dur: 1.5 }); }
+    if (!voiced[2] && time >= 3.80) { voiced[2] = true; onSound?.('voice', { speaker: 'Sonar', text: 'Dive stations ready!', dur: 1.5 }); }
+    if (!voiced[3] && time >= 4.92) { voiced[3] = true; onSound?.('voice', { speaker: 'Captain', text: 'Hatch sealed — take us out!', dur: 1.6 }); }
 
     const subRoot = submarine.parts.root; subRoot.updateMatrixWorld(true);
     let rhibBounce = 0;
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 3; i++) {
       const m = crew[i], pl = CREW_PLAN[i];
-      if (time >= pl.climbEnd) { m.root.visible = false; continue; }
+      if (!m || time >= pl.climbEnd) { if (m) m.root.visible = false; continue; }
       const walkPhase = (strideDist[i] / STEP_LEN_M) * Math.PI + pl.phaseOff;
       if (time < pl.walkEnd) {
         const s = THREE.MathUtils.lerp(pl.startS, 1.0, THREE.MathUtils.clamp(time / pl.walkEnd, 0, 1));
@@ -159,10 +154,7 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
         strideDist[i] += _tmpA.distanceTo(prevCrewPos[i]); prevCrewPos[i].copy(_tmpA);
         m.root.position.copy(_tmpA); m.root.rotation.set(0, yaw, 0); m.root.visible = true;
         if (s < 0.25) rhibBounce = Math.max(rhibBounce, Math.abs(Math.sin(time * 7.2 + pl.phaseOff)));
-        const stepIdx = Math.floor(walkPhase / Math.PI);
-        if (stepIdx !== lastStepMark[i] && s > 0.24) { lastStepMark[i] = stepIdx; if (onSound && (i === 3 || time < 2.6) && time - lastStepSnd >= 0.36) { lastStepSnd = time; onSound('step'); } }
-        const lookYaw = (i === 3 ? Math.sin(time * 0.85) * 0.10 : Math.sin(time * 1.0 + i) * 0.07) * (1 - THREE.MathUtils.smoothstep(s, 0.62, 0.95));
-        applyPose(m, walkPhase, 0, 0, _tmpA.y, _tmpA.z, lookYaw, submarine.state.roll, elapsed);
+        applyPose(m, walkPhase, 0, 0, _tmpA.y, _tmpA.z, Math.sin(time * 1.0 + i) * 0.06, submarine.state.roll, elapsed);
       } else if (time < pl.blendEnd) {
         const u = THREE.MathUtils.smoothstep((time - pl.walkEnd) / (pl.blendEnd - pl.walkEnd), 0, 1);
         const y = THREE.MathUtils.lerp(3.42, 3.30, u), z = THREE.MathUtils.lerp(6.46, CLIMB_SAILOR_Z, u);
@@ -174,46 +166,69 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
         m.root.position.set(0, dropY, CLIMB_SAILOR_Z); m.root.rotation.set(0, -Math.PI, 0);
         m.root.visible = dropY + 1.56 >= 3.40;
         const climbStep = u * 3.4, rungIdx = Math.floor(climbStep);
-        if (rungIdx !== lastStepMark[i] && u < 0.85) { lastStepMark[i] = rungIdx; if (onSound && time - lastLadderSnd >= 0.40) { lastLadderSnd = time; onSound('ladder'); } }
+        if (rungIdx !== lastStepMark[i] && u < 0.85) { lastStepMark[i] = rungIdx; if (time - lastLadderSnd >= 0.42) { lastLadderSnd = time; onSound?.('ladder'); } }
         applyPose(m, walkPhase, 1, climbStep, dropY, CLIMB_SAILOR_Z, 0, 0, elapsed);
       }
     }
 
-    let openAng = 1.82, wheelAng = 0, glow = 1.0;
-    if (time > 5.02) {
-      const slamU = THREE.MathUtils.clamp((time - 5.02) / 0.36, 0, 1);
-      openAng = 1.82 * (1 - slamU * slamU);
-      if (time >= 5.38 && !playedSlam) { playedSlam = true; onSound?.('slam'); onShake?.(0.30); }
-      if (time > 5.38 && time < 5.52) openAng = Math.sin(((time - 5.38) / 0.14) * Math.PI) * 0.065;
-      glow = Math.max(0, 1 - slamU * 1.15);
-      if (time > 5.45) {
-        if (!playedWheel) { playedWheel = true; onSound?.('wheel'); }
-        wheelAng = THREE.MathUtils.smoothstep(time, 5.45, 6.08) * Math.PI * 2.5;
+    let openAng = 1.82, wheelAng = 0, glow = 1.0, targetFov = 58;
+    if (time < B1) {
+      const u = THREE.MathUtils.smoothstep(time / B1, 0, 1), ph = time * 6.8;
+      const ws = Math.floor(ph / Math.PI);
+      if (ws !== lastWalkStep && time - lastStepSnd >= 0.34) { lastWalkStep = ws; lastStepSnd = time; onSound?.('step'); }
+      const bobY = Math.abs(Math.sin(ph)) * 0.052, swayX = Math.cos(ph) * 0.032;
+      _camPos.set(THREE.MathUtils.lerp(0.66, 0.0, u) + swayX, 3.42 + 1.60 + bobY, THREE.MathUtils.lerp(11.4, 7.15, u));
+      _camLook.set(THREE.MathUtils.lerp(0.05, 0.0, u), THREE.MathUtils.lerp(4.28, 3.72, u), THREE.MathUtils.lerp(4.6, 5.85, u));
+      fpsRig.setHandLocal(-1, -0.26, -0.34 + Math.sin(ph) * 0.03, -0.34, 0.25, -0.28, -0.18, 'SWIM_OPEN');
+      fpsRig.setHandLocal(1, 0.26, -0.34 - Math.sin(ph) * 0.03, -0.34, 0.25, 0.28, 0.18, 'SWIM_OPEN');
+      if (time < 0.7) rhibBounce = Math.max(rhibBounce, Math.abs(Math.sin(time * 7.5)));
+    } else if (time < B2) {
+      const u = (time - B1) / (B2 - B1); targetFov = 56;
+      if (u < 0.28) {
+        const k = THREE.MathUtils.smoothstep(u / 0.28, 0, 1);
+        _camPos.set(0, THREE.MathUtils.lerp(5.02, 4.44, k), THREE.MathUtils.lerp(7.15, 6.26, k));
+        _camLook.set(0, THREE.MathUtils.lerp(3.72, 3.25, k), THREE.MathUtils.lerp(5.85, 5.68, k));
+        _handL.set(-0.22, 3.88, 5.82).applyMatrix4(subRoot.matrixWorld);
+        _handR.set(0.22, 3.88, 5.82).applyMatrix4(subRoot.matrixWorld);
+      } else {
+        const cu = (u - 0.28) / 0.72, stepF = cu * 3.0, ri = Math.min(2, Math.floor(stepF)), frac = stepF - ri;
+        if (ri !== lastPlayerRung) { lastPlayerRung = ri; if (time - lastLadderSnd >= 0.38) { lastLadderSnd = time; onSound?.('ladder'); } }
+        const camY = THREE.MathUtils.lerp(4.44, 2.52, THREE.MathUtils.smoothstep(cu, 0, 1));
+        _camPos.set(0, camY, 6.26); _camLook.set(0, camY - 0.16, LADDER_SPEC.rungWorldZ);
+        const yHoldL = LADDER_SPEC.rungYs[Math.min(5, ri + (ri % 2 === 1 ? 1 : 0))];
+        const yMoveL = LADDER_SPEC.rungYs[Math.min(5, ri + 1)];
+        const yHoldR = LADDER_SPEC.rungYs[Math.min(5, ri + (ri % 2 === 0 ? 1 : 0))];
+        const yMoveR = LADDER_SPEC.rungYs[Math.min(5, ri + 1)];
+        const ly = ri % 2 === 0 ? THREE.MathUtils.lerp(yHoldL, yMoveL, THREE.MathUtils.smoothstep(frac, 0.25, 0.9)) : yHoldL;
+        const ry = ri % 2 === 1 ? THREE.MathUtils.lerp(yHoldR, yMoveR, THREE.MathUtils.smoothstep(frac, 0.25, 0.9)) : yHoldR;
+        _handL.set(-0.17, ly, LADDER_SPEC.rungWorldZ).applyMatrix4(subRoot.matrixWorld);
+        _handR.set(0.17, ry, LADDER_SPEC.rungWorldZ).applyMatrix4(subRoot.matrixWorld);
+      }
+      _tmpA.copy(_camPos).applyMatrix4(subRoot.matrixWorld); _tmpB.copy(_camLook).applyMatrix4(subRoot.matrixWorld);
+      camera.position.copy(_tmpA); camera.lookAt(_tmpB);
+      fpsRig.placeHandWorld(-1, _handL, camera, 'GRIP_RUNG');
+      fpsRig.placeHandWorld(1, _handR, camera, 'GRIP_RUNG');
+    } else {
+      const u = THREE.MathUtils.smoothstep((time - B2) / (DURATION - B2), 0, 1); targetFov = 58;
+      _camPos.set(0, THREE.MathUtils.lerp(2.52, 2.34, u), THREE.MathUtils.lerp(6.26, 6.20, u));
+      _camLook.set(0, THREE.MathUtils.lerp(2.36, 4.18, Math.min(1, u * 1.4)), THREE.MathUtils.lerp(5.68, 6.12, u));
+      fpsRig.setArmsVisible(false, false);
+      if (time > B2 + 0.08) {
+        const slamU = THREE.MathUtils.clamp((time - (B2 + 0.08)) / 0.36, 0, 1);
+        openAng = 1.82 * (1 - slamU * slamU);
+        if (time >= B2 + 0.44 && !playedSlam) { playedSlam = true; onSound?.('slam'); onShake?.(0.32); }
+        if (time > B2 + 0.44 && time < B2 + 0.58) openAng = Math.sin(((time - (B2 + 0.44)) / 0.14) * Math.PI) * 0.065;
+        glow = Math.max(0.12, 1 - slamU * 0.88);
+        if (time > B2 + 0.48) { if (!playedWheel) { playedWheel = true; onSound?.('wheel'); } wheelAng = THREE.MathUtils.smoothstep(time, B2 + 0.48, B2 + 1.15) * Math.PI * 2.5; }
       }
     }
     props.setHatchState(openAng, wheelAng, glow);
-    props.updateRhib(elapsed, submarine.state, THREE.MathUtils.clamp((time - 4.4) / 2.0, 0, 1), rhibBounce, onSplash);
-
-    // Strictly exterior cameras across all 3 beats (zero hollow-hull clip)
-    const swayX = Math.sin(time * 2.0) * 0.04, swayY = Math.cos(time * 1.6) * 0.025;
-    let targetFov = 46;
-    if (time < 2.4) {
-      const u = THREE.MathUtils.smoothstep(time / 2.4, 0, 1);
-      _camPos.set(THREE.MathUtils.lerp(12.2, 6.8, u) + swayX, THREE.MathUtils.lerp(5.3, 5.4, u) + swayY, THREE.MathUtils.lerp(15.2, 10.6, u));
-      _camLook.set(THREE.MathUtils.lerp(0.6, 0.0, u), 3.95, THREE.MathUtils.lerp(8.8, 7.0, u));
-      targetFov = THREE.MathUtils.lerp(48, 43, u);
-    } else if (time < 5.0) {
-      const u = THREE.MathUtils.smoothstep((time - 2.4) / 2.6, 0, 1);
-      _camPos.set(THREE.MathUtils.lerp(4.0, 2.75, u) + swayX * 0.7, THREE.MathUtils.lerp(5.5, 5.35, u) + swayY * 0.7, THREE.MathUtils.lerp(8.6, 7.45, u));
-      _camLook.set(0, 3.92, 6.2); targetFov = 38;
-    } else {
-      const u = THREE.MathUtils.smoothstep((time - 5.0) / (DURATION - 5.0), 0, 1);
-      _camPos.set(THREE.MathUtils.lerp(-2.45, -1.85, u) + swayX * 0.5, THREE.MathUtils.lerp(6.45, 5.95, u) + swayY * 0.5, THREE.MathUtils.lerp(4.35, 4.95, u));
-      _camLook.set(0, 3.92, 6.2); targetFov = THREE.MathUtils.lerp(38, 42, u);
+    props.updateRhib(elapsed, submarine.state, THREE.MathUtils.clamp((time - 2.6) / 2.2, 0, 1), rhibBounce, onSplash);
+    if (time > DURATION - 0.25) fadeEl.style.opacity = String(THREE.MathUtils.smoothstep(time, DURATION - 0.25, DURATION));
+    if (time < B1 || time >= B2) {
+      _tmpA.copy(_camPos).applyMatrix4(subRoot.matrixWorld); _tmpB.copy(_camLook).applyMatrix4(subRoot.matrixWorld);
+      camera.position.copy(_tmpA); camera.lookAt(_tmpB);
     }
-    if (time > DURATION - 0.30) fadeEl.style.opacity = String(THREE.MathUtils.smoothstep(time, DURATION - 0.30, DURATION));
-    _tmpA.copy(_camPos).applyMatrix4(subRoot.matrixWorld); _tmpB.copy(_camLook).applyMatrix4(subRoot.matrixWorld);
-    camera.position.copy(_tmpA); camera.lookAt(_tmpB);
     if (Math.abs(camera.fov - targetFov) > 0.05) { camera.fov = targetFov; camera.updateProjectionMatrix(); }
     return true;
   }
@@ -223,6 +238,6 @@ export function createBoardingCutscene(container, scene, submarine, opts) {
     warmupIdle: (q) => warmup.scheduleIdleWarmup(q || quality),
     setQuality: (q) => { quality = q; warmup.scheduleIdleWarmup(q); },
     isActive: () => active,
-    dispose() { if (fadeRafId) { cancelAnimationFrame(fadeRafId); fadeRafId = 0; } detachRifle(); skipBtn.removeEventListener('click', onSkipClick); window.removeEventListener('keydown', onKeyDown); warmup.dispose(); overlay.remove(); },
+    dispose() { if (fadeRafId) { cancelAnimationFrame(fadeRafId); fadeRafId = 0; } fpsRig.dispose(); skipBtn.removeEventListener('click', onSkipClick); window.removeEventListener('keydown', onKeyDown); warmup.dispose(); overlay.remove(); },
   };
 }

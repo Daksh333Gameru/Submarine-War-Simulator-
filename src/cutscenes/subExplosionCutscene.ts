@@ -101,13 +101,13 @@ export function createSubExplosionCutscene(
     ry: (i % 3 === 0 ? 1 : -1) * 3.1,
   }));
 
-  let active = false, time = 0, didDetonate = false, flashAlpha = 0;
+  let active = false, transitioned = false, time = 0, didDetonate = false, flashAlpha = 0;
   let originX = 0, originY = 0, originZ = 0, heading = 0;
   let savedSubPosY = 0, savedSubRotX = 0, savedSubRotZ = 0, savedSubVis = true;
 
   function start() {
     if (active) return;
-    active = true; time = 0; didDetonate = false; flashAlpha = 0;
+    active = true; transitioned = false; time = 0; didDetonate = false; flashAlpha = 0;
     const sp = sub.state.position;
     originX = sp.x; originY = Math.max(-0.6, sp.y); originZ = sp.z; heading = sub.state.heading || 0;
     _origin.set(originX, originY, originZ);
@@ -121,7 +121,7 @@ export function createSubExplosionCutscene(
   }
 
   function update(dt: number, interiorCam: THREE.PerspectiveCamera | null): { active: boolean; beat: 1 | 2; flash: number; fade: number } {
-    if (!active) return { active: false, beat: 1, flash: 0, fade: 0 };
+    if (!active || transitioned) return { active: false, beat: 1, flash: 0, fade: 0 };
     time += Math.min(0.05, Math.max(0.001, dt));
     if (time >= TOTAL_DUR) { finish(); return { active: false, beat: 2, flash: 0, fade: 1 }; }
 
@@ -149,11 +149,11 @@ export function createSubExplosionCutscene(
       return { active: true, beat: 1, flash: flashAlpha, fade: 0 };
     }
 
-    // Beat 2: Swap intact sub for split-in-two scorched wreck & plunge both halves underwater
+    // Beat 2: Keep upgraded sub visible until detonation flash peak (tb=0.08), then swap to split wreck
     intRoot.visible = false;
     const tb = time - BEAT_1_END;
     const u = Math.min(1, tb / (TOTAL_DUR - BEAT_1_END));
-    if (!didDetonate) {
+    if (!didDetonate && tb >= 0.08) {
       didDetonate = true;
       sub.parts.root.visible = false;
       wreckSplit.show(_origin, heading);
@@ -161,8 +161,8 @@ export function createSubExplosionCutscene(
       opts.onSound('wreckBlast');
       opts.onSplash?.(originX, originZ, 22.0, 2.0);
     }
-    wreckSplit.update(tb, time);
-    flashAlpha = Math.max(0, 1 - tb / 0.42) * 0.95;
+    if (didDetonate) wreckSplit.update(tb - 0.08, time);
+    flashAlpha = tb < 0.08 ? 0.95 : Math.max(0, 1 - (tb - 0.08) / 0.42) * 0.95;
 
     const rightX = Math.cos(heading), rightZ = -Math.sin(heading), fwdX = -Math.sin(heading), fwdZ = -Math.cos(heading);
     const camShake = Math.max(0, 1 - tb / 1.2) * 0.75;
@@ -207,7 +207,7 @@ export function createSubExplosionCutscene(
     return { active: true, beat: 2, flash: flashAlpha, fade: u > 0.80 ? (u - 0.80) / 0.20 : 0 };
   }
 
-  function finish() { if (!active) return; cleanup(); opts.onComplete(); }
+  function finish() { if (!active || transitioned) return; transitioned = true; cleanup(); opts.onComplete(); }
 
   function cleanup() {
     wreckSplit.hide();
@@ -215,7 +215,7 @@ export function createSubExplosionCutscene(
       sub.parts.root.visible = savedSubVis; sub.parts.root.position.y = savedSubPosY;
       sub.parts.root.rotation.x = savedSubRotX; sub.parts.root.rotation.z = savedSubRotZ;
     }
-    active = false; time = 0; didDetonate = false; flashAlpha = 0;
+    active = false; transitioned = false; time = 0; didDetonate = false; flashAlpha = 0;
     root.visible = false; intRoot.visible = false; intWashMat.opacity = 0;
     if (opts.lightPool) opts.lightPool.alarmGlow.intensity = 0;
     opts.onSound('stopAllCutscene', 150);

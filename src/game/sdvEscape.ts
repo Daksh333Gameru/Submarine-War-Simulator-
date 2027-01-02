@@ -88,7 +88,7 @@ export function createSdvEscape(
     maxO2 = O2_BY_DIFF[difficulty] || 28; o2 = maxO2; hp = 100; pulseTimer = 0.2;
     ringTimer = 2.6; ringAge = -1; steerX = 0; steerY = 0; boostTouch = false; calloutStage = 0;
     if (!camera.parent) scene.add(camera);
-    savedNear = camera.near; camera.near = 0.05; camera.updateProjectionMatrix();
+    savedNear = camera.near; camera.near = 0.04; camera.updateProjectionMatrix();
     const sx = subState.position.x, sz = subState.position.z, dx = ship.x - sx, dz = ship.z - sz, dist = Math.max(1, Math.hypot(dx, dz));
     const spawnDist = Math.min(dist, 128);
     pos.set(ship.x - (dx / dist) * spawnDist, -10.0, ship.z - (dz / dist) * spawnDist);
